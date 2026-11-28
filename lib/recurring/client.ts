@@ -1,6 +1,10 @@
 import type { AuthorizationState } from './due';
 import type { StandingExecutionRecord } from './authorization-store';
-import type { StandingAuthorizationStatus, StandingAuthorizationTerms } from '@/types/recurring';
+import type {
+  ExecutionSettlement,
+  StandingAuthorizationStatus,
+  StandingAuthorizationTerms,
+} from '@/types/recurring';
 
 // ─── Browser helpers for standing orders ─────────────────────────────────────
 //
@@ -22,13 +26,18 @@ export function loadRecurringIds(): string[] {
   }
 }
 
+/** One execution as GET /api/recurring/{id} returns it; `settlement` is null until known. */
+export interface StandingExecutionView extends StandingExecutionRecord {
+  settlement: ExecutionSettlement | null;
+}
+
 export interface StandingOrderView {
   id: string;
   termsHash: string;
   terms: StandingAuthorizationTerms;
   status: StandingAuthorizationStatus;
   state: AuthorizationState;
-  executions: StandingExecutionRecord[];
+  executions: StandingExecutionView[];
 }
 
 /** An Error that carries the API's error `code`. */

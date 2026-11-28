@@ -3126,6 +3126,75 @@
           "createdAt"
         ]
       },
+      "StandingExecutionSettlement": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "partial",
+              "refunded",
+              "expired",
+              "error"
+            ]
+          },
+          "deliveredAmount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Amount delivered, backfilled by the reconciler; null until then"
+          },
+          "reconciledAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stellarTransactionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "deliveredAmount",
+          "reconciledAt",
+          "stellarTransactionId"
+        ]
+      },
+      "StandingExecutionWithSettlement": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StandingExecution"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "settlement": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/StandingExecutionSettlement"
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "description": "The outcome recorded under intentHash. Null for rejected executions, when no outcome is recorded yet, when no durable store is configured, when the lookup fails, and for executions older than the newest 50"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "settlement"
+            ]
+          }
+        ]
+      },
       "RecurringExecutionIntent": {
         "type": "object",
         "properties": {
@@ -8549,7 +8618,7 @@
     "/api/recurring/{id}": {
       "get": {
         "summary": "Read a standing authorization",
-        "description": "Returns the terms, status, computed state and execution history of one standing authorization. The signature is not returned. Behind the `NEXT_PUBLIC_RECURRING_INTENTS` flag: with it off the route returns 404 `NOT_FOUND`.",
+        "description": "Returns the terms, status, computed state and execution history of one standing authorization. Each confirmed execution in the newest 50 carries the settlement result recorded in the reputation outcome log under its intentHash, or null when there is none yet. The signature is not returned. Behind the `NEXT_PUBLIC_RECURRING_INTENTS` flag: with it off the route returns 404 `NOT_FOUND`.",
         "tags": [
           "Intent"
         ],
@@ -8596,7 +8665,7 @@
                     "executions": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/StandingExecution"
+                        "$ref": "#/components/schemas/StandingExecutionWithSettlement"
                       }
                     }
                   },
