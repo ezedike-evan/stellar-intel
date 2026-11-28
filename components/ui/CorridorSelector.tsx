@@ -42,7 +42,10 @@ export function CorridorSelector({ value, onChange, assetCode }: CorridorSelecto
 
   return (
     <div>
-      <label className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-secondary-text">
+      <label
+        htmlFor="corridor-select"
+        className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-secondary-text"
+      >
         Corridor
         <kbd className="rounded border border-control-border px-1 font-mono text-[10px] font-normal text-secondary-text">
           K

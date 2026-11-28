@@ -1,4 +1,4 @@
-import type { Intent } from './hash';
+import type { HashableIntent } from './hash';
 import { hashIntent } from './hash';
 
 export interface SignedIntentEnvelope {
@@ -82,8 +82,10 @@ export async function signHash(hash: string): Promise<SignedIntentEnvelope> {
 
 /**
  * Sign an intent using Freighter's signMessage API.
- * Computes the canonical hash of the intent and delegates to signHash.
+ * Computes the canonical hash of the intent and delegates to signHash. Any
+ * hashable document can be signed, so standing-order terms and control
+ * messages sign the same way as an off-ramp intent.
  */
-export async function signIntent(intent: Intent): Promise<SignedIntentEnvelope> {
+export async function signIntent(intent: HashableIntent): Promise<SignedIntentEnvelope> {
   return signHash(await hashIntent(intent));
 }
