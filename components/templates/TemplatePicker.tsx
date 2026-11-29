@@ -18,7 +18,7 @@ const CONTROL =
 function optionText(template: IntentTemplate, available: boolean): string {
   const anchor = template.anchorId ? ANCHORS.find((a) => a.id === template.anchorId) : undefined;
   return (
-    `${template.label} — ${template.amount} ${templateCorridorLabel(template.corridorId)}` +
+    `${template.label} — ${template.amount} ${templateCorridorLabel(template.corridorId, template.direction, 'assetId' in template ? template.assetId : undefined)}` +
     (anchor ? ` · ${anchor.name}` : '') +
     (available ? '' : ' (corridor unavailable)')
   );

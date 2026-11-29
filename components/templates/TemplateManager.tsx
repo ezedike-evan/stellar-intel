@@ -201,7 +201,12 @@ export function TemplateManager({
                       <div>
                         <p className="font-semibold">{t.label}</p>
                         <p className="text-fg-muted text-xs">
-                          {t.amount} {templateCorridorLabel(t.corridorId)}
+                          {t.amount}{' '}
+                          {templateCorridorLabel(
+                            t.corridorId,
+                            t.direction,
+                            'assetId' in t ? t.assetId : undefined
+                          )}
                         </p>
                       </div>
 

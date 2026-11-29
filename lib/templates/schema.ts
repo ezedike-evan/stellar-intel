@@ -98,11 +98,21 @@ export const IntentTemplateExportSchema = z.strictObject({
 });
 export type IntentTemplateExport = z.infer<typeof IntentTemplateExportSchema>;
 
-export function templateCorridorLabel(corridorId: string): string {
-  return corridorId
-    .split('-')
-    .map((s) => s.toUpperCase())
-    .join(' → ');
+/**
+ * The route a template takes, in the order money moves. Corridor ids are
+ * written off-ramp first (`usdc-ngn`), so an on-ramp reads them backwards: its
+ * amount is in fiat. `assetId` names the asset an on-ramp buys, when it is not
+ * the corridor's own.
+ */
+export function templateCorridorLabel(
+  corridorId: string,
+  direction: TemplateDirection = 'offramp',
+  assetId?: string
+): string {
+  const [asset = '', fiat = ''] = corridorId.split('-').map((s) => s.toUpperCase());
+  if (direction === 'offramp') return `${asset} → ${fiat}`;
+  const bought = assetId === 'stellar:native' ? 'XLM' : assetId?.split(':')[1];
+  return `${fiat} → ${bought ?? asset}`;
 }
 
 export function isTemplateCorridorAvailable(

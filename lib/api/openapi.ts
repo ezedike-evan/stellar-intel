@@ -3483,6 +3483,31 @@ const StandingExecutionDoc = registry.register(
   })
 );
 
+// REC012: the read route joins each confirmed execution to its outcome row.
+const ExecutionSettlementDoc = registry.register(
+  'StandingExecutionSettlement',
+  z.object({
+    outcome: z.enum(['completed', 'partial', 'refunded', 'expired', 'error']),
+    deliveredAmount: z
+      .string()
+      .nullable()
+      .describe('Amount delivered, backfilled by the reconciler; null until then'),
+    reconciledAt: z.string().nullable(),
+    stellarTransactionId: z.string().nullable(),
+  })
+);
+
+const StandingExecutionWithSettlementDoc = registry.register(
+  'StandingExecutionWithSettlement',
+  StandingExecutionDoc.extend({
+    settlement: ExecutionSettlementDoc.nullable().describe(
+      'The outcome recorded under intentHash. Null for rejected executions, when no outcome ' +
+        'is recorded yet, when no durable store is configured, when the lookup fails, and for ' +
+        'executions older than the newest 50'
+    ),
+  })
+);
+
 const RECURRING_NOT_FOUND_404 = {
   description: 'Not found, or the recurring-intents flag is off (`NOT_FOUND`)',
   content: { 'application/json': { schema: ApiErrorSchema } },
@@ -3548,7 +3573,9 @@ registry.registerPath({
   summary: 'Read a standing authorization',
   description:
     'Returns the terms, status, computed state and execution history of one standing ' +
-    'authorization. The signature is not returned. ' +
+    'authorization. Each confirmed execution in the newest 50 carries the settlement result ' +
+    'recorded in the reputation outcome log under its intentHash, or null when there is none ' +
+    'yet. The signature is not returned. ' +
     RECURRING_FLAG_NOTE,
   tags: ['Intent'],
   request: {
@@ -3567,7 +3594,7 @@ registry.registerPath({
             terms: StandingAuthorizationTermsDoc,
             status: z.enum(['active', 'paused', 'cancelled']),
             state: AuthorizationStateDoc,
-            executions: z.array(StandingExecutionDoc),
+            executions: z.array(StandingExecutionWithSettlementDoc),
           }),
         },
       },

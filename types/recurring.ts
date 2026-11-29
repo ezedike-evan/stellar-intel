@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AMOUNT_PATTERN, STELLAR_PUBKEY_PATTERN } from '@/lib/patterns';
+import type { OutcomeStatus } from '@/types/reputation';
 
 // ─── Standing Authorization (v3 recurring intent) ────────────────────────────
 
@@ -63,6 +64,18 @@ export const SignedStandingAuthorizationSchema = z
   });
 
 export type SignedStandingAuthorization = z.infer<typeof SignedStandingAuthorizationSchema>;
+
+/**
+ * The terminal result of one confirmed standing-order execution, read from the
+ * reputation outcome log under the intent hash the user signed (REC012).
+ */
+export interface ExecutionSettlement {
+  outcome: OutcomeStatus;
+  /** Backfilled by the reconciler; null until it has matched the payment. */
+  deliveredAmount: string | null;
+  reconciledAt: string | null;
+  stellarTransactionId: string | null;
+}
 
 // ─── Cadence ──────────────────────────────────────────────────────────────────
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CORRIDORS } from '@/constants/anchors';
+import { StandingOrderHistory } from '@/components/recurring/StandingOrderHistory';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useWallet } from '@/contexts/WalletContext';
@@ -198,6 +199,14 @@ function StandingOrderItem({ initial }: { initial: StandingOrderView }) {
           )}
         </div>
       )}
+
+      <div className="mt-4">
+        <StandingOrderHistory
+          executions={order.executions}
+          sourceAsset={terms.sourceAsset}
+          destinationAsset={terms.destinationAsset}
+        />
+      </div>
 
       {error && (
         <p role="alert" className="mt-2 text-sm text-status-down">

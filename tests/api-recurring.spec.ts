@@ -1,7 +1,21 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'crypto';
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { Keypair } from '@stellar/stellar-sdk';
+import type { OutcomeLogRow } from '@/types/reputation';
+
+// The read route joins confirmed executions to the reputation outcome log (REC012).
+const mocks = vi.hoisted(() => ({
+  checkDurableStore: vi.fn(),
+  query: vi.fn(),
+}));
+
+vi.mock('@/lib/api/store-guard', () => ({ checkDurableStore: mocks.checkDurableStore }));
+vi.mock('@/lib/reputation/store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/reputation/store')>()),
+  getReputationStore: () => ({ query: mocks.query }),
+}));
+
 import { POST as createPOST } from '@/app/api/recurring/route';
 import { GET as readGET } from '@/app/api/recurring/[id]/route';
 import { GET as dueGET } from '@/app/api/recurring/due/route';
@@ -14,6 +28,7 @@ import {
   _setStandingAuthorizationStore,
   hashStandingAuthorization,
   type StandingAuthorizationTerms,
+  type StandingExecutionRecord,
 } from '@/lib/recurring';
 
 // REC007 — flag-gated routes to create, read and list due standing orders.
@@ -36,6 +51,8 @@ beforeEach(() => {
   store = new InMemoryStandingAuthorizationStore();
   _setStandingAuthorizationStore(store);
   flags.recurringIntents = true;
+  mocks.checkDurableStore.mockReset().mockReturnValue(null);
+  mocks.query.mockReset().mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -199,7 +216,7 @@ describe('GET /api/recurring/{id}', () => {
     expect(body.terms).toEqual(doc.terms);
     expect(body.status).toBe('active');
     expect(body.state.phase).toBe('confirmed_this_period');
-    expect(body.executions).toEqual([execution]);
+    expect(body.executions).toEqual([{ ...execution, settlement: null }]);
     expect(body).not.toHaveProperty('signature');
     expect(JSON.stringify(body)).not.toContain(doc.signature);
   });
@@ -214,6 +231,165 @@ describe('GET /api/recurring/{id}', () => {
     const res = await read(randomUUID());
     expect(res.status).toBe(404);
     expect((await res.json()).code).toBe('NOT_FOUND');
+  });
+});
+
+describe('GET /api/recurring/{id} settlement (REC012)', () => {
+  const T0 = Date.parse('2026-11-02T09:00:00.000Z');
+
+  function execRecord(
+    authorizationId: string,
+    cycleNumber: number,
+    overrides: Partial<StandingExecutionRecord> = {}
+  ): StandingExecutionRecord {
+    return {
+      id: randomUUID(),
+      authorizationId,
+      cycleNumber,
+      periodIndex: cycleNumber - 1,
+      amount: '100',
+      anchorId: ANCHOR_ID,
+      intentHash: cycleNumber.toString(16).padStart(64, '0'),
+      transactionId: `tx-${cycleNumber}`,
+      status: 'confirmed',
+      rejectCode: null,
+      createdAt: iso(T0 + cycleNumber * 60_000),
+      ...overrides,
+    };
+  }
+
+  function outcomeRow(overrides: Partial<OutcomeLogRow> = {}): OutcomeLogRow {
+    return {
+      intentHash: '1'.padStart(64, '0'),
+      anchorId: ANCHOR_ID,
+      corridor: CORRIDOR.id,
+      direction: 'withdraw',
+      quotedRate: '1500',
+      deliveredRate: '1498',
+      quotedAmount: '150000',
+      deliveredAmount: '149800',
+      settleSeconds: 240,
+      outcome: 'completed',
+      createdAt: iso(T0 + 5 * 60_000),
+      stellarTransactionId: 'f'.repeat(64),
+      reconciledAt: iso(T0 + 10 * 60_000),
+      disputed: false,
+      disputedReason: null,
+      publishedAt: null,
+      oracleTxHash: null,
+      attested: true,
+      signerAccount: null,
+      ...overrides,
+    };
+  }
+
+  async function createdId(): Promise<string> {
+    const { body } = await create(await signedDoc());
+    return body.id;
+  }
+
+  it('attaches the stored outcome to a confirmed execution', async () => {
+    const id = await createdId();
+    const exec = execRecord(id, 1);
+    await store.appendExecution(exec);
+    mocks.query.mockResolvedValueOnce([outcomeRow({ intentHash: exec.intentHash })]);
+
+    const res = await read(id);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+
+    expect(mocks.query).toHaveBeenCalledWith({
+      intentHash: exec.intentHash,
+      includeUnattested: true,
+    });
+    expect(body.executions).toHaveLength(1);
+    expect(body.executions[0].settlement.outcome).toBe('completed');
+    expect(body.executions[0].settlement).toEqual({
+      outcome: 'completed',
+      deliveredAmount: '149800',
+      reconciledAt: iso(T0 + 10 * 60_000),
+      stellarTransactionId: 'f'.repeat(64),
+    });
+  });
+
+  it('gives settlement null to a confirmed execution with no outcome yet', async () => {
+    const id = await createdId();
+    await store.appendExecution(execRecord(id, 1));
+
+    const body = await (await read(id)).json();
+    expect(mocks.query).toHaveBeenCalledTimes(1);
+    expect(body.executions[0].settlement).toBeNull();
+  });
+
+  it('gives settlement null to a rejected execution without looking it up', async () => {
+    const id = await createdId();
+    await store.appendExecution(
+      execRecord(id, 1, { status: 'rejected', rejectCode: 'PERIOD_CAP_EXCEEDED' })
+    );
+
+    const res = await read(id);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.executions[0].status).toBe('rejected');
+    expect(body.executions[0].settlement).toBeNull();
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
+  it('answers 200 with settlement null when the outcome lookup throws', async () => {
+    const id = await createdId();
+    const ok = execRecord(id, 1);
+    const failing = execRecord(id, 2);
+    await store.appendExecution(ok);
+    await store.appendExecution(failing);
+    mocks.query.mockImplementation(async ({ intentHash }: { intentHash: string }) => {
+      if (intentHash === failing.intentHash) throw new Error('connection reset');
+      return [outcomeRow({ intentHash })];
+    });
+
+    const res = await read(id);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const byCycle = new Map(
+      body.executions.map((e: { cycleNumber: number; settlement: unknown }) => [
+        e.cycleNumber,
+        e.settlement,
+      ])
+    );
+    expect(byCycle.get(1)).toMatchObject({ outcome: 'completed' });
+    expect(byCycle.get(2)).toBeNull();
+  });
+
+  it('skips every lookup and returns settlement null when no durable store is configured', async () => {
+    const id = await createdId();
+    await store.appendExecution(execRecord(id, 1));
+    await store.appendExecution(execRecord(id, 2));
+    mocks.checkDurableStore.mockReturnValue(
+      NextResponse.json({ code: 'STORE_UNAVAILABLE' }, { status: 503 })
+    );
+
+    const res = await read(id);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.executions).toHaveLength(2);
+    expect(body.executions.every((e: { settlement: unknown }) => e.settlement === null)).toBe(true);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
+  it('looks up at most the newest 50 executions; older ones get settlement null', async () => {
+    const id = await createdId();
+    for (let cycle = 1; cycle <= 52; cycle++) await store.appendExecution(execRecord(id, cycle));
+    mocks.query.mockImplementation(async ({ intentHash }: { intentHash: string }) => [
+      outcomeRow({ intentHash }),
+    ]);
+
+    const res = await read(id);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(mocks.query).toHaveBeenCalledTimes(50);
+    expect(body.executions).toHaveLength(52);
+    const settled = body.executions.map((e: { settlement: unknown }) => e.settlement !== null);
+    expect(settled.slice(0, 2)).toEqual([false, false]);
+    expect(settled.slice(2).every(Boolean)).toBe(true);
   });
 });
 

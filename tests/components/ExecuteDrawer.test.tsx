@@ -70,7 +70,11 @@ vi.mock('@/components/offramp/KycIframe', async () => {
       onError: (error: Error) => void;
       url: string;
     }) => {
-      React.useEffect(() => {
+      // Layout effect, not effect: the listener must exist as soon as the mock is
+      // in the DOM. Tests dispatch the anchor's message right after `waitFor`
+      // finds it, and a passive effect can still be pending then, which loses the
+      // message and times the test out.
+      React.useLayoutEffect(() => {
         const handler = (event: MessageEvent) => {
           if (event.origin !== origin) return;
           const data = event.data as { type?: string; transaction_id?: string };
@@ -223,7 +227,7 @@ describe('ExecuteDrawer', () => {
         onExecuteStarted={vi.fn()}
       />
     );
-    expect(screen.queryByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeInTheDocument();
     // No anchor-specific content should appear
     expect(screen.queryByText('Cowrie')).not.toBeInTheDocument();
     expect(screen.queryByText('100 USDC')).not.toBeInTheDocument();
@@ -855,5 +859,23 @@ describe('ExecuteDrawer — Terms gate (#741)', () => {
     fireEvent.click(screen.getByRole('button', { name: /start off-ramp|sign intent/i }));
 
     expect(screen.queryByRole('dialog', { name: /before you continue/i })).toBeNull();
+  });
+});
+
+describe('ExecuteDrawer while closed', () => {
+  it('is hidden from assistive technology and cannot take focus', () => {
+    const { container } = render(
+      <ExecuteDrawer
+        rate={null}
+        amount="100"
+        publicKey={PUBLIC_KEY}
+        onClose={vi.fn()}
+        onExecuteStarted={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    expect(container.querySelector('[role="dialog"]')).toHaveAttribute('inert');
   });
 });
