@@ -122,7 +122,7 @@ jobs:
             echo "PR already open for ${BRANCH}"
           else
             gh pr create \
-              --base main \
+              --base dev \
               --head "$BRANCH" \
               --title "chore(anchors): refresh fleet survey snapshot and census ${TODAY}" \
               --body "Monthly fleet re-crawl found changes against the committed snapshot or census (\`constants/anchor-census.json\`). Companion to the \`anchor-fleet\` tracking issue for ${TODAY}; review new routable and transfer-capable domains there before merging."

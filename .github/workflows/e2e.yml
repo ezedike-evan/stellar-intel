@@ -1,18 +1,17 @@
-name: Post-merge Playwright
+name: E2E
 
-# Fork PRs never get preview-based browser checks (the deploy job in
-# preview-deploy.yml requires the PR to come from this repository, which is a
-# legitimate security boundary), so `main` can otherwise accumulate merges
-# with zero browser verification. This workflow closes that gap by running
-# the full Playwright suite against a locally built `next start` right after
-# every push to `main`, independent of who opened the originating PR.
+# The full Playwright suite against a locally built `next start`. It runs on
+# every pull request, so a broken page is caught before the merge (fork PRs
+# included: it needs no secrets), and again on every push to dev and main.
 on:
+  pull_request:
+    branches: [dev, main]
   push:
-    branches: [main]
+    branches: [dev, main]
   workflow_dispatch:
 
 concurrency:
-  group: postmerge-playwright-${{ github.ref }}
+  group: e2e-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -35,7 +34,7 @@ env:
 
 jobs:
   playwright:
-    name: Playwright (main)
+    name: Playwright
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,12 +83,13 @@ jobs:
           retention-days: 14
 
       - name: Open tracking issue on failure
-        if: failure()
+        # Pull requests show their own red check; only a broken branch needs an issue.
+        if: failure() && github.event_name == 'push'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const today = new Date().toISOString().slice(0, 10);
-            const title = `[e2e] Playwright failed on main — ${today}`;
+            const title = `[e2e] Playwright failed on ${context.ref.replace('refs/heads/', '')} — ${today}`;
 
             const { data: existing } = await github.rest.issues.listForRepo({
               owner: context.repo.owner,
@@ -103,7 +103,7 @@ jobs:
             }
 
             const body = [
-              'The post-merge Playwright run failed against `main`.',
+              `The Playwright run failed against \`${context.ref.replace('refs/heads/', '')}\`.`,
               '',
               `- Commit: ${context.sha}`,
               `- Workflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,

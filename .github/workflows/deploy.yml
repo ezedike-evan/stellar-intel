@@ -1,8 +1,15 @@
 name: Deploy to Vercel
 
+# The only path to production. Vercel's own Git deploys are off (vercel.json), so
+# nothing else builds there: no previews for pull requests or for `dev`. Release
+# by fast-forwarding main to dev (docs/WORKING_STANDARD.md).
 on:
   push:
     branches: ['main']
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
 # The deploy only reads the repository. github-comment is false and
 # github-deployment is left at its default (false), so the action makes no

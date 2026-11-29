@@ -138,6 +138,7 @@ export const EXCLUDED_DOCS: Record<string, string> = {
   'SDK_HANDOFF.md': 'Contributor handoff notes for unfinished SDK work.',
   'CONTRIBUTOR_LADDER.md': 'Repository process, not product behaviour.',
   'STRICT_LINTING.md': 'Repository process, not product behaviour.',
+  'WORKING_STANDARD.md': 'Repository process, not product behaviour.',
 };
 
 /** Every Markdown file at the top level of `docs/`, sorted for determinism. */

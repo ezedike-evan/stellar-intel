@@ -224,7 +224,7 @@ jobs:
             echo "PR already open for ${BRANCH}"
           else
             gh pr create \
-              --base main \
+              --base dev \
               --head "$BRANCH" \
               --title "chore(anchors): refresh anchor health ledger ${TODAY}" \
               --body "Automated nightly refresh of \`constants/anchor-health.json\` from \`scripts/validate-anchors.mjs\`. Review the status transitions before merging."

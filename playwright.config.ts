@@ -26,7 +26,7 @@ export default defineConfig({
     url: baseURL,
     // The template e2e needs the feature flag enabled at server time.
     env: { ...process.env, NEXT_PUBLIC_INTENT_TEMPLATES: 'on' } as Record<string, string>,
-    // The post-merge Playwright run (.github/workflows/postmerge-playwright.yml)
+    // The E2E workflow (.github/workflows/e2e.yml)
     // builds and starts the app itself via `next start` before invoking Playwright,
     // so it needs webServer to attach to that already-running server instead of
     // racing it for the port — hence the PW_REUSE_SERVER escape hatch from CI's
