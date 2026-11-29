@@ -150,6 +150,7 @@ Registers a new standing authorization. The request body is the signed authoriza
 Retrieves a standing authorization with its current state and execution history. The signature is never returned.
 
 - **Response (200):** `{ id, termsHash, terms, status, state, executions }`
+- **Settlement:** each execution carries `settlement: { outcome, deliveredAmount, reconciledAt, stellarTransactionId } | null`, read from the reputation outcome log under the execution's `intentHash`. Only confirmed executions among the newest 50 are looked up. It is `null` for rejected executions, until an outcome is appended, when no durable store is configured, or when the lookup fails; a failed lookup never fails the read.
 - **Errors:** `404 NOT_FOUND` for a malformed or unknown id. `429 RATE_LIMITED`.
 
 ### `GET /api/recurring/due`

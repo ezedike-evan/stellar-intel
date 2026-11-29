@@ -567,7 +567,7 @@ Returns a reminder for each listed authorization whose current period is due. Un
 
 **Summary:** Read a standing authorization  
 
-Returns the terms, status, computed state and execution history of one standing authorization. The signature is not returned. Behind the `NEXT_PUBLIC_RECURRING_INTENTS` flag: with it off the route returns 404 `NOT_FOUND`.
+Returns the terms, status, computed state and execution history of one standing authorization. Each confirmed execution in the newest 50 carries the settlement result recorded in the reputation outcome log under its intentHash, or null when there is none yet. The signature is not returned. Behind the `NEXT_PUBLIC_RECURRING_INTENTS` flag: with it off the route returns 404 `NOT_FOUND`.
 
 #### Parameters
 

@@ -2,6 +2,7 @@ import type { AuthorizationState } from './due';
 import type { StandingExecutionRecord } from './authorization-store';
 import type { RecurringControl } from './control';
 import type {
+  ExecutionSettlement,
   SignedStandingAuthorization,
   StandingAuthorizationPeriod,
   StandingAuthorizationStatus,
@@ -153,13 +154,18 @@ export function buildControl(
   };
 }
 
+/** One execution as GET /api/recurring/{id} returns it; `settlement` is null until known. */
+export interface StandingExecutionView extends StandingExecutionRecord {
+  settlement: ExecutionSettlement | null;
+}
+
 export interface StandingOrderView {
   id: string;
   termsHash: string;
   terms: StandingAuthorizationTerms;
   status: StandingAuthorizationStatus;
   state: AuthorizationState;
-  executions: StandingExecutionRecord[];
+  executions: StandingExecutionView[];
 }
 
 export interface CreatedStandingOrder {
