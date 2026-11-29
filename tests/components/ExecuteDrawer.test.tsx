@@ -70,7 +70,11 @@ vi.mock('@/components/offramp/KycIframe', async () => {
       onError: (error: Error) => void;
       url: string;
     }) => {
-      React.useEffect(() => {
+      // Layout effect, not effect: the listener must exist as soon as the mock is
+      // in the DOM. Tests dispatch the anchor's message right after `waitFor`
+      // finds it, and a passive effect can still be pending then, which loses the
+      // message and times the test out.
+      React.useLayoutEffect(() => {
         const handler = (event: MessageEvent) => {
           if (event.origin !== origin) return;
           const data = event.data as { type?: string; transaction_id?: string };
