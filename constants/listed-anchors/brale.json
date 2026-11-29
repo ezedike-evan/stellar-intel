@@ -1,0 +1,16 @@
+{
+  "id": "brale",
+  "name": "Brale",
+  "kind": "issuer",
+  "domains": ["brale.xyz"],
+  "orgUrl": "https://brale.xyz/",
+  "verifiedAt": "2026-09-23",
+  "assets": [
+    {
+      "code": "SBC",
+      "issuer": "GCQCNWT22JDLENQAVIE6DRJGHWAQ6EX2H5ABGPV55EJUPPZM5UA7KHZR",
+      "anchorAssetType": "fiat",
+      "anchorAsset": "USD"
+    }
+  ]
+}
