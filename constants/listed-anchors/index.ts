@@ -33,6 +33,7 @@ import mobius from './mobius.json';
 import moneygramMgusd from './moneygram-mgusd.json';
 import nafuloo from './nafuloo.json';
 import naobtc from './naobtc.json';
+import nugpay from './nugpay.json';
 import phoenix from './phoenix.json';
 import rawJuiceGuru from './raw-juice-guru.json';
 import reyts from './reyts.json';
@@ -70,6 +71,7 @@ const RAW: unknown[] = [
   moneygramMgusd,
   nafuloo,
   naobtc,
+  nugpay,
   phoenix,
   rawJuiceGuru,
   reyts,
