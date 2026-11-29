@@ -1,6 +1,6 @@
 /**
  * Landing-page smoke test (#533): the page renders its key sections and the
- * primary CTAs navigate correctly. Run by .github/workflows/preview-deploy.yml
+ * primary CTAs navigate correctly. Run by .github/workflows/e2e.yml
  * against the deployed preview URL (PREVIEW_URL), or locally against the dev
  * server started by playwright.config.ts when PREVIEW_URL is unset.
  */

@@ -59,7 +59,7 @@ back up.
 
 ## Workflow
 
-1. Fork the repository and create a branch from `main`.
+1. Fork the repository and create a branch from `dev`.
 2. Name branches descriptively: `feat/sep24-fee-fetching`, `fix/anchor-rate-display`, `docs/readme-update`.
 3. Make your changes. Keep commits focused — one logical change per commit.
 4. Run checks before pushing. The one-liner is:
@@ -94,7 +94,9 @@ back up.
    [Per-surface checks](#per-surface-checks) below — the root commands do not
    cover them.
 
-5. Open a pull request against `main`. Fill in the PR description template.
+5. Open a pull request against `dev`. (`main` is what is live; it only receives releases.)
+   How work is done here: [docs/WORKING_STANDARD.md](docs/WORKING_STANDARD.md).
+   Fill in the PR description template.
 
 ---
 
