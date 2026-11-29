@@ -15,13 +15,18 @@ describe('listed operator: FxDAO', () => {
     }
   });
 
-  it('lists exactly 8 assets including USDx', () => {
-    expect(entry?.assets).toHaveLength(8);
-    expect(entry?.assets).toContainEqual(
-      expect.objectContaining({
-        code: 'USDx',
-        issuer: 'GAVH5ZWACAY2PHPUG4FL3LHHJIYIHOFPSIUGM2KHK25CJWXHAV6QKDMN',
-      })
+  it('lists exactly the four mainnet assets', () => {
+    expect(entry?.assets.map((a) => `${a.code}:${a.issuer}`)).toEqual(
+      ['USDx', 'EURx', 'GBPx', 'FXG'].map(
+        (code) => `${code}:GAVH5ZWACAY2PHPUG4FL3LHHJIYIHOFPSIUGM2KHK25CJWXHAV6QKDMN`
+      )
+    );
+  });
+
+  // The live toml also publishes the four codes under FxDAO's testnet issuer.
+  it('does not list the testnet issuer', () => {
+    expect(entry?.assets.map((a) => a.issuer)).not.toContain(
+      'GBBTSBSV55VUI6KQ32JARRR65HV7AJNOEZR7P5HLNT2EZIXHVDPDA5JW'
     );
   });
 
