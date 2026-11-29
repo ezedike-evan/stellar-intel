@@ -1,8 +1,17 @@
 name: Deploy to Vercel
 
+# The only path to production: Vercel's own Git deploys are off (vercel.json),
+# so merging to main deploys nothing. Release by moving `production` to main:
+#   git push origin origin/main:production
+# or run this workflow by hand.
 on:
   push:
-    branches: ['main']
+    branches: ['production']
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
 # The deploy only reads the repository. github-comment is false and
 # github-deployment is left at its default (false), so the action makes no
