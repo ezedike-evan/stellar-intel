@@ -1,0 +1,10 @@
+# Source: https://brale.xyz/.well-known/stellar.toml (fetched 2026-11-29)
+[DOCUMENTATION]
+ORG_NAME="Brale Inc."
+ORG_URL="https://brale.xyz/"
+
+[[CURRENCIES]]
+code="SBC"
+issuer="GCQCNWT22JDLENQAVIE6DRJGHWAQ6EX2H5ABGPV55EJUPPZM5UA7KHZR"
+anchor_asset_type="fiat"
+anchor_asset="USD"

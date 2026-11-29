@@ -15,6 +15,7 @@ import aquarius from './aquarius.json';
 import audd from './audd.json';
 import bitbond from './bitbond.json';
 import blackRidgeTrust from './black-ridge-trust.json';
+import brale from './brale.json';
 import circleUsdc from './circle-usdc.json';
 import cru from './cru.json';
 import digitra from './digitra.json';
@@ -52,6 +53,7 @@ const RAW: unknown[] = [
   audd,
   bitbond,
   blackRidgeTrust,
+  brale,
   circleUsdc,
   cru,
   digitra,
