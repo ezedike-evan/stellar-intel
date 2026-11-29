@@ -62,7 +62,7 @@ export function SaveTemplateForm({
   onSave,
   onDismiss,
 }: SaveTemplateFormProps): React.ReactElement {
-  const defaultLabel = `${templateCorridorLabel(draft.corridorId)} ${draft.amount}`;
+  const defaultLabel = `${templateCorridorLabel(draft.corridorId, draft.direction, 'assetId' in draft ? draft.assetId : undefined)} ${draft.amount}`;
   const [label, setLabel] = useState<string>(defaultLabel);
   const [savedLabel, setSavedLabel] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -102,7 +102,12 @@ export function SaveTemplateForm({
         Save this as a template?
       </h3>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        {draft.amount} {templateCorridorLabel(draft.corridorId)}
+        {draft.amount}{' '}
+        {templateCorridorLabel(
+          draft.corridorId,
+          draft.direction,
+          'assetId' in draft ? draft.assetId : undefined
+        )}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-3 space-y-3">

@@ -6,6 +6,7 @@
  * Every interactive element must expose a visible focus indicator.
  */
 import { test, expect } from '@playwright/test';
+import { fakeFreighterInitScript } from './helpers/fake-freighter';
 
 const mockRatesResponse = {
   corridorId: 'usdc-ngn',
@@ -131,8 +132,12 @@ test.describe('[#104] keyboard-only navigation', () => {
   // ── Rate table ──────────────────────────────────────────────────────────────
 
   test('Off-ramp buttons in rate table are Tab-reachable', async ({ page }) => {
-    const offRampBtn = page.getByRole('button', { name: /off-ramp/i, disabled: false }).first();
-    await expect(offRampBtn).toBeVisible();
+    // The row button is disabled until a wallet is connected.
+    await page.addInitScript(fakeFreighterInitScript());
+    await page.reload();
+
+    const offRampBtn = page.getByRole('table').getByRole('button', { name: 'Off-ramp' }).first();
+    await expect(offRampBtn).toBeEnabled();
 
     await offRampBtn.focus();
     await expect(offRampBtn).toBeFocused();

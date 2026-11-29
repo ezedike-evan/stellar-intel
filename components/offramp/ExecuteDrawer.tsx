@@ -562,6 +562,10 @@ function ExecuteDrawerContent({
         role="dialog"
         aria-modal="true"
         aria-label="Execute off-ramp"
+        // Closed means off-screen, not unmounted: keep it away from screen
+        // readers and the Tab order until it opens.
+        aria-hidden={!isOpen}
+        inert={!isOpen}
         data-dragging={dragOffset > 0 ? 'true' : undefined}
         style={dragOffset > 0 ? { transform: `translateY(${dragOffset}px)` } : undefined}
         className={`bottom-sheet fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-bg-subtle transition-transform duration-300 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl ${
@@ -825,6 +829,10 @@ function ExecuteDrawerErrorFallback({
         role="dialog"
         aria-modal="true"
         aria-label="Off-ramp error"
+        // Closed means off-screen, not unmounted: keep it away from screen
+        // readers and the Tab order until it opens.
+        aria-hidden={!isOpen}
+        inert={!isOpen}
         className={`fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-bg-subtle transition-transform duration-300 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl ${
           isOpen ? 'translate-y-0' : 'translate-y-full lg:translate-y-full'
         }`}
