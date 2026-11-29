@@ -223,7 +223,7 @@ describe('ExecuteDrawer', () => {
         onExecuteStarted={vi.fn()}
       />
     );
-    expect(screen.queryByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeInTheDocument();
     // No anchor-specific content should appear
     expect(screen.queryByText('Cowrie')).not.toBeInTheDocument();
     expect(screen.queryByText('100 USDC')).not.toBeInTheDocument();
@@ -855,5 +855,23 @@ describe('ExecuteDrawer — Terms gate (#741)', () => {
     fireEvent.click(screen.getByRole('button', { name: /start off-ramp|sign intent/i }));
 
     expect(screen.queryByRole('dialog', { name: /before you continue/i })).toBeNull();
+  });
+});
+
+describe('ExecuteDrawer while closed', () => {
+  it('is hidden from assistive technology and cannot take focus', () => {
+    const { container } = render(
+      <ExecuteDrawer
+        rate={null}
+        amount="100"
+        publicKey={PUBLIC_KEY}
+        onClose={vi.fn()}
+        onExecuteStarted={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    expect(container.querySelector('[role="dialog"]')).toHaveAttribute('inert');
   });
 });

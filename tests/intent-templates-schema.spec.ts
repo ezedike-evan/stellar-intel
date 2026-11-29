@@ -258,6 +258,17 @@ describe('intent-templates-schema (#2154 / TPL001)', () => {
       expect(templateCorridorLabel('xlm-eurc')).toBe('XLM → EURC');
     });
 
+    it('reverses the route for on-ramps, where the amount is in fiat', () => {
+      expect(templateCorridorLabel('usdc-ngn', 'onramp')).toBe('NGN → USDC');
+    });
+
+    it('names the asset an on-ramp template buys when it has one', () => {
+      expect(templateCorridorLabel('usdc-ngn', 'onramp', 'stellar:native')).toBe('NGN → XLM');
+      expect(templateCorridorLabel('usdc-ngn', 'onramp', `stellar:EURC:G${'A'.repeat(55)}`)).toBe(
+        'NGN → EURC'
+      );
+    });
+
     it('checks corridor availability', () => {
       const visible = new Set(['usdc-ngn']);
       expect(isTemplateCorridorAvailable(validOfframp as any, visible)).toBe(true);
