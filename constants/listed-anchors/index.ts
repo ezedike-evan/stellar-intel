@@ -38,6 +38,7 @@ import nugpay from './nugpay.json';
 import phoenix from './phoenix.json';
 import rawJuiceGuru from './raw-juice-guru.json';
 import reyts from './reyts.json';
+import ripplefox from './ripplefox.json';
 import sl8 from './sl8.json';
 import stronghold from './stronghold.json';
 import transparentNetwork from './transparent-network.json';
@@ -77,6 +78,7 @@ const RAW: unknown[] = [
   phoenix,
   rawJuiceGuru,
   reyts,
+  ripplefox,
   sl8,
   stronghold,
   transparentNetwork,
