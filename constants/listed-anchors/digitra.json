@@ -11,7 +11,8 @@
       "code": "DGTA",
       "issuer": "GDVKY2GU2DRXWTBEYJJWSFXIGBZV6AZNBVVSUHEPZI54LIS6BA7DVVSP",
       "anchorAssetType": null,
-      "anchorAsset": null
+      "anchorAsset": null,
+      "homeDomainException": "This is the account the registered anchor ntokens uses for BRL, so DGTA was issued from that account and its home_domain is ntokens.com. www.digitra.com's stellar.toml declares DGTA; ntokens.com's declares BRL only. We have no public statement from nTokens that DGTA is Digitra's."
     }
   ]
 }

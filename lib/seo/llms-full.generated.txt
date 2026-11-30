@@ -6132,7 +6132,7 @@ SECTION: ANCHORS
 
 # Anchor Onboarding
 
-**Last reviewed:** 2026-08-29
+**Last reviewed:** 2026-11-30
 
 Listing on Stellar Intel is **carrot, not stick**: we aggregate your quotes,
 publish your track record to a public reputation oracle, and never custody user
@@ -6403,7 +6403,7 @@ Not all operators on Stellar operate fiat ramps. Many reputable operators issue 
 
 ### File layout
 
-Each listed operator has a consistent four-file layout:
+Each listed operator has a consistent four-file layout (issuer listings also record values in a shared snapshot, see [Issuer accounts must point back](#issuer-accounts-must-point-back)):
 
 1. **`constants/listed-anchors/<id>.json`**: The metadata definition for the operator, matching the `<id>` of the file.
 2. **`constants/listed-anchors/index.ts`**: The import and registration in the `RAW` array, sorted in alphabetical order.
@@ -6429,12 +6429,13 @@ Each listed operator has a consistent four-file layout:
 
 #### `ListedAsset`
 
-| Field             | Type                          | Required | Description                                                                                                                                                 |
-| ----------------- | ----------------------------- | :------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `code`            | `string`                      |    ✅    | Stellar asset code as defined in `stellar.toml`.                                                                                                            |
-| `issuer`          | `string`                      |    ✅    | G-address of the asset issuer account.                                                                                                                      |
-| `anchorAssetType` | `Sep1AnchorAssetType \| null` |    ✅    | Mirrors `anchor_asset_type` from TOML (`'fiat'`, `'crypto'`, `'nft'`, `'stock'`, `'bond'`, `'commodity'`, `'realestate'`, `'other'`), or `null` if omitted. |
-| `anchorAsset`     | `string \| null`              |    ✅    | Mirrors `anchor_asset` identifier from TOML, or `null` if omitted.                                                                                          |
+| Field                 | Type                          | Required | Description                                                                                                                                                 |
+| --------------------- | ----------------------------- | :------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code`                | `string`                      |    ✅    | Stellar asset code as defined in `stellar.toml`.                                                                                                            |
+| `issuer`              | `string`                      |    ✅    | G-address of the asset issuer account.                                                                                                                      |
+| `anchorAssetType`     | `Sep1AnchorAssetType \| null` |    ✅    | Mirrors `anchor_asset_type` from TOML (`'fiat'`, `'crypto'`, `'nft'`, `'stock'`, `'bond'`, `'commodity'`, `'realestate'`, `'other'`), or `null` if omitted. |
+| `anchorAsset`         | `string \| null`              |    ✅    | Mirrors `anchor_asset` identifier from TOML, or `null` if omitted.                                                                                          |
+| `homeDomainException` | `string`                      |          | `issuer` listings only: why the issuer account's `home_domain` is not one of `domains`. See below.                                                          |
 
 #### `ListedCryptoRail`
 
@@ -6445,6 +6446,22 @@ Each listed operator has a consistent four-file layout:
 | `depositAssets`  | `string[]`          |    ✅    | Enabled deposit asset codes from the `/info` endpoint.       |
 | `withdrawAssets` | `string[]`          |    ✅    | Enabled withdraw asset codes from the `/info` endpoint.      |
 | `withdrawTypes`  | `string[]`          |    ✅    | Sorted union of `types` keys across enabled withdraw assets. |
+
+### Issuer accounts must point back
+
+A `stellar.toml` can name any account, so on its own it does not show that the domain issued the asset. For a `kind: "issuer"` listing, each asset's issuer account must therefore point back: its on-chain `home_domain` must be one of the listing's `domains`.
+
+- **Matching is exact.** `www.example.com`, `example.com` and `assets.example.com` are three different domains, and case counts. Put the domain the account actually names in `domains`.
+- **An exception states why.** Where an account points elsewhere (or has no `home_domain`) and the asset is still listed, give that asset a `homeDomainException` saying only what is known. Remove it once the account points back.
+- **The values are a dated snapshot.** CI makes no network calls: it reads [`tests/fixtures/listed/issuer-home-domains.json`](../tests/fixtures/listed/issuer-home-domains.json), recorded from Horizon mainnet on its `recordedAt` date. It does not notice later on-chain changes.
+
+When you add or change an issuer listing, record the values again and commit the result:
+
+```bash
+node scripts/record-listed-home-domains.mjs
+```
+
+The rule does not cover `crypto-rails` listings.
 
 ### Guard rules
 
@@ -6459,6 +6476,8 @@ The listed registry is protected by automated tests in CI:
 2. **`fixtureMismatches`** ([`lib/stellar/listed-anchors.ts`](../lib/stellar/listed-anchors.ts), enforced in each `tests/listed.<id>.spec.ts`):
    - Compares the `assets` declared in `<id>.json` against the parsed `[[CURRENCIES]]` in `tests/fixtures/listed/<id>.toml`.
    - Rejects any missing assets, unexpected extra assets, or mismatched `anchorAssetType` / `anchorAsset` values.
+3. **`homeDomainViolations`** ([`lib/stellar/listed-anchors.ts`](../lib/stellar/listed-anchors.ts), enforced by `tests/listed-anchors.home-domain.spec.ts`):
+   - Fails an issuer account with no recorded `home_domain`, a mismatch with no `homeDomainException`, and a `homeDomainException` that is no longer needed.
 
 ### What is never listed
 
