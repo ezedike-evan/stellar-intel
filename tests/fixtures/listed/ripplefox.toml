@@ -1,9 +1,7 @@
 # Source: https://ripplefox.com/.well-known/stellar.toml (fetched 2026-11-29)
+# Left out: ULT. The live file publishes it, but its issuer account has
+# home_domain foxtrex.com, not ripplefox.com.
 
 [[CURRENCIES]]
 code="CNY"
 issuer="GAREELUB43IRHWEASCFBLKHURCGMHE5IF6XSE7EXDLACYHGRHM43RFOX"
-
-[[CURRENCIES]]
-code="ULT"
-issuer="GC76RMFNNXBFDSJRBXCABWLHXDK4ITVQSMI56DC2ZJVC3YOLLPCKKULT"

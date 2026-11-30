@@ -16,18 +16,15 @@ describe('listed operator: RippleFox', () => {
   });
 
   it('lists exactly the expected assets', () => {
-    expect(entry?.assets).toHaveLength(2);
-    expect(entry?.assets).toContainEqual(
-      expect.objectContaining({
-        code: 'CNY',
-        issuer: 'GAREELUB43IRHWEASCFBLKHURCGMHE5IF6XSE7EXDLACYHGRHM43RFOX',
-      })
-    );
-    expect(entry?.assets).toContainEqual(
-      expect.objectContaining({
-        code: 'ULT',
-        issuer: 'GC76RMFNNXBFDSJRBXCABWLHXDK4ITVQSMI56DC2ZJVC3YOLLPCKKULT',
-      })
+    expect(entry?.assets.map((a) => `${a.code}:${a.issuer}`)).toEqual([
+      'CNY:GAREELUB43IRHWEASCFBLKHURCGMHE5IF6XSE7EXDLACYHGRHM43RFOX',
+    ]);
+  });
+
+  // ripplefox.com publishes ULT, but its issuer account has home_domain foxtrex.com.
+  it('does not list ULT, whose issuer does not point back to ripplefox.com', () => {
+    expect(entry?.assets.map((a) => a.issuer)).not.toContain(
+      'GC76RMFNNXBFDSJRBXCABWLHXDK4ITVQSMI56DC2ZJVC3YOLLPCKKULT'
     );
   });
 
