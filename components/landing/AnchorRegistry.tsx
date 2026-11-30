@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ANCHORS, CORRIDORS } from '@/constants';
 import { ANCHOR_COUNT_WORD } from '@/constants/anchors';
+import { retiredWithdrawalAssets } from '@/components/anchors/RetiredWithdrawalNotice';
 
 const SEP_ORDER = ['sep6', 'sep10', 'sep24', 'sep31', 'sep38'] as const;
 
@@ -46,6 +47,7 @@ export function AnchorRegistry() {
         {ANCHORS.map((anchor) => {
           const seps = SEP_ORDER.filter((s) => anchor.seps?.includes(s));
           const quotes = seps.includes('sep38');
+          const switchedOff = retiredWithdrawalAssets(anchor);
           return (
             <li
               key={anchor.id}
@@ -65,6 +67,11 @@ export function AnchorRegistry() {
                 <span className="text-secondary-text font-mono text-xs">
                   {anchor.corridors.map(corridorLabel).join(' · ')}
                 </span>
+                {switchedOff && (
+                  <span className="text-status-down font-mono text-xs">
+                    {`${switchedOff} withdrawal switched off`}
+                  </span>
+                )}
               </div>
 
               <div className="sm:col-span-4">

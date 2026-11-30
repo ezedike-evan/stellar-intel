@@ -11,6 +11,7 @@ import { getReputationStore, ReputationStoreUnavailableError } from '@/lib/reput
 import { AnchorProfile, type AnchorProfileData } from '@/components/offramp/AnchorProfile';
 import { ScorecardCard } from '@/components/offramp/ScorecardCard';
 import { QuoteGapCard } from '@/components/anchors/QuoteGapCard';
+import { RetiredWithdrawalNotice } from '@/components/anchors/RetiredWithdrawalNotice';
 import { ExecutionSlaCard } from '@/components/anchors/ExecutionSlaCard';
 import { buildExecutionSlaReport } from '@/lib/reputation/execution-sla';
 import { flags } from '@/lib/flags';
@@ -163,7 +164,7 @@ export default async function AnchorDetailPage({
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8">
-      <AnchorProfile data={profileData} />
+      <AnchorProfile data={profileData} notice={<RetiredWithdrawalNotice anchor={anchor} />} />
       <ScorecardCard
         anchorId={anchor.id}
         window="30d"

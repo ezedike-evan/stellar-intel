@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Networks, Transaction, TransactionBuilder } from '@stellar/stellar-sdk';
 import { withRequestLogger } from '@/lib/logger';
 import { enforceRateLimit } from '@/lib/api/response';
-import { ANCHORS } from '@/lib/stellar/anchors';
+import { ANCHORS, isWithdrawalRetired } from '@/lib/stellar/anchors';
 import { resolveToml } from '@/lib/stellar/sep1';
 import { getClientDomain, getClientDomainKeypair } from '@/lib/stellar/client-domain';
 import { validateSep10Challenge } from '@/lib/stellar/sep10';
@@ -74,6 +74,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!anchor) {
       logger.warn({ event: 'unregistered_home_domain', homeDomain: requested });
       return badRequest('homeDomain is not a registered anchor');
+    }
+    if (isWithdrawalRetired(anchor)) {
+      logger.warn({ event: 'withdrawal_switched_off', homeDomain: requested });
+      return NextResponse.json(
+        {
+          error: 'Withdrawals through this anchor are switched off',
+          code: 'WITHDRAWAL_SWITCHED_OFF',
+        },
+        { status: 410 }
+      );
     }
 
     // Resolve the anchor's own toml for the keys the challenge is checked against.

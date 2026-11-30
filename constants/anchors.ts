@@ -116,15 +116,23 @@ export const ANCHORS: Anchor[] = [
   // yUSDC, BTC, yBTC, yXLM, yETH. anchor_asset_type = "crypto" throughout — no fiat corridor.
   // Decision (B031): bucket as crypto-only; revisit if a fiat asset is added.
 
-  // ntokens.com: BRL fiat corridor — SEP-24 withdraw enabled, SEP-6 + SEP-31 also present.
-  // Verified 2026-06-26. TOML: TRANSFER_SERVER_SEP0024 = https://ntokens-box.bpventures.us/sep24
-  // /info: withdraw.BRL.enabled = true. Issues BRL token anchored 1:1 to Brazilian Real.
+  // ntokens.com: issuer of a BRL token. The brl-brl lane was SWITCHED OFF 2026-11-30.
+  // https://ntokens.com/ says "Critical Information: BRL Discontinued": withdrawal for
+  // fiat reais is not ensured after 1 January 2026, and balances are subject to costs,
+  // clawbacks and conversion to XLM. Its SEP-24 /info (ntokens-box.bpventures.us) still
+  // reported BRL withdraw enabled that day, so an endpoint probe cannot see this: do not
+  // re-enable on /info alone. The entry stays so records already made still resolve.
+  // See docs/anchors/delisted.md.
   {
     id: 'ntokens',
     name: 'nTokens',
     homeDomain: 'ntokens.com',
     serviceDomain: 'ntokens-box.bpventures.us',
-    corridors: ['brl-brl'],
+    corridors: [],
+    retiredCorridors: ['brl-brl'],
+    retiredNotice:
+      "Stellar Intel no longer quotes or routes BRL withdrawals through nTokens. nTokens' own site says BRL is discontinued and that withdrawal for fiat reais is not ensured after 1 January 2026.",
+    retiredSourceUrl: 'https://ntokens.com/',
     assetCode: 'BRL',
     assetIssuer: 'GDVKY2GU2DRXWTBEYJJWSFXIGBZV6AZNBVVSUHEPZI54LIS6BA7DVVSP',
     seps: ['sep6', 'sep24', 'sep31'],
@@ -277,6 +285,31 @@ export const ANCHORS: Anchor[] = [
 ];
 
 export const KNOWN_ANCHORS = ANCHORS;
+
+// ─── Switched-off lanes ───────────────────────────────────────────────────────
+//
+// Anything that quotes, routes or starts a transfer reads `corridors`, which a
+// switched-off lane is not in. The helpers below are for the two other questions.
+
+/** Corridors a record about this anchor may name: those served now and those retired. */
+export function recordedCorridorIds(anchor: Anchor): string[] {
+  return [...anchor.corridors, ...(anchor.retiredCorridors ?? [])];
+}
+
+/** True when every lane the anchor had is switched off, so nothing may be started with it. */
+export function isWithdrawalRetired(anchor: Anchor): boolean {
+  return anchor.corridors.length === 0 && (anchor.retiredCorridors?.length ?? 0) > 0;
+}
+
+/** True when each of `anchorIds` has been switched off on `corridorId`. */
+export function isCorridorRetiredFor(corridorId: string, anchorIds: readonly string[]): boolean {
+  return (
+    anchorIds.length > 0 &&
+    anchorIds.every((id) =>
+      ANCHORS.find((a) => a.id === id)?.retiredCorridors?.includes(corridorId)
+    )
+  );
+}
 
 export const ANCHOR_HOME_DOMAINS: Record<string, string> = Object.fromEntries(
   ANCHORS.map((anchor) => [anchor.id, anchor.homeDomain])
@@ -543,6 +576,8 @@ export const V11_CORRIDOR_IDS: ReadonlySet<string> = new Set([
   'usdc-pen',
   // usdc-usd: orphaned when finclusive, its only anchor, was delisted 2026-10-25.
   'usdc-usd',
+  // brl-brl: switched off 2026-11-30, nTokens says BRL is discontinued (see its entry above).
+  'brl-brl',
 ]);
 
 /**

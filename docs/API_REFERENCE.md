@@ -1310,6 +1310,7 @@ Adds the server-held `client_domain` signature to a verified SEP-10 challenge so
 | :--- | :--- | :--- | :--- |
 | `200` | Challenge co-signed | `application/json` | `object` |
 | `400` | Invalid request, unregistered anchor, or challenge failed validation | `application/json` | `ApiError` |
+| `410` | Withdrawals through this anchor are switched off (code WITHDRAWAL_SWITCHED_OFF) | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 | `503` | Server client_domain signing is not configured | `application/json` | `ApiError` |
 
@@ -1340,6 +1341,7 @@ Proxies a SEP-6 withdrawal request to the specified anchor transfer server. Runs
 | :--- | :--- | :--- | :--- |
 | `200` | Anchor withdraw response (passthrough) | `application/json` | `object` |
 | `400` | Validation error | `application/json` | `ApiError` |
+| `410` | Withdrawals through this anchor are switched off (code WITHDRAWAL_SWITCHED_OFF) | `application/json` | `ApiError` |
 
 ---
 

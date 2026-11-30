@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { STELLAR_EXPERT_URL } from '@/constants';
 import type { Bucket } from '@/lib/reputation/buckets';
 import type { PublicDisputeItem } from '@/lib/reputation/disputes';
@@ -46,7 +47,14 @@ function chartPoints(history: Bucket[]): string {
     .join(' ');
 }
 
-export function AnchorProfile({ data }: { data: AnchorProfileData }) {
+export function AnchorProfile({
+  data,
+  notice,
+}: {
+  data: AnchorProfileData;
+  /** Shown directly under the header, before any figure. */
+  notice?: ReactNode;
+}) {
   const points = chartPoints(data.history);
   const percentage = scoreToPercent(data.score);
 
@@ -57,6 +65,8 @@ export function AnchorProfile({ data }: { data: AnchorProfileData }) {
         <h1 className="mt-2 text-3xl font-semibold text-primary-text">{data.name}</h1>
         <p className="mt-1 text-sm text-fg-muted">{data.homeDomain}</p>
       </header>
+
+      {notice}
 
       <div className="grid gap-6 md:grid-cols-2">
         <article className="rounded-2xl border border-border bg-bg-subtle p-6">
@@ -133,6 +143,9 @@ export function AnchorProfile({ data }: { data: AnchorProfileData }) {
 
       <article className="rounded-2xl border border-border bg-bg-subtle p-6">
         <h2 className="text-lg font-semibold text-primary-text">Corridors</h2>
+        {data.corridors.length === 0 && (
+          <p className="mt-3 text-sm text-fg-muted">No corridor is routed to this anchor.</p>
+        )}
         <ul data-testid="anchor-corridors" className="mt-4 grid gap-3 sm:grid-cols-2">
           {data.corridors.map((corridor) => (
             <li key={corridor.id} className="rounded-lg border border-border p-3">

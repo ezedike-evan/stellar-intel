@@ -3029,6 +3029,7 @@
               "scheduled",
               "due",
               "confirmed_this_period",
+              "unavailable",
               "cap_reached",
               "paused",
               "cancelled",
@@ -5083,6 +5084,16 @@
                 }
               }
             }
+          },
+          "410": {
+            "description": "Withdrawals through this anchor are switched off (code WITHDRAWAL_SWITCHED_OFF)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -5140,6 +5151,16 @@
           },
           "400": {
             "description": "Invalid request, unregistered anchor, or challenge failed validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Withdrawals through this anchor are switched off (code WITHDRAWAL_SWITCHED_OFF)",
             "content": {
               "application/json": {
                 "schema": {

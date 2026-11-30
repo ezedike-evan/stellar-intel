@@ -131,13 +131,17 @@ describe('getAnchorsByCorridorId', () => {
 });
 
 describe('getDepositCapableAnchors', () => {
-  it('excludes ntokens for brl-brl while getAnchorsByCorridorId includes it', () => {
-    const allBrlAnchors = getAnchorsByCorridorId('brl-brl');
-    expect(allBrlAnchors.map((a) => a.id)).toContain('ntokens');
-
-    const depositCapableBrlAnchors = getDepositCapableAnchors('brl-brl');
-    expect(depositCapableBrlAnchors.map((a) => a.id)).not.toContain('ntokens');
-    expect(depositCapableBrlAnchors).toEqual([]);
+  it('excludes an anchor with depositEnabled: false while getAnchorsByCorridorId includes it', () => {
+    const moneygram = getAnchorById('moneygram');
+    const original = moneygram.depositEnabled;
+    moneygram.depositEnabled = false;
+    try {
+      expect(getAnchorsByCorridorId('usdc-mxn').map((a) => a.id)).toContain('moneygram');
+      expect(getDepositCapableAnchors('usdc-mxn')).toEqual([]);
+    } finally {
+      if (original === undefined) delete moneygram.depositEnabled;
+      else moneygram.depositEnabled = original;
+    }
   });
 
   it('returns deposit-capable anchors for usdc-ngn', () => {

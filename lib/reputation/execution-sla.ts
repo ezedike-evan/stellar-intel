@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import type { OutcomeLogRow } from '@/types/reputation';
 import { nearestRankPercentile } from './percentile';
-import { ANCHORS } from '@/constants/anchors';
+import { ANCHORS, recordedCorridorIds } from '@/constants/anchors';
 import { getSlaThresholds, type SlaThresholds } from '@/constants/sla-thresholds';
 
 // The report schema is registered in lib/api/openapi.ts. Zod builds each schema's
@@ -357,7 +357,8 @@ export function buildExecutionSlaReport(
   const slaFor = (corridor: string): ExecutionSla =>
     byCorridor.get(corridor) ?? computeExecutionSla(rows, { anchorId, corridor }, shared);
 
-  const registered = ANCHORS.find((a) => a.id === anchorId)?.corridors ?? [];
+  const anchor = ANCHORS.find((a) => a.id === anchorId);
+  const registered = anchor ? recordedCorridorIds(anchor) : [];
   const corridorIds = options?.corridor
     ? [options.corridor]
     : [...new Set([...registered, ...byCorridor.keys()])].sort();

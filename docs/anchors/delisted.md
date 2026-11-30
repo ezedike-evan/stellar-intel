@@ -1,6 +1,6 @@
 # Delisted anchors
 
-**Last reviewed:** 2026-10-25
+**Last reviewed:** 2026-11-30
 
 Anchors removed from [`constants/anchors.ts`](../../constants/anchors.ts) because
 they stopped serving the rails they were registered for. Each entry records why,
@@ -38,6 +38,34 @@ the old ledger row until the nightly job rewrites it.
 
 Contacting the operator is the only way any of these come back. None is fixable
 from our side.
+
+## Switched off, still registered
+
+An anchor can keep its registry entry while a corridor it served is switched off.
+The lane moves from `corridors` to `retiredCorridors`, with `retiredNotice` and
+`retiredSourceUrl` saying why. Nothing quotes, routes or starts it, and records
+already made about it (outcomes, disputes, SLA, price history, transaction
+status) still read. A corridor left with no anchor also goes into
+`V11_CORRIDOR_IDS`, as after a delisting. Use this rather than a delisting when users may still need
+those records.
+
+### nTokens (`ntokens`, `ntokens.com`), corridor `brl-brl`
+
+- **Switched off:** 2026-11-30
+- **Why:** [nTokens' own site](https://ntokens.com/) says "Critical Information:
+  BRL Discontinued": withdrawal for fiat reais is not ensured after 1 January
+  2026, and BRL balances on Stellar are subject to administrative costs,
+  clawbacks and conversion to XLM.
+- **Why health checks did not catch it:** on 2026-11-30
+  `https://ntokens-box.bpventures.us/sep24/info` still reported BRL withdraw
+  enabled (`fee_percent` 20), and the TOML still listed BRL as `status = "live"`.
+  The health ledger reads endpoints, not an operator's announcements, so it keeps
+  recording the anchor as `ok`.
+- **What is refused:** quotes and routes on `brl-brl` (UI, REST, GraphQL, MCP),
+  the SEP-6 withdraw and KYC proxy for nTokens hosts, SEP-10 `client_domain`
+  co-signing for nTokens, and new or due standing orders.
+- **Turn back on when:** nTokens' site states again that BRL is redeemable for
+  reais. An enabled `/info` alone is not enough.
 
 ## Bitnovo (`bitnovo`, `stellar.bitnovo.com`)
 

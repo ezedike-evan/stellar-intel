@@ -1,3 +1,4 @@
+import { isCorridorRetiredFor } from '@/constants/anchors';
 import { parseDecimal } from './scheduler';
 import { periodWindow, remainingCapForPeriod } from './enforce';
 import type { StandingAuthorizationRecord, StandingExecutionRecord } from './authorization-store';
@@ -10,7 +11,8 @@ export type AuthorizationPhase =
   | 'cap_reached'
   | 'paused'
   | 'cancelled'
-  | 'completed';
+  | 'completed'
+  | 'unavailable';
 
 export interface DueReminder {
   authorizationId: string;
@@ -101,6 +103,17 @@ export function computeAuthorizationState(
   if (now.getTime() >= stopAt.getTime()) {
     return {
       phase: 'completed',
+      due: null,
+      nextDueAt: null,
+      missedPeriods,
+    };
+  }
+
+  // Every anchor the sender approved is switched off on this corridor: nothing is
+  // ever due, so no reminder can lead into it.
+  if (isCorridorRetiredFor(terms.corridorId, terms.anchorAllowlist)) {
+    return {
+      phase: 'unavailable',
       due: null,
       nextDueAt: null,
       missedPeriods,

@@ -1,7 +1,7 @@
 export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { ANCHORS } from '@/constants/anchors';
+import { ANCHORS, recordedCorridorIds } from '@/constants/anchors';
 import { withRequestLogger } from '@/lib/logger';
 import { enforceRateLimit } from '@/lib/api/response';
 import { getReputationStore, ReputationStoreUnavailableError } from '@/lib/reputation/store';
@@ -31,7 +31,7 @@ export async function GET(
     }
 
     const corridor = request.nextUrl.searchParams.get('corridor') || undefined;
-    if (corridor && !anchor.corridors.includes(corridor)) {
+    if (corridor && !recordedCorridorIds(anchor).includes(corridor)) {
       logger.warn({ event: 'invalid_corridor', anchorId, corridor });
       return NextResponse.json<ApiError>(
         {

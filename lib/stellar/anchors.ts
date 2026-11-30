@@ -370,7 +370,9 @@ export function sep38AssetId(asset: Pick<CorridorAsset, 'code' | 'issuer'>): str
  * Validates structural rules for anchor registry fields:
  * - every id in unverifiedCorridors is also in corridors;
  * - sep31Corridors and corridors are disjoint, and every sep31Corridors id exists in CORRIDORS;
- * - an anchor with a non-empty sep31Corridors lists 'sep31' in seps.
+ * - an anchor with a non-empty sep31Corridors lists 'sep31' in seps;
+ * - retiredCorridors and corridors are disjoint, every retiredCorridors id exists in
+ *   CORRIDORS, and the anchor says why (retiredNotice, retiredSourceUrl).
  */
 export function registryShapeViolations(anchors: Anchor[], corridors: Corridor[]): string[] {
   const violations: string[] = [];
@@ -382,6 +384,26 @@ export function registryShapeViolations(anchors: Anchor[], corridors: Corridor[]
         if (!anchor.corridors.includes(id)) {
           violations.push(
             `${anchor.id}: unverifiedCorridors contains '${id}' but it is not in corridors`
+          );
+        }
+      }
+    }
+
+    if (anchor.retiredCorridors && anchor.retiredCorridors.length > 0) {
+      if (!anchor.retiredNotice) violations.push(`${anchor.id}: retired without retiredNotice`);
+      if (!anchor.retiredSourceUrl) {
+        violations.push(`${anchor.id}: retired without retiredSourceUrl`);
+      }
+
+      for (const id of anchor.retiredCorridors) {
+        if (!validCorridorIds.has(id)) {
+          violations.push(
+            `${anchor.id}: retiredCorridors contains '${id}' which is not a known corridor`
+          );
+        }
+        if (anchor.corridors.includes(id)) {
+          violations.push(
+            `${anchor.id}: retiredCorridors and corridors are not disjoint ('${id}' is in both)`
           );
         }
       }

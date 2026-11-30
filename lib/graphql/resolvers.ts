@@ -7,6 +7,7 @@ import {
   getDegradedAnchorIds,
   isAnchorDegraded,
   isValidCorridorId,
+  recordedCorridorIds,
 } from '@/lib/stellar/anchors';
 import { resolveCorridorRates } from '@/lib/api/rates-resolver';
 import { getPublisherHealth, getMetricsSnapshot } from '@/lib/metrics';
@@ -102,7 +103,7 @@ async function resolveAnchorSla(
   if (!anchor) return null;
 
   const { anchorId, corridorId } = args;
-  if (corridorId && !anchor.corridors.includes(corridorId)) {
+  if (corridorId && !recordedCorridorIds(anchor).includes(corridorId)) {
     throw new GraphQLError(`Anchor "${anchorId}" does not serve corridor "${corridorId}"`, {
       extensions: { code: 'BAD_USER_INPUT' },
     });
