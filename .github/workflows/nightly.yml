@@ -166,10 +166,11 @@ jobs:
       contents: write
       pull-requests: write
     # The verdict comes from the run that just probed, not from a checkout.
-    # open-issue-on-failure has no checkout step, and adding one would read
-    # main's constants/anchor-health.json — which is only as fresh as the last
-    # ledger PR to land. Through #989–#1013 those PRs were not landing, so a
-    # checkout-based read would have quoted a ten-night-old ledger (#1015).
+    # open-issue-on-failure checks out only scripts/lib, for the alert script.
+    # Reading constants/anchor-health.json there would give the committed copy,
+    # which is only as fresh as the last ledger PR to land. Through #989–#1013
+    # those PRs were not landing, so a checkout-based read would have quoted a
+    # ten-night-old ledger (#1015).
     outputs:
       ledger: ${{ steps.probe.outputs.ledger }}
     steps:
@@ -314,6 +315,12 @@ jobs:
     needs: [anchor-domains, reputation-integrity, anchor-survey-snapshot, anchor-health-ledger]
     if: failure()
     steps:
+      # Only for the shared alert script.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/lib
+          persist-credentials: false
+
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ANCHOR_SUMMARY: ${{ needs.anchor-domains.outputs.summary }}
@@ -324,8 +331,9 @@ jobs:
           RESULT_HEALTH_LEDGER: ${{ needs.anchor-health-ledger.result }}
         with:
           script: |
-            const today = new Date().toISOString().slice(0, 10);
-            const title = `[nightly] integrity failure — ${today}`;
+            const { raiseAlert } = await import(
+              `${process.env.GITHUB_WORKSPACE}/scripts/lib/alert-issue.mjs`
+            );
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
 
             // Name the job that actually failed. The previous body only ever
@@ -368,34 +376,12 @@ jobs:
               'The block above checks reachability only: the home domain TOML, the `TRANSFER_SERVER_SEP0024` line in it, and an unauthenticated `GET /info` against the endpoint that line names. An anchor answering all three can still be degraded — read the ledger for the verdict.',
             ].join('\n');
 
-            // One issue per day, not one per run. workflow_dispatch plus the
-            // scheduled run can both fail on the same date; filing a second
-            // issue for the same night buries the first under duplicates
-            // instead of adding information to it.
-            const { data: open } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'nightly-alert',
-              per_page: 100,
+            await raiseAlert({
+              github,
+              context,
+              core,
+              title: '[nightly] integrity failure',
+              label: 'nightly-alert',
+              extraLabels: ['bug', 'needs-triage', 'module/ops'],
+              body,
             });
-            const existing = open.find((issue) => issue.title === title);
-
-            if (existing) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.number,
-                body,
-              });
-              core.info(`Commented on existing issue #${existing.number}`);
-            } else {
-              const { data: created } = await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title,
-                body,
-                labels: ['bug', 'needs-triage', 'module/ops', 'nightly-alert'],
-              });
-              core.info(`Opened issue #${created.number}`);
-            }

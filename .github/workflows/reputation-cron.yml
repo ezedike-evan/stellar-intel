@@ -183,46 +183,38 @@ jobs:
     needs: run
     if: failure()
     steps:
+      # Only for the shared alert script.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/lib
+          persist-credentials: false
+
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           FAILED_STEP: ${{ needs.run.outputs.failure_step }}
         with:
           script: |
-            const today = new Date().toISOString().slice(0, 10);
-            const title = `[publisher] reputation cron failing — ${today}`;
-
-            // One issue per day, commented on rather than duplicated: this
-            // workflow runs every 5 minutes, so an un-deduplicated alert would
-            // file ~288 issues before anyone woke up.
-            const { data: existing } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'publisher-alert',
-            });
+            const { raiseAlert } = await import(
+              `${process.env.GITHUB_WORKSPACE}/scripts/lib/alert-issue.mjs`
+            );
 
             const failedStep = process.env.FAILED_STEP || 'unknown';
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             const note = `- \`${failedStep}\` failed at ${new Date().toISOString()} — ${runUrl}`;
 
-            const open = existing.find((issue) => issue.title === title);
-            if (open) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: open.number,
-                body: note,
-              });
-              return;
-            }
-
-            await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title,
+            // This workflow runs every 5 minutes, so later failures add only a
+            // one-line note to the open issue.
+            await raiseAlert({
+              github,
+              context,
+              core,
+              title: '[publisher] reputation cron failing',
+              label: 'publisher-alert',
+              extraLabels: ['module/ops', 'needs-triage'],
+              comment: note,
               body: [
                 'The reputation cron failed. It runs every 5 minutes, so this issue',
-                'collects the day’s failures rather than opening one per run.',
+                'collects failures for as long as it stays open. Close it once fixed.',
                 '',
                 note,
                 '',
@@ -235,5 +227,4 @@ jobs:
                 '`APP_URL` secret points somewhere that redirects — check for a',
                 'trailing slash, an `http://` scheme, or an apex/www mismatch.',
               ].join('\n'),
-              labels: ['publisher-alert', 'module/ops', 'needs-triage'],
             });
