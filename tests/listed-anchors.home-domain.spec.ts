@@ -9,6 +9,7 @@ import snapshot from './fixtures/listed/issuer-home-domains.json';
 
 const ISSUER_A = 'GCBNWTCCMC32UHZ5OCC2PNMFDGXRVPA7MFFBFFTCVW77SX5PMRB7Q4BY';
 const ISSUER_B = 'GAIUGZZZSL47BKH27SUDZESZELFJDPE2UM52RACOSFJ7BIVBGKUEJSUZ';
+const KINDS = ['issuer', 'crypto-rails'] as const;
 
 const asset = (over: Partial<ListedAnchor['assets'][number]> = {}) => ({
   code: 'ONE',
@@ -38,23 +39,20 @@ describe('listed issuers point back to the listing', () => {
     expect(snapshot.source).toBe('https://horizon.stellar.org');
   });
 
-  it('has exactly one exception, digitra', () => {
-    const excepted = LISTED_ANCHORS.filter((e) =>
-      e.assets.some((a) => a.homeDomainException !== undefined)
-    ).map((e) => e.id);
-    expect(excepted).toEqual(['digitra']);
+  it('records exactly the issuers of the listed assets', () => {
+    const listed = new Set(LISTED_ANCHORS.flatMap((e) => e.assets.map((a) => a.issuer)));
+    expect(Object.keys(snapshot.homeDomains).sort()).toEqual([...listed].sort());
   });
 });
 
-describe('homeDomainViolations', () => {
+describe.each(KINDS)('homeDomainViolations for a %s listing', (kind) => {
   it('accepts a home_domain equal to any of the listing domains', () => {
-    const e = entry({ domains: ['other.example', 'one.example'] });
+    const e = entry({ kind, domains: ['other.example', 'one.example'] });
     expect(homeDomainViolations([e], { [ISSUER_A]: 'one.example' })).toEqual([]);
   });
 
-  it('fails an issuer with no recorded value, even with a reason', () => {
-    const e = entry({ assets: [asset({ homeDomainException: 'why' })] });
-    expect(homeDomainViolations([e], { [ISSUER_B]: 'one.example' })).toEqual([
+  it('fails an issuer with no recorded value', () => {
+    expect(homeDomainViolations([entry({ kind })], { [ISSUER_B]: 'one.example' })).toEqual([
       expect.stringContaining('no recorded home_domain'),
     ]);
   });
@@ -66,68 +64,25 @@ describe('homeDomainViolations', () => {
     ['a parent domain', 'example'],
     ['a different case', 'One.example'],
     ['no home_domain at all', null],
-  ])('fails %s without a reason', (_name, recorded) => {
-    expect(homeDomainViolations([entry()], { [ISSUER_A]: recorded })).toEqual([
-      expect.stringContaining('no homeDomainException'),
-    ]);
-  });
-
-  it('accepts a mismatch that states why', () => {
-    const e = entry({ assets: [asset({ homeDomainException: 'why' })] });
-    expect(homeDomainViolations([e], { [ISSUER_A]: 'two.example' })).toEqual([]);
-  });
-
-  it('fails a reason that is no longer needed', () => {
-    const e = entry({ assets: [asset({ homeDomainException: 'why' })] });
-    expect(homeDomainViolations([e], { [ISSUER_A]: 'one.example' })).toEqual([
-      expect.stringContaining('stale homeDomainException'),
+  ])('fails %s', (_name, recorded) => {
+    expect(homeDomainViolations([entry({ kind })], { [ISSUER_A]: recorded })).toEqual([
+      expect.stringContaining('not one of one.example'),
     ]);
   });
 
   it('checks every asset, not only the first', () => {
-    const e = entry({ assets: [asset(), asset({ code: 'TWO', issuer: ISSUER_B })] });
+    const e = entry({ kind, assets: [asset(), asset({ code: 'TWO', issuer: ISSUER_B })] });
     expect(
       homeDomainViolations([e], { [ISSUER_A]: 'one.example', [ISSUER_B]: 'two.example' })
     ).toEqual([expect.stringContaining('TWO')]);
   });
-
-  it('does not apply to crypto-rails listings', () => {
-    expect(homeDomainViolations([entry({ kind: 'crypto-rails' })], {})).toEqual([]);
-  });
 });
 
-describe('homeDomainException in the schema', () => {
-  const rail = {
-    sep: 'sep24',
-    transferServer: 'https://api.one.example/sep24',
-    depositAssets: ['ONE'],
-    withdrawAssets: [],
-    withdrawTypes: [],
-  };
-
-  it('is allowed on an issuer asset and kept', () => {
-    const parsed = ListedAnchorSchema.parse(
-      entry({ assets: [asset({ homeDomainException: 'why' })] })
-    );
-    expect(parsed.assets[0]).toHaveProperty('homeDomainException', 'why');
-  });
-
-  it('must not be empty', () => {
-    const bad = entry({ assets: [asset({ homeDomainException: '' })] });
-    expect(ListedAnchorSchema.safeParse(bad).success).toBe(false);
-  });
-
-  it('still rejects unknown asset keys', () => {
-    const bad = entry({ assets: [{ ...asset(), extra: 1 } as ReturnType<typeof asset>] });
-    expect(ListedAnchorSchema.safeParse(bad).success).toBe(false);
-  });
-
-  it('is rejected on crypto-rails, where nothing checks it', () => {
-    const bad = {
-      ...entry({ assets: [asset({ homeDomainException: 'why' })] }),
-      kind: 'crypto-rails',
-      cryptoRails: [rail],
-    };
+describe('exceptions', () => {
+  it('are not part of the schema', () => {
+    const bad = entry({
+      assets: [{ ...asset(), homeDomainException: 'why' } as ReturnType<typeof asset>],
+    });
     expect(ListedAnchorSchema.safeParse(bad).success).toBe(false);
   });
 });

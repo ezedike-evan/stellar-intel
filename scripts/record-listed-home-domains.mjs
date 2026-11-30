@@ -1,6 +1,6 @@
-// Records the on-chain home_domain of every issuer account in the issuer
-// listings (constants/listed-anchors) from Horizon mainnet, into the dated
-// snapshot that tests/listed-anchors.home-domain.spec.ts reads without network.
+// Records the on-chain home_domain of every listed asset's issuer account
+// (constants/listed-anchors) from Horizon mainnet, into the dated snapshot that
+// tests/listed-anchors.home-domain.spec.ts reads without network.
 //
 // Usage: node scripts/record-listed-home-domains.mjs
 
@@ -14,11 +14,7 @@ const OUT = fileURLToPath(
 );
 
 const issuers = [
-  ...new Set(
-    readListedAnchors()
-      .filter((entry) => entry.kind === 'issuer')
-      .flatMap((entry) => entry.assets.map((asset) => asset.issuer))
-  ),
+  ...new Set(readListedAnchors().flatMap((entry) => entry.assets.map((asset) => asset.issuer))),
 ].sort();
 
 /** One account's home_domain, or null when it has none. Retries network errors. */

@@ -943,8 +943,6 @@ export interface ListedAsset {
   anchorAssetType: Sep1AnchorAssetType | null;
   /** Mirrors the toml `anchor_asset`; `null` when the toml omits it. */
   anchorAsset: string | null;
-  /** Issuer listings only: why the issuer's on-chain home_domain is not a listing domain. */
-  homeDomainException?: string;
 }
 
 /**

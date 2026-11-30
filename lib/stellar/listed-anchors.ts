@@ -109,9 +109,9 @@ export function listedRegistryViolations(
 }
 
 /**
- * Every asset of an `issuer` listing must have an issuer account whose on-chain
- * `home_domain` is exactly one of the listing's `domains` (no `www.` or subdomain
- * folding), unless the asset states `homeDomainException`.
+ * Every listed asset, whatever the listing's kind, must have an issuer account
+ * whose on-chain `home_domain` is exactly one of the listing's `domains` (no
+ * `www.` or subdomain folding). There are no exceptions.
  *
  * `homeDomains` is the recorded value per issuer account; `null` means the account
  * has none.
@@ -122,21 +122,15 @@ export function homeDomainViolations(
 ): string[] {
   const out: string[] = [];
   for (const entry of listed) {
-    if (entry.kind !== 'issuer') continue;
     for (const asset of entry.assets) {
       const label = `${entry.id}: ${asset.code} issuer ${asset.issuer}`;
       const recorded = homeDomains[asset.issuer];
       if (recorded === undefined) {
         out.push(`${label} has no recorded home_domain`);
-        continue;
-      }
-      const pointsBack = recorded !== null && entry.domains.includes(recorded);
-      if (!pointsBack && asset.homeDomainException === undefined) {
+      } else if (recorded === null || !entry.domains.includes(recorded)) {
         out.push(
-          `${label} has home_domain ${recorded ?? '(none)'}, not in ${entry.domains.join(', ')}, and no homeDomainException`
+          `${label} has home_domain ${recorded ?? '(none)'}, not one of ${entry.domains.join(', ')}`
         );
-      } else if (pointsBack && asset.homeDomainException !== undefined) {
-        out.push(`${label} has a stale homeDomainException: it points back to ${recorded}`);
       }
     }
   }

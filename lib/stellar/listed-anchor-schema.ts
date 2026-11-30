@@ -28,11 +28,6 @@ export const ListedAssetSchema = z.strictObject({
   anchorAsset: nonEmpty.nullable(),
 });
 
-// Only issuer listings are held to the point-back rule (`homeDomainViolations`).
-const IssuerAssetSchema = ListedAssetSchema.extend({
-  homeDomainException: nonEmpty.optional(),
-});
-
 export const ListedCryptoRailSchema = z
   .strictObject({
     sep: z.enum(['sep6', 'sep24']),
@@ -54,20 +49,16 @@ const common = {
     .regex(/^https?:\/\/\S+$/)
     .nullable(),
   verifiedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  assets: z.array(ListedAssetSchema).min(1),
   registeredAnchorId: nonEmpty.optional(),
   note: nonEmpty.optional(),
 };
 
 export const ListedAnchorSchema = z.discriminatedUnion('kind', [
-  z.strictObject({
-    ...common,
-    kind: z.literal('issuer'),
-    assets: z.array(IssuerAssetSchema).min(1),
-  }),
+  z.strictObject({ ...common, kind: z.literal('issuer') }),
   z.strictObject({
     ...common,
     kind: z.literal('crypto-rails'),
-    assets: z.array(ListedAssetSchema).min(1),
     cryptoRails: z.array(ListedCryptoRailSchema).min(1),
   }),
 ]);
