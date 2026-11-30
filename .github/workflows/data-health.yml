@@ -124,19 +124,9 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const today = new Date().toISOString().slice(0, 10);
-            const title = `[data-health] anchor degraded — ${today}`;
-
-            const { data: existing } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'anchor-degraded',
-            });
-            if (existing.some((issue) => issue.title === title)) {
-              console.log('Tracking issue for today already open; skipping.');
-              return;
-            }
+            const { raiseAlert } = await import(
+              `${process.env.GITHUB_WORKSPACE}/scripts/lib/alert-issue.mjs`
+            );
 
             const summary = fs.readFileSync(process.env.VALIDATE_LOG_PATH, 'utf8');
             const body = [
@@ -150,10 +140,11 @@ jobs:
               '```',
             ].join('\n');
 
-            await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title,
+            await raiseAlert({
+              github,
+              context,
+              core,
+              title: '[data-health] anchor degraded',
+              label: 'anchor-degraded',
               body,
-              labels: ['anchor-degraded'],
             });

@@ -88,22 +88,13 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const today = new Date().toISOString().slice(0, 10);
-            const title = `[e2e] Playwright failed on ${context.ref.replace('refs/heads/', '')} — ${today}`;
-
-            const { data: existing } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'module/e2e',
-            });
-            if (existing.some((issue) => issue.title === title)) {
-              console.log('Tracking issue for today already open; skipping.');
-              return;
-            }
+            const { raiseAlert } = await import(
+              `${process.env.GITHUB_WORKSPACE}/scripts/lib/alert-issue.mjs`
+            );
+            const branch = context.ref.replace('refs/heads/', '');
 
             const body = [
-              `The Playwright run failed against \`${context.ref.replace('refs/heads/', '')}\`.`,
+              `The Playwright run failed against \`${branch}\`.`,
               '',
               `- Commit: ${context.sha}`,
               `- Workflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
@@ -111,10 +102,12 @@ jobs:
               'Download the `playwright-report` artifact from the run above for traces and screenshots.',
             ].join('\n');
 
-            await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title,
+            await raiseAlert({
+              github,
+              context,
+              core,
+              title: `[e2e] Playwright failed on ${branch}`,
+              label: 'module/e2e',
+              extraLabels: ['bug'],
               body,
-              labels: ['module/e2e', 'bug'],
             });
