@@ -8,7 +8,7 @@ import {
   type QuoteHistoryRow,
 } from '@/types/reputation';
 import { AMOUNT_PATTERN, SIGNED_AMOUNT_PATTERN, STELLAR_PUBKEY_PATTERN } from '@/lib/patterns';
-import { ANCHORS } from '@/constants/anchors';
+import { ANCHORS, recordedCorridorIds } from '@/constants/anchors';
 import { hashIntent } from '@/lib/intent/hash';
 
 // ─── Outcome Intent (SLP004) ──────────────────────────────────────────────────
@@ -102,7 +102,7 @@ function boundedDecimal(max: number, label: string) {
 }
 
 const ANCHOR_CORRIDORS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
-  ANCHORS.map((anchor) => [anchor.id, new Set(anchor.corridors)])
+  ANCHORS.map((anchor) => [anchor.id, new Set(recordedCorridorIds(anchor))])
 );
 
 /**

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { CORRIDORS } from '@/constants';
 import { AnchorLogo } from '@/components/ui/AnchorLogo';
+import { retiredWithdrawalAssets } from '@/components/anchors/RetiredWithdrawalNotice';
 import type { Anchor } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 
@@ -29,6 +30,7 @@ function corridorLabel(corridorId: string): string {
  */
 export function AnchorCard({ anchor }: { anchor: Anchor }) {
   const capabilities = DISPLAYED_SEPS.filter((sep) => anchor.seps?.includes(sep));
+  const switchedOff = retiredWithdrawalAssets(anchor);
 
   return (
     <Link
@@ -64,6 +66,9 @@ export function AnchorCard({ anchor }: { anchor: Anchor }) {
         <p className="text-secondary-text mt-2 font-mono text-xs">
           {anchor.corridors.map(corridorLabel).join(' · ')}
         </p>
+        {switchedOff && (
+          <p className="text-status-down font-mono text-xs">{`${switchedOff} withdrawal switched off`}</p>
+        )}
       </div>
 
       <span className="text-secondary-text group-hover:text-primary-text mt-5 inline-block font-mono text-xs tracking-wide underline underline-offset-4 transition-colors">

@@ -1,6 +1,6 @@
 # Standing Orders & Recurring Intents
 
-**Last reviewed:** 2026-11-26
+**Last reviewed:** 2026-11-30
 
 Stellar Intel supports standing orders for recurring remittance and scheduled payouts. A user signs a standing authorization once with Freighter to define the bounds of future payments (cadence, per-period cap, anchor allowlist, and expiration). Because standard Stellar wallets do not currently support automated pre-authorized execution without user presence, each due payment generates a reminder and requires exactly one signature to confirm and execute.
 
@@ -86,6 +86,7 @@ The state of a standing authorization transitions through discrete phases based 
 - `paused`: The standing order was temporarily paused by the sender.
 - `cancelled`: The standing order was permanently cancelled by the sender.
 - `completed`: The schedule has ended (`stopAt` reached or passed).
+- `unavailable`: Withdrawal has been switched off for every allowlisted anchor on the order's corridor (see [delisted anchors](anchors/delisted.md#switched-off-still-registered)). No reminder is generated and no cycle can be confirmed. The order can still be read, paused or cancelled.
 
 ---
 

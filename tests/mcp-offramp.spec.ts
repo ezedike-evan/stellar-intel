@@ -296,13 +296,13 @@ describe('intel.offramp.prepare (#136)', () => {
     });
   });
 
-  it('uses the canonical BRL corridor issuer in the prepared payment', async () => {
-    const NTOKENS_ACCOUNT = Keypair.random().publicKey();
-    vi.stubEnv('ANCHOR_PAYMENT_ACCOUNTS', JSON.stringify({ ntokens: NTOKENS_ACCOUNT }));
+  it('uses the canonical BRLT corridor issuer in the prepared payment', async () => {
+    const LATAMEX_ACCOUNT = Keypair.random().publicKey();
+    vi.stubEnv('ANCHOR_PAYMENT_ACCOUNTS', JSON.stringify({ latamex: LATAMEX_ACCOUNT }));
 
     const result = await prepareIntent({
       type: 'offramp',
-      sourceAsset: 'BRL',
+      sourceAsset: 'BRLT',
       destinationAsset: 'BRL',
       amount: '100',
       sender: Keypair.random().publicKey(),
@@ -315,10 +315,10 @@ describe('intel.offramp.prepare (#136)', () => {
       asset?: { code?: string; issuer?: string; isNative?: () => boolean };
     };
 
-    expect(payment.destination).toBe(NTOKENS_ACCOUNT);
+    expect(payment.destination).toBe(LATAMEX_ACCOUNT);
     expect(payment.asset).toMatchObject({
-      code: 'BRL',
-      issuer: 'GDVKY2GU2DRXWTBEYJJWSFXIGBZV6AZNBVVSUHEPZI54LIS6BA7DVVSP',
+      code: 'BRLT',
+      issuer: 'GCHQ3F2BF5P74DMDNOOGHT5DUCKC773AW5DTOFINC26W4KGYFPYDPRSO',
     });
     expect(payment.asset?.isNative?.()).toBe(false);
   });
@@ -388,14 +388,14 @@ describe('intel.execute (#819)', () => {
     expect(submitTransaction).toHaveBeenCalledTimes(1);
   });
 
-  it('verifies and submits a correctly signed BRL corridor intent', async () => {
+  it('verifies and submits a correctly signed BRLT corridor intent', async () => {
     const kp = Keypair.random();
-    const NTOKENS_ACCOUNT = Keypair.random().publicKey();
-    vi.stubEnv('ANCHOR_PAYMENT_ACCOUNTS', JSON.stringify({ ntokens: NTOKENS_ACCOUNT }));
+    const LATAMEX_ACCOUNT = Keypair.random().publicKey();
+    vi.stubEnv('ANCHOR_PAYMENT_ACCOUNTS', JSON.stringify({ latamex: LATAMEX_ACCOUNT }));
 
     const intent = {
       type: 'offramp' as const,
-      sourceAsset: 'BRL',
+      sourceAsset: 'BRLT',
       destinationAsset: 'BRL',
       amount: '100',
       sender: kp.publicKey(),
@@ -422,21 +422,21 @@ describe('intel.execute (#819)', () => {
     const result = await executeIntent({ unsignedEnvelope, signature, signedTx: tx.toXDR() });
     expect(result).toMatchObject({
       status: 'submitted',
-      corridorId: 'brl-brl',
-      anchorId: 'ntokens',
+      corridorId: 'brlt-brl',
+      anchorId: 'latamex',
     });
     expect(submitTransaction).toHaveBeenCalledTimes(1);
   });
 
-  it('throws TX_MISMATCH when the BRL asset issuer is tampered with', async () => {
+  it('throws TX_MISMATCH when the BRLT asset issuer is tampered with', async () => {
     const kp = Keypair.random();
-    const NTOKENS_ACCOUNT = Keypair.random().publicKey();
-    const NTOKENS_BRL_ISSUER = 'GDVKY2GU2DRXWTBEYJJWSFXIGBZV6AZNBVVSUHEPZI54LIS6BA7DVVSP';
-    vi.stubEnv('ANCHOR_PAYMENT_ACCOUNTS', JSON.stringify({ ntokens: NTOKENS_ACCOUNT }));
+    const LATAMEX_ACCOUNT = Keypair.random().publicKey();
+    const LATAMEX_BRLT_ISSUER = 'GCHQ3F2BF5P74DMDNOOGHT5DUCKC773AW5DTOFINC26W4KGYFPYDPRSO';
+    vi.stubEnv('ANCHOR_PAYMENT_ACCOUNTS', JSON.stringify({ latamex: LATAMEX_ACCOUNT }));
 
     const intent = {
       type: 'offramp' as const,
-      sourceAsset: 'BRL',
+      sourceAsset: 'BRLT',
       destinationAsset: 'BRL',
       amount: '100',
       sender: kp.publicKey(),
@@ -458,17 +458,17 @@ describe('intel.execute (#819)', () => {
     }
 
     const originalAsset = originalOperation.asset;
-    expect(originalAsset.getCode()).toBe('BRL');
-    expect(originalAsset.getIssuer()).toBe(NTOKENS_BRL_ISSUER);
+    expect(originalAsset.getCode()).toBe('BRLT');
+    expect(originalAsset.getIssuer()).toBe(LATAMEX_BRLT_ISSUER);
 
     const tamperedIssuer = Keypair.random().publicKey();
-    expect(tamperedIssuer).not.toBe(NTOKENS_BRL_ISSUER);
+    expect(tamperedIssuer).not.toBe(LATAMEX_BRLT_ISSUER);
 
     const tamperedUnsignedTx = await buildUnsignedOfframpTx(
       kp.publicKey(),
-      NTOKENS_ACCOUNT,
+      LATAMEX_ACCOUNT,
       intent.amount,
-      'BRL',
+      'BRLT',
       tamperedIssuer,
       unsignedEnvelope.intentHash
     );
@@ -483,9 +483,9 @@ describe('intel.execute (#819)', () => {
     }
 
     const tamperedAsset = tamperedOperation.asset;
-    expect(tamperedAsset.getCode()).toBe('BRL');
+    expect(tamperedAsset.getCode()).toBe('BRLT');
     expect(tamperedAsset.getIssuer()).toBe(tamperedIssuer);
-    expect(tamperedAsset.getIssuer()).not.toBe(NTOKENS_BRL_ISSUER);
+    expect(tamperedAsset.getIssuer()).not.toBe(LATAMEX_BRLT_ISSUER);
 
     tamperedTx.sign(kp);
 

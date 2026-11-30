@@ -29,6 +29,7 @@ const PHASE_LABELS: Record<AuthorizationPhase, string> = {
   scheduled: 'Scheduled',
   due: 'Payment due',
   confirmed_this_period: 'Paid this period',
+  unavailable: 'Unavailable',
   cap_reached: 'Cap reached this period',
   paused: 'Paused',
   cancelled: 'Cancelled',
@@ -134,6 +135,13 @@ function StandingOrderItem({ initial }: { initial: StandingOrderView }) {
           </dd>
         </div>
       </dl>
+
+      {state.phase === 'unavailable' && (
+        <p className="mt-3 text-xs text-status-down">
+          Withdrawal through the anchors you approved is switched off. Nothing is due. You can
+          cancel this order.
+        </p>
+      )}
 
       {!ended && (
         <div className="mt-4 border-t border-border pt-3">

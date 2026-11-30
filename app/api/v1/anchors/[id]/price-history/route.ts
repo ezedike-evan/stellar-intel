@@ -1,7 +1,7 @@
 import type { NextRequest, NextResponse } from 'next/server';
 import { withV1 } from '@/lib/api/v1';
 import { tryGetReputationStore } from '@/lib/reputation/store';
-import { getAnchorById } from '@/lib/stellar/anchors';
+import { getAnchorById, recordedCorridorIds } from '@/lib/stellar/anchors';
 
 export const runtime = 'nodejs';
 
@@ -67,11 +67,13 @@ export async function GET(
       }
 
       const corridorParam = query.get('corridor');
-      const corridor = corridorParam || anchor.corridors[0];
+      // History, so a switched-off corridor still reads.
+      const recorded = recordedCorridorIds(anchor);
+      const corridor = corridorParam || recorded[0];
       if (!corridor) {
         return ctx.error('validation_error', `Anchor "${id}" has no corridors`, 400);
       }
-      if (!anchor.corridors.includes(corridor)) {
+      if (!recorded.includes(corridor)) {
         return ctx.error(
           'validation_error',
           `Corridor "${corridor}" is not served by anchor "${id}"`,

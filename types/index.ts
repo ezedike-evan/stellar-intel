@@ -35,6 +35,16 @@ export interface Anchor {
    */
   sep31Corridors?: string[];
   /**
+   * corridors this anchor served and is now switched off on. Never quoted, routed or
+   * started; kept so records already made on them still resolve. Must NOT also appear
+   * in corridors, and needs retiredNotice and retiredSourceUrl.
+   */
+  retiredCorridors?: string[];
+  /** Why retiredCorridors are switched off, as shown to users. */
+  retiredNotice?: string;
+  /** The public page retiredNotice is attributed to. */
+  retiredSourceUrl?: string;
+  /**
    * false when the anchor's own /info deposit map is empty/disabled for its asset;
    * default (undefined) means enabled.
    */

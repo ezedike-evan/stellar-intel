@@ -52,6 +52,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Removed
 
+- BRL withdrawal through **nTokens** (`brl-brl`) is switched off (#2366). nTokens' own site (https://ntokens.com/) says BRL is discontinued and that withdrawal for fiat reais is not ensured after 1 January 2026, while its `/info` still reports withdraw enabled. No surface quotes or routes the lane; `POST` and `GET /api/sep6/withdraw` and `POST /api/sep10/client-domain` answer 410 for nTokens; a standing order that allows only nTokens on `brl-brl` reads as `unavailable` and is never due. nTokens stays registered, and its outcomes, disputes, SLA, price history and transaction status still read.
 - Deleted zero-reference orphan components/hooks (`Navbar`, `FreshnessPill`, `CountrySelector`, `CurrencySelector`, `TrustBar`, `useFlag`, `useToast`), the deprecated/banned `lib/stellar/estimatedRates.ts`, unwired scripts (`scripts/emit-version.ts`, `scripts/run-release-tests.js`), and unused named exports across `constants/`, `types/`, `lib/config`, `lib/logger`, and `lib/reputation`.
 
 [Unreleased]: https://github.com/Ezedike-Evan/stellar-intel/commits/main

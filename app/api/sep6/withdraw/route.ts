@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withRequestLogger } from '@/lib/logger';
 import { STELLAR_PUBKEY_PATTERN as ACCOUNT_PATTERN, AMOUNT_PATTERN } from '@/lib/patterns';
 import { enforceRateLimit } from '@/lib/api/response';
-import { parseAllowedTransferServer } from '@/lib/api/anchor-allowlist';
+import { isWithdrawalRetiredHost, parseAllowedTransferServer } from '@/lib/api/anchor-allowlist';
 import type { ApiError } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +10,17 @@ export const dynamic = 'force-dynamic';
 const ASSET_CODE_PATTERN = /^[A-Z]{1,12}$/;
 
 const ANCHOR_TIMEOUT_MS = 10_000;
+
+/** 410 for an anchor whose withdrawals are switched off (constants/anchors.ts). */
+function switchedOff(): NextResponse {
+  return NextResponse.json(
+    {
+      error: 'Withdrawals through this anchor are switched off',
+      code: 'WITHDRAWAL_SWITCHED_OFF',
+    },
+    { status: 410 }
+  );
+}
 
 /**
  * Fetches an allowlisted anchor URL without following redirects and with a
@@ -78,12 +89,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const amount = body['amount'];
     const jwt = body['jwt']; // SEP-10 auth token — never logged
 
-    if (typeof transferServer !== 'string' || parseAllowedTransferServer(transferServer) === null) {
+    const allowed =
+      typeof transferServer === 'string' ? parseAllowedTransferServer(transferServer) : null;
+    if (typeof transferServer !== 'string' || allowed === null) {
       logger.warn({ event: 'invalid_transfer_server' });
       return NextResponse.json(
         { error: 'transferServer must be an https:// URL of a registered anchor' },
         { status: 400 }
       );
+    }
+    if (isWithdrawalRetiredHost(allowed.hostname)) {
+      logger.warn({ event: 'withdrawal_switched_off', host: allowed.hostname });
+      return switchedOff();
     }
 
     if (typeof assetCode !== 'string' || !ASSET_CODE_PATTERN.test(assetCode)) {
@@ -172,12 +189,17 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const transferServer = searchParams.get('transferServer');
     const jwt = request.headers.get('authorization'); // forwarded from client, never logged
 
-    if (!transferServer || parseAllowedTransferServer(transferServer) === null) {
+    const allowed = transferServer ? parseAllowedTransferServer(transferServer) : null;
+    if (!transferServer || allowed === null) {
       logger.warn({ event: 'invalid_transfer_server' });
       return NextResponse.json(
         { error: 'transferServer must be an https:// URL of a registered anchor' },
         { status: 400 }
       );
+    }
+    if (isWithdrawalRetiredHost(allowed.hostname)) {
+      logger.warn({ event: 'withdrawal_switched_off', host: allowed.hostname });
+      return switchedOff();
     }
 
     // Forward non-sensitive query params to /customer

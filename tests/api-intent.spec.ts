@@ -349,9 +349,9 @@ describe('POST /api/intent/offramp — idempotency', () => {
 describe('POST /api/intent/offramp — payment asset follows the corridor', () => {
   // Well-formed Stellar accounts used only as a payment destination, matching the
   // stand-ins the fixtures above already use.
-  const NTOKENS_PAYMENT_ACCOUNT = 'GAZW2PQFFJGH7RH6PB5VQASJIRAGEMZCID72CXYHRM27QYP4R5YRY777';
-  // nTokens issues the BRL token anchored 1:1 to the Real (see constants/anchors.ts).
-  const NTOKENS_BRL_ISSUER = 'GDVKY2GU2DRXWTBEYJJWSFXIGBZV6AZNBVVSUHEPZI54LIS6BA7DVVSP';
+  const LATAMEX_PAYMENT_ACCOUNT = 'GAZW2PQFFJGH7RH6PB5VQASJIRAGEMZCID72CXYHRM27QYP4R5YRY777';
+  // Latamex issues BRLT, a token anchored 1:1 to the Real (see constants/anchors.ts).
+  const LATAMEX_BRLT_ISSUER = 'GCHQ3F2BF5P74DMDNOOGHT5DUCKC773AW5DTOFINC26W4KGYFPYDPRSO';
 
   interface PaymentOp {
     type: string;
@@ -379,20 +379,20 @@ describe('POST /api/intent/offramp — payment asset follows the corridor', () =
     expect(asset.getIssuer()).toBe(USDC_ISSUER);
   });
 
-  it('builds the brl-brl payment in the nTokens BRL asset, not USDC', async () => {
-    vi.stubEnv('ANCHOR_PAYMENT_ACCOUNTS', JSON.stringify({ ntokens: NTOKENS_PAYMENT_ACCOUNT }));
+  it('builds the brlt-brl payment in the Latamex BRLT asset, not USDC', async () => {
+    vi.stubEnv('ANCHOR_PAYMENT_ACCOUNTS', JSON.stringify({ latamex: LATAMEX_PAYMENT_ACCOUNT }));
 
-    const intent = { ...VALID_INTENT, sourceAsset: 'BRL', destinationAsset: 'BRL' };
+    const intent = { ...VALID_INTENT, sourceAsset: 'BRLT', destinationAsset: 'BRL' };
     const res = await POST(makeRequest(intent));
     expect(res.status).toBe(200);
 
     const data = (await res.json()) as OfframpIntentResponse;
-    expect(data.route.corridorId).toBe('brl-brl');
-    expect(data.route.anchorId).toBe('ntokens');
+    expect(data.route.corridorId).toBe('brlt-brl');
+    expect(data.route.anchorId).toBe('latamex');
 
     const asset = paymentAsset(data.unsignedTx);
-    expect(asset.getCode()).toBe('BRL');
-    expect(asset.getIssuer()).toBe(NTOKENS_BRL_ISSUER);
+    expect(asset.getCode()).toBe('BRLT');
+    expect(asset.getIssuer()).toBe(LATAMEX_BRLT_ISSUER);
     expect(asset.getIssuer()).not.toBe(USDC_ISSUER);
   });
 });

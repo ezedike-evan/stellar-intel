@@ -1362,6 +1362,11 @@ registry.registerPath({
       description: 'Validation error',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
+    410: {
+      description:
+        'Withdrawals through this anchor are switched off (code WITHDRAWAL_SWITCHED_OFF)',
+      content: { 'application/json': { schema: ApiErrorSchema } },
+    },
   },
 });
 
@@ -1402,6 +1407,11 @@ registry.registerPath({
     },
     400: {
       description: 'Invalid request, unregistered anchor, or challenge failed validation',
+      content: { 'application/json': { schema: ApiErrorSchema } },
+    },
+    410: {
+      description:
+        'Withdrawals through this anchor are switched off (code WITHDRAWAL_SWITCHED_OFF)',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     429: {
@@ -3455,6 +3465,7 @@ const AuthorizationStateDoc = registry.register(
       'scheduled',
       'due',
       'confirmed_this_period',
+      'unavailable',
       'cap_reached',
       'paused',
       'cancelled',

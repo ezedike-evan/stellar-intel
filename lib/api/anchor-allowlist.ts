@@ -1,4 +1,4 @@
-import { ANCHORS } from '@/constants/anchors';
+import { ANCHORS, isWithdrawalRetired } from '@/constants/anchors';
 
 // SSRF allowlist for the server-side SEP-6 / SEP-12 proxies.
 //
@@ -20,10 +20,26 @@ const ALLOWED_ANCHOR_DOMAINS: readonly string[] = Array.from(
   )
 ).map((d) => d.toLowerCase());
 
+function matchesDomain(hostname: string, domains: readonly string[]): boolean {
+  const host = hostname.toLowerCase();
+  return domains.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
 /** True when `hostname` is, or is a subdomain of, a registered anchor domain. */
 export function isAllowedAnchorHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  return ALLOWED_ANCHOR_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+  return matchesDomain(hostname, ALLOWED_ANCHOR_DOMAINS);
+}
+
+// A switched-off anchor stays on the allowlist: a past transaction must still be
+// pollable. Callers that START a transfer check this as well.
+const RETIRED_DOMAINS: readonly string[] = ANCHORS.filter(isWithdrawalRetired)
+  .flatMap((a) => [a.homeDomain, a.serviceDomain])
+  .filter((d): d is string => typeof d === 'string' && d.length > 0)
+  .map((d) => d.toLowerCase());
+
+/** True when `hostname` belongs to an anchor whose withdrawals are switched off. */
+export function isWithdrawalRetiredHost(hostname: string): boolean {
+  return matchesDomain(hostname, RETIRED_DOMAINS);
 }
 
 /**

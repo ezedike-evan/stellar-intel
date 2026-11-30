@@ -4,7 +4,7 @@ import { ANCHORS, CORRIDORS, ANCHOR_HOME_DOMAINS } from '@/constants/anchors';
 describe('ntokens.com triage (B030)', () => {
   const ntokens = ANCHORS.find((a) => a.id === 'ntokens');
 
-  it('is included in ANCHORS — has SEP-24 fiat BRL withdraw corridor', () => {
+  it('stays registered, so records about it still resolve', () => {
     expect(ntokens).toBeDefined();
   });
 
@@ -18,8 +18,9 @@ describe('ntokens.com triage (B030)', () => {
     expect(ntokens?.assetIssuer).toBe('GDVKY2GU2DRXWTBEYJJWSFXIGBZV6AZNBVVSUHEPZI54LIS6BA7DVVSP');
   });
 
-  it('serves the brl-brl corridor', () => {
-    expect(ntokens?.corridors).toContain('brl-brl');
+  it('serves no corridor: brl-brl is retired, nTokens says BRL is discontinued', () => {
+    expect(ntokens?.corridors).toEqual([]);
+    expect(ntokens?.retiredCorridors).toEqual(['brl-brl']);
   });
 
   it('brl-brl corridor is defined in CORRIDORS', () => {
