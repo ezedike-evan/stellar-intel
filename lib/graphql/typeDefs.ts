@@ -1,9 +1,9 @@
 /**
  * SDL for the additive GraphQL surface. REST v1 (documented in
- * public/openapi.json) stays canonical — this schema covers the same four
- * resources (anchors, health, rates, intents) as a convenience surface for
- * clients that want a single round trip, and resolves through the exact
- * same lib/ data-access functions REST uses (see lib/graphql/resolvers.ts).
+ * public/openapi.json) stays canonical — this schema covers the same
+ * resources (anchors, health, rates, execution SLA, intents) as a convenience
+ * surface for clients that want a single round trip, and resolves through the
+ * exact same lib/ functions REST uses (see lib/graphql/resolvers.ts).
  */
 export const typeDefs = /* GraphQL */ `
   type Query {
@@ -19,6 +19,8 @@ export const typeDefs = /* GraphQL */ `
     ): RateComparison!
     "Aggregate system health: degraded anchors, publisher liveness, rolling rate-cache counters."
     health: HealthStatus!
+    "Execution SLA: 30-day trailing p50/p95/p99 settle latency for an anchor, overall and per corridor. Null for an unknown anchor id."
+    anchorSla(anchorId: ID!, corridorId: ID): AnchorSla
   }
 
   type Mutation {
@@ -89,6 +91,64 @@ export const typeDefs = /* GraphQL */ `
     degradedAnchors: [AnchorHealthStatus!]!
     publisher: PublisherHealth!
     ratesCache: RatesCacheHealth!
+  }
+
+  # Milliseconds are Float because GraphQL's Int is 32-bit.
+  type ExecutionSla {
+    state: String!
+    windowDays: Int!
+    windowStart: String!
+    windowEnd: String!
+    sampleSize: Int!
+    terminalCount: Int!
+    minSamples: Int!
+    computedAt: String!
+    p50Ms: Float
+    p95Ms: Float
+    p99Ms: Float
+  }
+
+  type SlaBreach {
+    metric: String!
+    observedMs: Float!
+    thresholdMs: Float!
+  }
+
+  type SlaBreachAssessment {
+    status: String!
+    breaches: [SlaBreach!]!
+  }
+
+  type SlaThresholds {
+    p95Ms: Float!
+    p99Ms: Float!
+  }
+
+  type SlaEntry {
+    sla: ExecutionSla!
+    breach: SlaBreachAssessment!
+  }
+
+  type CorridorSlaEntry {
+    corridor: ID!
+    sla: ExecutionSla!
+    breach: SlaBreachAssessment!
+  }
+
+  type SlaDailyPoint {
+    day: String!
+    p95Ms: Float
+    sampleSize: Int!
+  }
+
+  type AnchorSla {
+    anchorId: ID!
+    windowDays: Int!
+    computedAt: String!
+    thresholds: SlaThresholds!
+    overall: SlaEntry!
+    corridors: [CorridorSlaEntry!]!
+    history: [SlaDailyPoint!]!
   }
 
   input OfframpIntentInput {
