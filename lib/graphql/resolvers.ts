@@ -13,9 +13,13 @@ import { getPublisherHealth, getMetricsSnapshot } from '@/lib/metrics';
 import { IntentSchema, createOfframpIntent } from '@/lib/intent/offramp';
 import { AMOUNT_PATTERN } from '@/lib/patterns';
 import { hasScope } from '@/lib/auth/api-keys';
+import { tryGetReputationStore } from '@/lib/reputation/store';
+import { buildExecutionSlaReport } from '@/lib/reputation/execution-sla';
+import { getLogger } from '@/lib/logger';
 import type { GraphQLContext } from '@/lib/graphql/context';
 import type { Anchor, AnchorRate } from '@/types';
 import type { Intent } from '@/lib/intent/hash';
+import type { OutcomeLogRow } from '@/types/reputation';
 
 // ─── Shared field resolvers ────────────────────────────────────────────────────
 
@@ -90,6 +94,42 @@ function resolveHealth() {
   return { degradedAnchors, publisher, ratesCache };
 }
 
+async function resolveAnchorSla(
+  _root: unknown,
+  args: { anchorId: string; corridorId?: string | null }
+) {
+  const anchor = ANCHORS.find((a) => a.id === args.anchorId);
+  if (!anchor) return null;
+
+  const { anchorId, corridorId } = args;
+  if (corridorId && !anchor.corridors.includes(corridorId)) {
+    throw new GraphQLError(`Anchor "${anchorId}" does not serve corridor "${corridorId}"`, {
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+  }
+
+  // `query` leaves out unattested rows by default, as the REST route does. GraphQL
+  // copies a thrown message into the response, so a driver error is logged here
+  // rather than passed on.
+  let rows: OutcomeLogRow[];
+  try {
+    const store = tryGetReputationStore();
+    rows = store ? await store.query({ anchorId, direction: 'withdraw' }) : [];
+  } catch (error) {
+    getLogger('api.graphql').error({
+      event: 'graphql_anchor_sla_error',
+      anchorId,
+      error: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    throw new GraphQLError('Could not load the execution SLA', {
+      extensions: { code: 'INTERNAL_ERROR' },
+    });
+  }
+
+  return buildExecutionSlaReport(rows, anchorId, corridorId ? { corridor: corridorId } : {});
+}
+
 // ─── Mutation ─────────────────────────────────────────────────────────────────
 
 async function resolveSubmitOfframpIntent(
@@ -132,6 +172,7 @@ export const resolvers = {
     anchors: resolveAnchors,
     rates: resolveRates,
     health: resolveHealth,
+    anchorSla: resolveAnchorSla,
   },
   Mutation: {
     submitOfframpIntent: resolveSubmitOfframpIntent,
