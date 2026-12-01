@@ -62,11 +62,12 @@ ANCHOR_QUOTE_SERVER="https://cowrie.exchange/sep38"
     });
   }),
   // Cowrie SEP-38 /price
-  http.get('https://cowrie.exchange/sep38/price', () => {
+  http.get('https://cowrie.exchange/sep38/price', ({ request }) => {
     logReq('SEP-38 /price');
+    // A conforming server answers for the amount it was asked about.
     return HttpResponse.json({
       price: '1600',
-      sell_amount: '100',
+      sell_amount: new URL(request.url).searchParams.get('sell_amount'),
       buy_amount: '160000',
       fee_total: '0',
     });

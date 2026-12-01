@@ -29,6 +29,9 @@ interface RateRowDetailProps {
 }
 
 export function RateRowDetail({ rate, currency, colSpan }: RateRowDetailProps) {
+  // A SEP-38 rate with no expiry is a GET /price answer, not a firm quote.
+  const isSep38Indicative = rate.source === 'sep38' && !rate.expiresAt;
+
   return (
     <tr className="border-t border-border bg-bg-sunken/50 /30">
       <td colSpan={colSpan} className="px-4 py-3">
@@ -56,9 +59,11 @@ export function RateRowDetail({ rate, currency, colSpan }: RateRowDetailProps) {
           </div>
           <div>
             <dt className="text-fg-muted">Quote type</dt>
-            <dd className="font-medium text-primary-text">{SOURCE_LABELS[rate.source]}</dd>
+            <dd className="font-medium text-primary-text">
+              {isSep38Indicative ? 'Indicative (SEP-38)' : SOURCE_LABELS[rate.source]}
+            </dd>
           </div>
-          {rate.quoteStatus && (
+          {rate.quoteStatus && !isSep38Indicative && (
             <div>
               <dt className="text-fg-muted">Quote status</dt>
               <dd className="font-medium text-primary-text">

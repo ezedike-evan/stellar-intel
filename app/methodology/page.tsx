@@ -77,7 +77,13 @@ export default function MethodologyPage() {
           the selected rate&apos;s expected net amount less <code>MIN_RECEIVE_TOLERANCE</code>,
           which is 2%. If the anchor now estimates less than the floor, the payment is blocked and
           the user is told both figures. If the anchor gives no estimate, the flow continues and the
-          final amount is set by the anchor.
+          final amount is set by the anchor. A firm quote is held to the same floor before the
+          anchor&apos;s withdrawal window opens.
+        </p>
+        <p>
+          A SEP-38 price or quote is used only if the anchor answers for the amount that was asked
+          for. One that echoes a different <code>sell_amount</code> is discarded: it is not shown,
+          ranked or executed.
         </p>
       </section>
     </div>

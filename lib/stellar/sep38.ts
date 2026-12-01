@@ -1,3 +1,4 @@
+import { compareDecimals } from '@/lib/decimal';
 import { parseSepErrorBody } from './errors';
 import { fetchWithTimeout } from './http';
 import type {
@@ -45,6 +46,34 @@ export class QuoteExpiredError extends Error {
   constructor(message = 'Your firm quote expired before the transaction could complete.') {
     super(message);
     this.name = 'QuoteExpiredError';
+  }
+}
+
+/**
+ * Thrown when a quote server answers for a different sell_amount than the one
+ * asked for. Its buy_amount belongs to another trade, so it is neither a price
+ * to show nor a quote to execute.
+ */
+export class Sep38AmountMismatchError extends Sep38ParseError {
+  constructor(requested: string, echoed: string) {
+    super(`The anchor's SEP-38 quote is for ${echoed} when ${requested} was requested`);
+    this.name = 'Sep38AmountMismatchError';
+  }
+}
+
+// ─── Amount checks ────────────────────────────────────────────────────────────
+
+/** Unsigned plain decimal: `100`, `100.00`, `100.`, `.5`. No exponent, no separators. */
+const PLAIN_DECIMAL = /^(\d+(\.\d*)?|\.\d+)$/;
+
+/** Requires the echoed sell_amount to equal the requested one in value, not in spelling. */
+function assertSellAmountEchoed(requested: string, echoed: string): void {
+  if (
+    !PLAIN_DECIMAL.test(requested.trim()) ||
+    !PLAIN_DECIMAL.test(echoed.trim()) ||
+    compareDecimals(requested, echoed) !== 0
+  ) {
+    throw new Sep38AmountMismatchError(requested, echoed);
   }
 }
 
@@ -356,7 +385,7 @@ function buildPriceUrl(params: Sep38PriceParams): string {
   return url.toString();
 }
 
-function parsePriceResponse(data: unknown): Sep38PriceResponse {
+function parsePriceResponse(data: unknown, requestedSellAmount: string): Sep38PriceResponse {
   if (!isRecord(data)) {
     throw new Error('Invalid SEP-38 /price response: expected an object');
   }
@@ -366,6 +395,7 @@ function parsePriceResponse(data: unknown): Sep38PriceResponse {
     sell_amount: getRequiredString(data, 'sell_amount'),
     buy_amount: getRequiredString(data, 'buy_amount'),
   };
+  assertSellAmountEchoed(requestedSellAmount, response.sell_amount);
 
   if (typeof data['total_price'] === 'string') {
     response.total_price = data['total_price'];
@@ -395,7 +425,7 @@ export async function getSep38Price(params: Sep38PriceParams): Promise<Sep38Pric
     throw parseSepErrorBody(body, res.status);
   }
 
-  return parsePriceResponse(await res.json());
+  return parsePriceResponse(await res.json(), params.sell_amount);
 }
 
 // ─── getSep38Quote helpers ────────────────────────────────────────────────────
@@ -408,13 +438,24 @@ function requireString(raw: Record<string, unknown>, field: string, endpoint: st
   return value;
 }
 
-function parseQuote(raw: Record<string, unknown>, context: Sep38QuoteContext): Sep38Quote {
+function parseQuote(
+  raw: Record<string, unknown>,
+  context: Sep38QuoteContext,
+  requestedSellAmount: string
+): Sep38Quote {
   const id = requireString(raw, 'id', '/quote');
   const expiresAt = requireString(raw, 'expires_at', '/quote');
   const price = requireString(raw, 'price', '/quote');
   const totalPrice = requireString(raw, 'total_price', '/quote');
   const sellAmount = requireString(raw, 'sell_amount', '/quote');
   const buyAmount = requireString(raw, 'buy_amount', '/quote');
+  assertSellAmountEchoed(requestedSellAmount, sellAmount);
+  // The caller compares this with the user's floor, so it must be readable.
+  if (!PLAIN_DECIMAL.test(buyAmount.trim()) || compareDecimals(buyAmount, '0') <= 0) {
+    throw new Sep38ParseError(
+      `SEP-38 /quote "buy_amount" is not a positive amount: "${buyAmount}"`
+    );
+  }
 
   const feeRaw = raw['fee'];
   if (!isRecord(feeRaw)) {
@@ -493,7 +534,11 @@ export async function postSep38Quote(
     throw new Error(`HTTP ${res.status} from ${base} SEP-38 /quote endpoint`);
   }
 
-  return parseQuote((await res.json()) as Record<string, unknown>, params.context);
+  return parseQuote(
+    (await res.json()) as Record<string, unknown>,
+    params.context,
+    params.sell_amount
+  );
 }
 
 // ─── Quote cancellation endpoint ─────────────────────────────────────────────
