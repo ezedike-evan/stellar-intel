@@ -353,8 +353,7 @@ export interface AdjudicationLogResponse {
   entries: AdjudicationEntry[];
   head: { seq: number; entryHash: string } | null;
   verification:
-    | { ok: true; length: number; head: string }
-    | { ok: false; brokenAtSeq: number; reason: string };
+    { ok: true; length: number; head: string } | { ok: false; brokenAtSeq: number; reason: string };
   summary: AdjudicationSummary;
   hashFormat: string;
 }
