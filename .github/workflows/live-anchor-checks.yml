@@ -109,9 +109,13 @@ jobs:
     runs-on: ubuntu-latest
     needs: [live-anchor-probe, live-anchor-vitest]
     # Fire when either upstream job failed, or when the probe found degraded anchors.
+    # `live-anchor-vitest` continues on error, so GitHub reports its `result` as
+    # success and failure() stays false when its tests fail. Read the step outcome
+    # it publishes instead (#2376).
     if: >
       failure() ||
-      needs.live-anchor-probe.outputs.degraded != '0'
+      needs.live-anchor-probe.outputs.degraded != '0' ||
+      needs.live-anchor-vitest.outputs.result != 'success'
     steps:
       # Only for the shared alert script.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,7 +128,7 @@ jobs:
           PROBE_SUMMARY: ${{ needs.live-anchor-probe.outputs.summary }}
           PROBE_DEGRADED: ${{ needs.live-anchor-probe.outputs.degraded }}
           RESULT_PROBE: ${{ needs.live-anchor-probe.result }}
-          RESULT_VITEST: ${{ needs.live-anchor-vitest.result }}
+          RESULT_VITEST: ${{ needs.live-anchor-vitest.outputs.result || 'no result' }}
         with:
           script: |
             const { raiseAlert } = await import(
@@ -136,14 +140,17 @@ jobs:
               'live-anchor-probe': process.env.RESULT_PROBE,
               'live-anchor-vitest': process.env.RESULT_VITEST,
             };
+            // Anything but success: a failed setup step leaves the tests `skipped`.
             const failed = Object.entries(results)
-              .filter(([, r]) => r === 'failure')
+              .filter(([, r]) => r !== 'success')
               .map(([job]) => job);
+            const degraded = Number(process.env.PROBE_DEGRADED);
 
             const body = [
-              failed.length
-                ? `Live-anchor check failed in ${failed.map((j) => '`' + j + '`').join(', ')}.`
-                : `${process.env.PROBE_DEGRADED || '?'} anchor(s) reported as degraded.`,
+              ...(failed.length
+                ? [`Live-anchor check failed in ${failed.map((j) => '`' + j + '`').join(', ')}.`]
+                : []),
+              ...(degraded > 0 ? [`${degraded} anchor(s) reported as degraded.`] : []),
               '',
               `- Workflow run: ${runUrl}`,
               '',
