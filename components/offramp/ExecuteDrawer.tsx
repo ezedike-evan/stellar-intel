@@ -568,8 +568,8 @@ function ExecuteDrawerContent({
         inert={!isOpen}
         data-dragging={dragOffset > 0 ? 'true' : undefined}
         style={dragOffset > 0 ? { transform: `translateY(${dragOffset}px)` } : undefined}
-        className={`bottom-sheet fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-bg-subtle transition-transform duration-300 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl ${
-          isOpen ? 'translate-y-0' : 'translate-y-full lg:translate-y-full'
+        className={`bottom-sheet fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-bg-subtle transition-transform duration-300 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:rounded-2xl ${
+          isOpen ? 'translate-y-0 lg:-translate-y-1/2' : 'translate-y-full lg:translate-y-[50dvh]'
         }`}
       >
         {/* Grab handle — swipe down to dismiss. Mobile bottom sheet only. */}
@@ -833,8 +833,8 @@ function ExecuteDrawerErrorFallback({
         // readers and the Tab order until it opens.
         aria-hidden={!isOpen}
         inert={!isOpen}
-        className={`fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-bg-subtle transition-transform duration-300 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl ${
-          isOpen ? 'translate-y-0' : 'translate-y-full lg:translate-y-full'
+        className={`fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-bg-subtle transition-transform duration-300 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:rounded-2xl ${
+          isOpen ? 'translate-y-0 lg:-translate-y-1/2' : 'translate-y-full lg:translate-y-[50dvh]'
         }`}
       >
         <div className="p-6">
