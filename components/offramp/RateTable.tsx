@@ -187,7 +187,9 @@ export function RateTable({
       : 'Off-ramp rates';
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border">
+    // `relative` keeps the absolutely positioned sr-only text inside the scroll box;
+    // without it that text sits past the right edge and widens the whole page.
+    <div className="relative overflow-x-auto rounded-xl border border-border">
       <div aria-live="polite" aria-atomic="false" className="sr-only">
         {announcement}
       </div>
@@ -318,7 +320,8 @@ export function RateTable({
                     }
                   >
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
+                      {/* Wraps so the best row's badges never push the action off the table. */}
+                      <div className="flex flex-wrap items-center gap-2">
                         <AnchorLogo anchorId={rate.anchorId} anchorName={rate.anchorName} />
                         <Link
                           href={`/anchors/${rate.anchorId}`}

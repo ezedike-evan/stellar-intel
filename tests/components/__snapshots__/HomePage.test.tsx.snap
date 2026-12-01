@@ -470,7 +470,7 @@ exports[`HomePage > matches snapshot 1`] = `
         </a>
       </div>
       <div
-        class="overflow-hidden rounded-xl border border-border"
+        class="relative overflow-x-auto rounded-xl border border-border"
       >
         <table
           class="w-full text-sm"

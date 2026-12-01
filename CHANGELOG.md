@@ -45,6 +45,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Layout (#2379): on screens 1024px and wider the closed off-ramp and on-ramp drawers are now fully off screen instead of sitting over the table. The cash-out table and the `/anchors` leaderboard scroll sideways on phones instead of cutting off rates and the Off-ramp button, the best-rate row wraps so that button is visible on desktop, and `/offramp` and `/onramp` no longer scroll sideways as a page at 390px.
 - `QuotePill`: the `sep6-fee` badge visibly read "SEP-6" with no indication it was an estimate, unlike the `sep6-info` badge's "Indicative (SEP-6)" — both are now labeled "Indicative (SEP-6)" so a SEP-6 rate is never mistaken for a firm quote (#802)
 - Stellar public-key validation now uses the correct base32 alphabet (`G[A-Z2-7]{55}`), rejecting keys containing `0`, `1`, `8`, or `9` that the previous `[A-Z0-9]` pattern wrongly accepted.
 - `NEXT_PUBLIC_INTENT_FLOW` no longer had two flag accessors with opposite defaults; `lib/flags.ts` now exposes a single accessor (intent flow OFF unless explicitly `"true"`).

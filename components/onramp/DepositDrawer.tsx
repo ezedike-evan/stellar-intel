@@ -312,8 +312,8 @@ export function DepositDrawer({
         aria-modal="true"
         aria-label="Deposit"
         aria-hidden={!isOpen}
-        className={`bg-bg-subtle fixed right-0 bottom-0 left-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-2xl transition-transform duration-300 motion-reduce:transition-none lg:top-1/2 lg:right-auto lg:bottom-auto lg:left-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl ${
-          isOpen ? 'translate-y-0' : 'translate-y-full lg:translate-y-full'
+        className={`bg-bg-subtle fixed right-0 bottom-0 left-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-2xl transition-transform duration-300 motion-reduce:transition-none lg:top-1/2 lg:right-auto lg:bottom-auto lg:left-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:rounded-2xl ${
+          isOpen ? 'translate-y-0 lg:-translate-y-1/2' : 'translate-y-full lg:translate-y-[50dvh]'
         }`}
       >
         <div className="px-6 pt-5 pb-6 sm:p-6">
