@@ -7,6 +7,10 @@ import { USDC_ISSUER } from '@/lib/config';
  * perahub (#1303, ANC035) — a live SEP-31 receiving anchor paying PHP, tracked
  * in the record and probed for health, never routed.
  *
+ * SWITCHED OFF 2026-12-01 (see the test below): it answers HTTP 403 to every check. The
+ * facts in this file are what it advertised when verified, and they still hold for the
+ * record and for turning it back on.
+ *
  * PeraHub's TOML advertises exactly one transfer server:
  * DIRECT_PAYMENT_SERVER = https://stellar.perahub.com.ph/sep31, plus SEP-10 and
  * SEP-12 (verified 2026-09-23). There is no SEP-6 and no SEP-24, so the anchor has
@@ -15,7 +19,7 @@ import { USDC_ISSUER } from '@/lib/config';
  * SEP-31 is also not routable in principle: receiving on SEP-31 requires a
  * bilateral agreement with a sending anchor, which we do not have with PeraHub.
  * That is a property of the protocol, not a temporary gap, which is why this lane
- * lives in `sep31Corridors` and never in `corridors`. These assertions exist so a
+ * never lived in `corridors` (it was in `sep31Corridors`, and is now retired). These assertions exist so a
  * future "let's just route it" change has to delete them deliberately.
  */
 describe('perahub — SEP-31-only USDC→PHP anchor (#1303)', () => {
@@ -32,11 +36,15 @@ describe('perahub — SEP-31-only USDC→PHP anchor (#1303)', () => {
     expect(anchor?.seps).toEqual(['sep10', 'sep31']);
   });
 
-  it('serves usdc-php as a SEP-31 corridor only, never as a routable one', () => {
+  // Switched off 2026-12-01: stellar.perahub.com.ph answers HTTP 403 to every check. The
+  // lane moved from sep31Corridors to retiredCorridors; see
+  // tests/anclap-perahub-switched-off.spec.tsx for what that refuses and still reads.
+  it('serves no corridor, routable or SEP-31: usdc-php is retired', () => {
     const anchor = ANCHORS.find((a) => a.id === 'perahub');
 
     expect(anchor?.corridors).toEqual([]);
-    expect(anchor?.sep31Corridors).toEqual(['usdc-php']);
+    expect(anchor?.sep31Corridors ?? []).toEqual([]);
+    expect(anchor?.retiredCorridors).toEqual(['usdc-php']);
   });
 
   it('isSep31Only is true', () => {

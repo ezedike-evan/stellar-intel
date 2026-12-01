@@ -26,7 +26,7 @@ describe('CorridorSelector', () => {
     render(<CorridorSelector value="usdc-ngn" onChange={vi.fn()} />);
 
     // Disambiguates corridors that share a payout currency but sell
-    // different on-chain assets (e.g. usdc-ars vs ars-ars).
+    // different on-chain assets (e.g. usdc-ars vs arst-ars).
     const ngn = screen.getByRole('option', { name: /Nigeria \(USDC → NGN\)/ });
     expect(ngn.getAttribute('value')).toBe('usdc-ngn');
   });
@@ -36,12 +36,12 @@ describe('CorridorSelector', () => {
     const byId = new Map(VISIBLE_CORRIDORS.map((corridor) => [corridor.id, corridor]));
 
     const { unmount } = render(
-      <CorridorSelector value="ars-ars" onChange={vi.fn()} assetCode="ARS" />
+      <CorridorSelector value="arst-ars" onChange={vi.fn()} assetCode="ARST" />
     );
     const arsOptions = screen.getAllByRole('option');
     expect(arsOptions.length).toBeGreaterThan(0);
     for (const option of arsOptions) {
-      expect(byId.get(option.getAttribute('value') ?? '')?.from).toBe('ARS');
+      expect(byId.get(option.getAttribute('value') ?? '')?.from).toBe('ARST');
     }
     unmount();
 

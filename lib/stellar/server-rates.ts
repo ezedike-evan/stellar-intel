@@ -1,5 +1,5 @@
 import type { Anchor, AnchorRate, Corridor, RateComparison, Sep1TomlData } from '@/types';
-import { isAnchorAssetEnabled } from '@/constants/anchors';
+import { anchorsRetiredOn, isAnchorAssetEnabled } from '@/constants/anchors';
 import {
   getAnchorsByCorridorId,
   getCorridorAsset,
@@ -387,6 +387,15 @@ export async function fetchCorridorRates(
     amount,
     sellAmount,
   };
+
+  // A switched-off lane is never quoted, but an empty corridor must say why.
+  for (const anchor of anchorsRetiredOn(corridorId)) {
+    errors.push({
+      anchorId: anchor.id,
+      anchorName: anchor.name,
+      reason: `Switched off: ${anchor.retiredNotice ?? 'this anchor is no longer quoted or routed'}`,
+    });
+  }
 
   await Promise.all(
     anchors.map(async (anchor) => {

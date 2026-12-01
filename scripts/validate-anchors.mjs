@@ -58,6 +58,8 @@ const LEDGER_PATH = new URL('constants/anchor-health.json', ROOT);
  *   (e.g. "USDC_ISSUER") when it is a reference rather than a literal.
  * @property {boolean} [requiresSep24] Whether the registry declares SEP-24 as a
  *   supported rail; SEP-6-only anchors are validated against TRANSFER_SERVER.
+ * @property {boolean} [healthChecksOff] `healthChecksOff: true` in the registry: the anchor
+ *   is switched off and is not probed (see switchedOffHealth).
  *
  * @typedef {Object} Currency
  * @property {string} code
@@ -80,6 +82,8 @@ const LEDGER_PATH = new URL('constants/anchor-health.json', ROOT);
  * @property {string | null} lastCheckedAt
  * @property {string} lastStatus
  * @property {string | null} lastError
+ * @property {boolean} [switchedOff] Set on a switched-off anchor: the fields above are its
+ *   last real check, kept as a record and no longer refreshed.
  *
  * @typedef {Object} HealthLedger
  * @property {number} thresholdNights
@@ -136,6 +140,7 @@ export function parseAnchors(source) {
 
     /** @type {AnchorRef} */
     const ref = { id, domain, requiresSep24 };
+    if (/healthChecksOff:\s*true/.test(block)) ref.healthChecksOff = true;
     // Keep the raw registry hosts so the survey can read BOTH off the same block.
     if (home) ref.homeDomain = home;
     if (service) ref.serviceDomain = service;
@@ -296,12 +301,39 @@ export function nextHealth(prev, probe, threshold, now) {
 }
 
 /**
+ * The ledger entry of an anchor switched off in the registry (`healthChecksOff: true`).
+ * It is not probed, so nothing is observed and nothing is invented: the last real
+ * observation is kept as it was (a reader can still see when it was taken, how many
+ * nights it had failed and why), marked `switchedOff` so no one reads it as current. An
+ * anchor never probed before is recorded as unknown. Running it again changes nothing, so
+ * a switched-off anchor adds no diff to the nightly ledger PR. Deleting `healthChecksOff`
+ * in the registry resumes probing, and the next probe overwrites this entry.
+ *
+ * @param {AnchorHealth | undefined} prev
+ * @returns {AnchorHealth}
+ */
+export function switchedOffHealth(prev) {
+  if (!prev) {
+    return {
+      consecutiveFailures: 0,
+      degraded: false,
+      lastCheckedAt: null,
+      lastStatus: 'unknown',
+      lastError: null,
+      switchedOff: true,
+    };
+  }
+  return { ...prev, switchedOff: true };
+}
+
+/**
  * Build the next ledger from the prior ledger and this run's probe results. Only
  * anchors present in `probesById` are kept, so anchors removed from the registry
- * are pruned from the ledger automatically.
+ * are pruned from the ledger automatically. A probe of `{ switchedOff: true }` stands
+ * for an anchor that was deliberately not probed (see switchedOffHealth).
  *
  * @param {Partial<HealthLedger> | undefined} prevLedger
- * @param {Record<string, ProbeResult>} probesById
+ * @param {Record<string, ProbeResult | { switchedOff: true }>} probesById
  * @param {{ threshold: number, now: string }} opts
  * @returns {HealthLedger}
  */
@@ -309,7 +341,10 @@ export function applyProbes(prevLedger, probesById, { threshold, now }) {
   /** @type {Record<string, AnchorHealth>} */
   const anchors = {};
   for (const [id, probe] of Object.entries(probesById)) {
-    anchors[id] = nextHealth(prevLedger?.anchors?.[id], probe, threshold, now);
+    anchors[id] =
+      'switchedOff' in probe
+        ? switchedOffHealth(prevLedger?.anchors?.[id])
+        : nextHealth(prevLedger?.anchors?.[id], probe, threshold, now);
   }
   return { thresholdNights: threshold, updatedAt: now, anchors };
 }
@@ -403,6 +438,12 @@ export function formatLedgerDigest(ledger) {
 
   const idWidth = Math.max(...entries.map(([id]) => id.length));
   const lines = entries.map(([id, health]) => {
+    if (health.switchedOff) {
+      // Named, never silent, and not worded like a failure: the alerts grep their own
+      // output for DEGRADED, and a switched-off anchor is neither probed nor degraded.
+      const last = `${health.lastStatus}${health.lastError ? `, ${health.lastError}` : ''}`;
+      return `${id.padEnd(idWidth)} | off  | switched off, not probed (last check: ${last})`;
+    }
     const detail = health.lastError ? ` — ${health.lastError}` : '';
     return (
       `${id.padEnd(idWidth)} | ${String(health.lastStatus).padEnd(4)} | ` +
@@ -410,11 +451,14 @@ export function formatLedgerDigest(ledger) {
     );
   });
 
-  const failing = entries.filter(([, h]) => h.lastStatus !== 'ok').length;
-  const degraded = entries.filter(([, h]) => h.degraded).length;
+  const probed = entries.filter(([, h]) => !h.switchedOff);
+  const failing = probed.filter(([, h]) => h.lastStatus !== 'ok').length;
+  const degraded = probed.filter(([, h]) => h.degraded).length;
+  const off = entries.length - probed.length;
   lines.push(
     `${failing} of ${entries.length} anchor(s) failing, ${degraded} degraded ` +
-      `(threshold ${ledger?.thresholdNights ?? DEFAULT_THRESHOLD} night(s)).`
+      `(threshold ${ledger?.thresholdNights ?? DEFAULT_THRESHOLD} night(s))` +
+      (off > 0 ? `; ${off} switched off, not probed.` : '.')
   );
   return lines.join('\n');
 }
@@ -443,9 +487,11 @@ async function main() {
   const now = new Date().toISOString();
 
   // Probe in parallel, then reassemble in source order for deterministic diffs.
-  const entries = anchors.map(async ({ id, domain, requiresSep24 }) => [
+  // A switched-off anchor is not probed (healthChecksOff in constants/anchors.ts). It is
+  // named in every report below and keeps its ledger entry; no other anchor is skipped.
+  const entries = anchors.map(async ({ id, domain, requiresSep24, healthChecksOff }) => [
     id,
-    await probeDomain(domain, requiresSep24),
+    healthChecksOff ? { switchedOff: true } : await probeDomain(domain, requiresSep24),
   ]);
   const probesById = Object.fromEntries(await Promise.all(entries));
   const ledger = applyProbes(prevLedger, probesById, { threshold, now });
@@ -453,13 +499,21 @@ async function main() {
   console.log(`Anchor validation — ${now} (threshold: ${threshold} night(s))`);
   for (const { id, domain } of anchors) {
     const health = ledger.anchors[id];
+    if (health.switchedOff) {
+      console.log(
+        `  ${id.padEnd(12)} ${domain.padEnd(28)} SWITCHED OFF — not probed (last check: ${health.lastStatus}, streak ${health.consecutiveFailures})`
+      );
+      continue;
+    }
     const detail = health.lastError ? ` — ${health.lastError}` : '';
     const streak = `streak ${health.consecutiveFailures}`;
     const line = `  ${id.padEnd(12)} ${domain.padEnd(28)} ${statusLabel(health)} (${streak})${detail}`;
     console.log(line);
   }
 
-  const degraded = Object.keys(ledger.anchors).filter((id) => ledger.anchors[id].degraded);
+  const degraded = Object.keys(ledger.anchors).filter(
+    (id) => ledger.anchors[id].degraded && !ledger.anchors[id].switchedOff
+  );
   if (degraded.length > 0) {
     console.warn(`::warning::${degraded.length} anchor(s) degraded: ${degraded.join(', ')}`);
   }
@@ -472,6 +526,12 @@ async function main() {
   const mismatches = [];
   for (const anchor of anchors) {
     if (!anchor.assetCode) continue;
+    if (anchor.healthChecksOff) {
+      console.log(
+        `  ${anchor.id.padEnd(12)} ${anchor.assetCode.padEnd(6)} SWITCHED OFF, not checked`
+      );
+      continue;
+    }
     const expectedIssuer = resolveExpectedIssuer(anchor);
     const currencies = probesById[anchor.id]?.currencies ?? [];
     const { status, advertisedIssuer } = validateIssuer({ ...anchor, expectedIssuer }, currencies);
@@ -496,6 +556,12 @@ async function main() {
   const driftWarnings = [];
   for (const anchor of anchors) {
     if (!anchor.assetCode) continue;
+    if (anchor.healthChecksOff) {
+      console.log(
+        `  ${anchor.id.padEnd(12)} ${anchor.assetCode.padEnd(6)} SWITCHED OFF, not checked`
+      );
+      continue;
+    }
     const probe = probesById[anchor.id];
     if (!probe?.ok || !probe.toml) continue;
 

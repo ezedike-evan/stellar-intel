@@ -1,6 +1,6 @@
 # Delisted anchors
 
-**Last reviewed:** 2026-11-30
+**Last reviewed:** 2026-12-01
 
 Anchors removed from [`constants/anchors.ts`](../../constants/anchors.ts) because
 they stopped serving the rails they were registered for. Each entry records why,
@@ -66,6 +66,83 @@ those records.
   co-signing for nTokens, and new or due standing orders.
 - **Turn back on when:** nTokens' site states again that BRL is redeemable for
   reais. An enabled `/info` alone is not enough.
+
+### Health checks switched off too
+
+Where an anchor's own endpoints cannot be probed at all, it also gets
+`healthChecksOff: true`, so its failing checks stop turning the nightly integrity
+run and the live anchor tests red for something nobody on our side can fix.
+nTokens does not have it: its endpoints answer, so it keeps being probed.
+
+What `healthChecksOff` does, and what it does not:
+
+- The nightly TOML probe (`scripts/anchor-domains.mjs`), the hourly and nightly
+  ledger probe (`scripts/validate-anchors.mjs`) and the live anchor test
+  (`tests/live/anchor-toml.live.spec.ts`) skip the anchor **and name it** in
+  every report: `switched off, not probed`. A skipped test shows as skipped, not
+  as passed.
+- Its ledger entry in `constants/anchor-health.json` is kept, not pruned: the last
+  real observation (when, how many nights, why) stays as it was, marked
+  `"switchedOff": true`. `GET /api/v1/anchors/:id/health` returns
+  `switchedOff: true` for it, and the status feed lists it as
+  `[SWITCHED OFF]`. Nothing refreshes it, so it is old by design.
+- It is never counted in the failing or degraded totals of an alert, so a
+  switched-off anchor cannot raise one.
+- It changes nothing for any other anchor. Every other anchor is probed exactly
+  as before, with the same thresholds.
+- It is one line in the registry. Delete `healthChecksOff` and the next run probes
+  the anchor again and overwrites the kept entry.
+
+The registry check refuses `healthChecksOff` on an anchor that has no
+`retiredCorridors`, so a skipped check always sits next to the reason shown to
+users.
+
+### Anclap (`anclap`, `anclap.com`), corridors `ars-ars` and `pen-pen`
+
+- **Switched off:** 2026-12-01
+- **Why:** the TLS certificate of `anclap.com` expired on 2026-11-23 (`notAfter`
+  23 Nov 2026 23:59:59 GMT, still expired on 2026-12-01), so no client can verify
+  the host, and the nightly probe of 2026-11-29 could not reach it (HTTP `000`).
+  The ledger records 4 failed nights, `TypeError:CERT_HAS_EXPIRED`. Until it is
+  renewed we cannot confirm a withdrawal would reach anyone.
+- **What is refused:** quotes and routes on `ars-ars` and `pen-pen` (UI, REST,
+  GraphQL, MCP), the SEP-6 withdraw and KYC proxy for `anclap.com` hosts, SEP-10
+  `client_domain` co-signing for `anclap.com`, and new or due standing orders.
+  `GET /api/rates/ars-ars` answers with no rate and an `errors` entry that names
+  Anclap as switched off. Argentina is still served by Latamex.
+- **Health checks:** off (`healthChecksOff`). Alert issues #2346 and #2352 were
+  open for it.
+- **Was:** corridors `ars-ars` and `pen-pen`, `seps` `sep6` and `sep24`, ARS
+  issuer `GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS` (PEN issuer
+  `GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN`).
+- **Turn back on when:** `https://anclap.com/.well-known/stellar.toml` verifies
+  from a normal network and its `/info` lists ARS and PEN withdraw enabled. Then
+  delete `retiredCorridors`, `retiredNotice`, `retiredSourceUrl`,
+  `retiredSourceLabel` and `healthChecksOff` from the entry, restore
+  `corridors: ['ars-ars', 'pen-pen']`, remove `ars-ars` and `pen-pen` from
+  `V11_CORRIDOR_IDS`, and run `npm run emit-llms-full`.
+
+### PeraHub (`perahub`, `stellar.perahub.com.ph`), corridor `usdc-php`
+
+- **Switched off:** 2026-12-01
+- **Why:** `stellar.perahub.com.ph` answers HTTP 403 to every check we run. The
+  ledger has it degraded for 27 nights running. It offers SEP-31 only
+  (`DIRECT_PAYMENT_SERVER`), and SEP-31 is never routed here: receiving on it
+  needs a bilateral sending-anchor agreement we do not have. So it was only ever
+  tracked, and can no longer be observed.
+- **What changed in the registry:** `usdc-php` moved from `sep31Corridors` to
+  `retiredCorridors`, so the registry says the lane is off rather than tracked.
+  `usdc-php` stays defined in `CORRIDORS`, so lookups still resolve.
+- **What is refused:** the same as for Anclap, on the `stellar.perahub.com.ph`
+  host.
+- **Health checks:** off (`healthChecksOff`). Alert issues #2346 and #2352 were
+  open for it.
+- **Turn back on when:** `https://stellar.perahub.com.ph/.well-known/stellar.toml`
+  answers 200 from a normal network. Delete the `retired*` fields and
+  `healthChecksOff`, and restore `sep31Corridors: ['usdc-php']`.
+
+**Not covered here:** Latamex (`latamex`) stays registered, routed and probed. Its
+allowlist and the HTTP 403 it returns to some checks are a separate decision.
 
 ## Bitnovo (`bitnovo`, `stellar.bitnovo.com`)
 
