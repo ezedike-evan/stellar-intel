@@ -28,6 +28,12 @@ export interface AnchorHealth {
   lastStatus: string;
   /** Failure reason from the last check, or null on success. */
   lastError: string | null;
+  /**
+   * true when the anchor is switched off with its health checks (`healthChecksOff` in
+   * constants/anchors.ts). The other fields are then the last real observation, kept as a
+   * record and no longer refreshed; absent on every anchor that is still probed.
+   */
+  switchedOff?: boolean;
 }
 
 /**
@@ -372,7 +378,9 @@ export function sep38AssetId(asset: Pick<CorridorAsset, 'code' | 'issuer'>): str
  * - sep31Corridors and corridors are disjoint, and every sep31Corridors id exists in CORRIDORS;
  * - an anchor with a non-empty sep31Corridors lists 'sep31' in seps;
  * - retiredCorridors and corridors are disjoint, every retiredCorridors id exists in
- *   CORRIDORS, and the anchor says why (retiredNotice, retiredSourceUrl).
+ *   CORRIDORS, and the anchor says why (retiredNotice, retiredSourceUrl);
+ * - healthChecksOff only on an anchor that has retiredCorridors, so the skip is always
+ *   shown to users alongside the reason.
  */
 export function registryShapeViolations(anchors: Anchor[], corridors: Corridor[]): string[] {
   const violations: string[] = [];
@@ -407,6 +415,13 @@ export function registryShapeViolations(anchors: Anchor[], corridors: Corridor[]
           );
         }
       }
+    }
+
+    if (
+      anchor.healthChecksOff &&
+      !(anchor.retiredCorridors && anchor.retiredCorridors.length > 0)
+    ) {
+      violations.push(`${anchor.id}: healthChecksOff without retiredCorridors`);
     }
 
     if (anchor.sep31Corridors && anchor.sep31Corridors.length > 0) {

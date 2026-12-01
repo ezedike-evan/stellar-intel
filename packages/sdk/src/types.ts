@@ -132,6 +132,8 @@ export interface AnchorHealth {
   lastCheckedAt: string | null;
   lastError: string | null;
   stale: boolean;
+  /** true when the anchor is switched off and no longer probed; the fields above are its last real check. */
+  switchedOff?: boolean;
 }
 
 /** One recorded SEP-38 indicative price. Amounts are decimal strings. */
@@ -207,6 +209,8 @@ export interface AnchorHealthLedgerEntry {
   lastCheckedAt: string | null;
   lastStatus: string;
   lastError: string | null;
+  /** true when the anchor is switched off and no longer probed; the fields above are its last real check. */
+  switchedOff?: boolean;
 }
 
 /**
@@ -349,7 +353,8 @@ export interface AdjudicationLogResponse {
   entries: AdjudicationEntry[];
   head: { seq: number; entryHash: string } | null;
   verification:
-    { ok: true; length: number; head: string } | { ok: false; brokenAtSeq: number; reason: string };
+    | { ok: true; length: number; head: string }
+    | { ok: false; brokenAtSeq: number; reason: string };
   summary: AdjudicationSummary;
   hashFormat: string;
 }

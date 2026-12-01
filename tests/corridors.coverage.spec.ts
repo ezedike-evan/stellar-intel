@@ -9,10 +9,13 @@ const FLAGGED_OFF_CORRIDORS = {
   'usdc-pen': 'Orphaned when anclap was corrected to its own tokens 2026-09-23.',
   'usdc-usd': 'Orphaned when finclusive, its only anchor, was delisted 2026-10-25.',
   'brl-brl': 'Switched off 2026-11-30: nTokens, its only anchor, says BRL is discontinued.',
-  // perahub (#1303) serves usdc-php over SEP-31 only, and SEP-31 is never routed:
-  // it needs a bilateral sending-anchor agreement. The corridor stays defined so the
-  // lane is in the record, but it must not be treated as covered by registry `corridors`.
-  'usdc-php': 'SEP-31-only (perahub); tracked, not routable',
+  'ars-ars': 'Switched off 2026-12-01: anclap, its only anchor, has an expired certificate.',
+  'pen-pen': 'Switched off 2026-12-01: anclap, its only anchor, has an expired certificate.',
+  // perahub (#1303) served usdc-php over SEP-31 only, and SEP-31 is never routed:
+  // it needs a bilateral sending-anchor agreement. Switched off 2026-12-01 (HTTP 403 to
+  // every check). The corridor stays defined so the lane is in the record, but it must not
+  // be treated as covered by registry `corridors`.
+  'usdc-php': 'Switched off 2026-12-01: perahub, its only anchor, is SEP-31 only and unreachable.',
   // kbtrading (#1304) serves clpx-clp over SEP-31 only: its SEP-6/SEP-24 rails
   // take CLPX in but pay BTCLN (Lightning) out, and withdraw.CLPX is advertised
   // disabled. The corridor stays defined so the lane is in the record, but it

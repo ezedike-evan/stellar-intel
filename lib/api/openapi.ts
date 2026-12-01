@@ -210,6 +210,11 @@ const AnchorHealthResponseSchema = registry.register(
       .nullable()
       .describe('Failure reason from the last check, or null on success'),
     stale: z.boolean().describe('True when the last probe is older than 24 hours'),
+    switchedOff: z
+      .boolean()
+      .describe(
+        'True when the anchor is switched off and its health checks are too. It is then stale by design: the other fields are its last real check, kept as a record and no longer refreshed'
+      ),
   })
 );
 
@@ -2210,6 +2215,12 @@ const AnchorHealthLedgerArtifactSchema = registry.register(
               lastCheckedAt: z.string().nullable(),
               lastStatus: z.string(),
               lastError: z.string().nullable(),
+              switchedOff: z
+                .boolean()
+                .optional()
+                .describe(
+                  'true when the anchor is switched off and no longer probed: the fields above are its last real check'
+                ),
             })
           )
           .describe('One health record per tracked anchor, keyed by anchor id'),
