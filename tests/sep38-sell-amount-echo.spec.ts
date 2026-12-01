@@ -36,21 +36,23 @@ function firmQuote(requested: string) {
   });
 }
 
+// A one-for-one price, so every answer here is consistent with itself and only
+// the echoed amount is under test.
 const priceBody = (sellAmount: string) => ({
-  price: '0.17',
-  total_price: '0.18',
+  price: '1',
+  total_price: '1',
   sell_amount: sellAmount,
-  buy_amount: '17',
+  buy_amount: sellAmount,
 });
 
-const quoteBody = (sellAmount: string, buyAmount = '17') => ({
+const quoteBody = (sellAmount: string, buyAmount = sellAmount) => ({
   id: 'quote-1',
   expires_at: new Date(Date.now() + 60_000).toISOString(),
-  price: '0.17',
-  total_price: '0.18',
+  price: '1',
+  total_price: '1',
   sell_amount: sellAmount,
   buy_amount: buyAmount,
-  fee: { total: '1.00', asset: 'iso4217:BRL' },
+  fee: { total: '0', asset: 'iso4217:BRL' },
 });
 
 beforeEach(() => {

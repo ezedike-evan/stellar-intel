@@ -82,8 +82,9 @@ export default function MethodologyPage() {
         </p>
         <p>
           A SEP-38 price or quote is used only if the anchor answers for the amount that was asked
-          for. One that echoes a different <code>sell_amount</code> is discarded: it is not shown,
-          ranked or executed.
+          for and its own figures agree with each other under the SEP-38 price formulas, for example{' '}
+          <code>sell_amount = total_price × buy_amount</code>. One that fails either check is
+          discarded: it is not shown, ranked or executed.
         </p>
       </section>
     </div>

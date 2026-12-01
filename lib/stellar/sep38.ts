@@ -9,7 +9,6 @@ import type {
   Sep38Info,
   Sep38PricesParams,
   Sep38Quote,
-  Sep38QuoteContext,
   Sep38QuoteParams,
 } from '@/types';
 
@@ -50,11 +49,21 @@ export class QuoteExpiredError extends Error {
 }
 
 /**
- * Thrown when a quote server answers for a different sell_amount than the one
- * asked for. Its buy_amount belongs to another trade, so it is neither a price
- * to show nor a quote to execute.
+ * Thrown when a quote server's answer cannot be trusted as a price: it is
+ * neither a figure to show nor a quote to execute.
  */
-export class Sep38AmountMismatchError extends Sep38ParseError {
+export class Sep38RejectedQuoteError extends Sep38ParseError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'Sep38RejectedQuoteError';
+  }
+}
+
+/**
+ * The server answered for a different sell_amount than the one asked for, so
+ * its buy_amount belongs to another trade.
+ */
+export class Sep38AmountMismatchError extends Sep38RejectedQuoteError {
   constructor(requested: string, echoed: string) {
     super(`The anchor's SEP-38 quote is for ${echoed} when ${requested} was requested`);
     this.name = 'Sep38AmountMismatchError';
@@ -74,6 +83,93 @@ function assertSellAmountEchoed(requested: string, echoed: string): void {
     compareDecimals(requested, echoed) !== 0
   ) {
     throw new Sep38AmountMismatchError(requested, echoed);
+  }
+}
+
+// ─── Price formulas ───────────────────────────────────────────────────────────
+
+/**
+ * Rounding never excuses a gap above this share of sell_amount, however few
+ * digits the server wrote. It still covers a price of 0.10 or more written to
+ * two decimals. SDF's reference deployments stay within 0.000001%.
+ */
+const MAX_ROUNDING_SHARE = 0.05;
+
+/** One unit in the last decimal place the server wrote: `0.18` gives 0.01. */
+function lastPlace(value: string): number {
+  return 10 ** -(value.trim().split('.')[1]?.length ?? 0);
+}
+
+function readAmount(value: string, field: string, allowZero = false): number {
+  const amount = PLAIN_DECIMAL.test(value.trim()) ? Number(value) : Number.NaN;
+  if (!(amount > 0 || (allowZero && amount === 0))) {
+    throw new Sep38RejectedQuoteError(
+      `The anchor's SEP-38 "${field}" is not a usable amount: "${value}"`
+    );
+  }
+  return amount;
+}
+
+/** `rounding` is how far apart the two sides can be from rounding alone. */
+function assertBalances(formula: string, sell: number, implied: number, rounding: number): void {
+  if (Math.abs(sell - implied) > Math.min(rounding, sell * MAX_ROUNDING_SHARE)) {
+    throw new Sep38RejectedQuoteError(
+      `The anchor's SEP-38 quote contradicts itself: ${formula} is ${Number(implied.toFixed(7))}, not ${sell}`
+    );
+  }
+}
+
+/**
+ * Holds an answer to SEP-38 "Price Formulas", which apply to every price and
+ * quote:
+ *
+ *   sell_amount = total_price * buy_amount
+ *   sell_amount - fee = price * buy_amount      (fee in sell_asset)
+ *   sell_amount = price * (buy_amount + fee)    (fee in buy_asset)
+ *
+ * Each side may differ by one unit in the last place of every rounded figure.
+ * sell_amount is exact: it has already been matched with the request.
+ */
+function assertPriceFormulas(
+  answer: { price: string; total_price?: string; sell_amount: string; buy_amount: string },
+  fee: { total: string; asset?: string } | undefined,
+  assets: { sell_asset: string; buy_asset: string }
+): void {
+  const sell = Number(answer.sell_amount);
+  const buy = readAmount(answer.buy_amount, 'buy_amount');
+  const price = readAmount(answer.price, 'price');
+  const buyPlace = lastPlace(answer.buy_amount);
+  const pricePlace = lastPlace(answer.price);
+
+  if (answer.total_price !== undefined) {
+    const total = readAmount(answer.total_price, 'total_price');
+    assertBalances(
+      'total_price x buy_amount',
+      sell,
+      total * buy,
+      total * buyPlace + buy * lastPlace(answer.total_price)
+    );
+  }
+
+  if (!fee) return;
+  const charged = readAmount(fee.total, 'fee.total', true);
+  const feePlace = lastPlace(fee.total);
+
+  // A fee in some third asset has no formula, so only total_price applies.
+  if (fee.asset === assets.sell_asset) {
+    assertBalances(
+      'price x buy_amount + fee',
+      sell,
+      price * buy + charged,
+      price * buyPlace + buy * pricePlace + feePlace
+    );
+  } else if (fee.asset === assets.buy_asset) {
+    assertBalances(
+      'price x (buy_amount + fee)',
+      sell,
+      price * (buy + charged),
+      price * (buyPlace + feePlace) + (buy + charged) * pricePlace
+    );
   }
 }
 
@@ -385,7 +481,7 @@ function buildPriceUrl(params: Sep38PriceParams): string {
   return url.toString();
 }
 
-function parsePriceResponse(data: unknown, requestedSellAmount: string): Sep38PriceResponse {
+function parsePriceResponse(data: unknown, request: Sep38PriceParams): Sep38PriceResponse {
   if (!isRecord(data)) {
     throw new Error('Invalid SEP-38 /price response: expected an object');
   }
@@ -395,7 +491,7 @@ function parsePriceResponse(data: unknown, requestedSellAmount: string): Sep38Pr
     sell_amount: getRequiredString(data, 'sell_amount'),
     buy_amount: getRequiredString(data, 'buy_amount'),
   };
-  assertSellAmountEchoed(requestedSellAmount, response.sell_amount);
+  assertSellAmountEchoed(request.sell_amount, response.sell_amount);
 
   if (typeof data['total_price'] === 'string') {
     response.total_price = data['total_price'];
@@ -403,6 +499,8 @@ function parsePriceResponse(data: unknown, requestedSellAmount: string): Sep38Pr
 
   const fee = parseFee(data['fee']);
   if (fee) response.fee = fee;
+
+  assertPriceFormulas(response, fee, request);
 
   return response;
 }
@@ -425,7 +523,7 @@ export async function getSep38Price(params: Sep38PriceParams): Promise<Sep38Pric
     throw parseSepErrorBody(body, res.status);
   }
 
-  return parsePriceResponse(await res.json(), params.sell_amount);
+  return parsePriceResponse(await res.json(), params);
 }
 
 // ─── getSep38Quote helpers ────────────────────────────────────────────────────
@@ -438,24 +536,15 @@ function requireString(raw: Record<string, unknown>, field: string, endpoint: st
   return value;
 }
 
-function parseQuote(
-  raw: Record<string, unknown>,
-  context: Sep38QuoteContext,
-  requestedSellAmount: string
-): Sep38Quote {
+function parseQuote(raw: Record<string, unknown>, request: Sep38QuoteParams): Sep38Quote {
+  const { context } = request;
   const id = requireString(raw, 'id', '/quote');
   const expiresAt = requireString(raw, 'expires_at', '/quote');
   const price = requireString(raw, 'price', '/quote');
   const totalPrice = requireString(raw, 'total_price', '/quote');
   const sellAmount = requireString(raw, 'sell_amount', '/quote');
   const buyAmount = requireString(raw, 'buy_amount', '/quote');
-  assertSellAmountEchoed(requestedSellAmount, sellAmount);
-  // The caller compares this with the user's floor, so it must be readable.
-  if (!PLAIN_DECIMAL.test(buyAmount.trim()) || compareDecimals(buyAmount, '0') <= 0) {
-    throw new Sep38ParseError(
-      `SEP-38 /quote "buy_amount" is not a positive amount: "${buyAmount}"`
-    );
-  }
+  assertSellAmountEchoed(request.sell_amount, sellAmount);
 
   const feeRaw = raw['fee'];
   if (!isRecord(feeRaw)) {
@@ -463,6 +552,15 @@ function parseQuote(
   }
   const feeTotal = requireString(feeRaw, 'total', '/quote fee');
   const feePercent = typeof feeRaw['percent'] === 'string' ? feeRaw['percent'] : undefined;
+
+  assertPriceFormulas(
+    { price, total_price: totalPrice, sell_amount: sellAmount, buy_amount: buyAmount },
+    {
+      total: feeTotal,
+      ...(typeof feeRaw['asset'] === 'string' ? { asset: feeRaw['asset'] } : {}),
+    },
+    request
+  );
 
   const expiresMs = Date.parse(expiresAt);
   if (Number.isNaN(expiresMs)) {
@@ -534,11 +632,7 @@ export async function postSep38Quote(
     throw new Error(`HTTP ${res.status} from ${base} SEP-38 /quote endpoint`);
   }
 
-  return parseQuote(
-    (await res.json()) as Record<string, unknown>,
-    params.context,
-    params.sell_amount
-  );
+  return parseQuote((await res.json()) as Record<string, unknown>, params);
 }
 
 // ─── Quote cancellation endpoint ─────────────────────────────────────────────

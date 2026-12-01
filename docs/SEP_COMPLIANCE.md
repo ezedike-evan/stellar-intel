@@ -78,12 +78,25 @@ blocked and the user sees both figures. If the anchor gives no estimate, the flo
 A firm SEP-38 quote is held to the same floor: its `buy_amount` is compared before the anchor's
 withdrawal window opens, and the anchor's later `amount_out` is still checked.
 
-### Echoed sell amount
+### Which SEP-38 answers are used
 
-`GET /price` and `POST /quote` answers are used only when their `sell_amount` equals the requested
-amount in value (`100`, `100.00` and `100.0000000` are the same). Any other answer prices a
-different trade, so it is not shown, ranked or executed. `GET /prices` echoes no amount and cannot
-be checked this way.
+A `GET /price` or `POST /quote` answer is shown, ranked or executed only when it passes both
+checks. `GET /prices` carries no amounts, so neither applies to it.
+
+**Echoed sell amount.** `sell_amount` must equal the requested amount in value (`100`, `100.00`
+and `100.0000000` are the same). SEP-38 lets an anchor answer with a different `sell_amount`;
+Stellar Intel does not use such an answer, because it sends exactly the requested amount.
+
+**Price formulas.** The answer must satisfy the formulas in the SEP-38 "Price Formulas" section:
+
+- `sell_amount = total_price × buy_amount`
+- `sell_amount − fee = price × buy_amount`, when the fee is in the sold asset
+- `sell_amount = price × (buy_amount + fee)`, when the fee is in the bought asset
+
+Each side may differ by one unit in the last decimal place of every rounded figure, and never by
+more than 5% of `sell_amount`. Recorded answers from SDF's reference deployments
+(`testanchor.stellar.org`, `anchor-sep-server-dev.stellar.org`) stay within 0.000001%. A `/price`
+answer without `total_price` or without `fee` is held only to the formulas it can be.
 
 ### SEP-38 readiness
 

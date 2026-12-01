@@ -74,4 +74,30 @@ describe('fetchCorridorRates with a mismatched sell_amount', () => {
       /for 100 when 250 was requested/
     );
   });
+
+  it('does not show or rank a quote that matches the amount but contradicts itself', async () => {
+    vi.mocked(getAnchorsByCorridorId).mockReturnValue([anchor('stuck')]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              total_price: '0.18',
+              price: '0.17',
+              sell_amount: '100',
+              buy_amount: '17',
+              fee: { total: '1.00', asset: 'iso4217:BRL' },
+            }),
+            { status: 200 }
+          )
+      )
+    );
+
+    const result = await fetchCorridorRates('usdc-brl', '100');
+
+    expect(result.rates).toEqual([]);
+    expect(result.bestRateId).toBe('');
+    expect(result.errors[0]?.reason).toMatch(/contradicts itself/);
+  });
 });

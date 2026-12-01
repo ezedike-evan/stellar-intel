@@ -7,7 +7,7 @@ import {
 } from '@/lib/stellar/errors';
 import { NetworkMismatchError } from '@/lib/stellar/sep10';
 import { Sep24WithdrawError } from '@/lib/stellar/sep24';
-import { QuoteExpiredError, Sep38AmountMismatchError } from '@/lib/stellar/sep38';
+import { QuoteExpiredError, Sep38RejectedQuoteError } from '@/lib/stellar/sep38';
 
 /**
  * Maps an ExecuteDrawer failure to a human-readable message a user can act
@@ -25,7 +25,7 @@ export function classifyExecuteError(err: unknown): string {
   // reasons a challenge is refused.
   if (err instanceof Sep10ChallengeRejectedError) return message;
   if (err instanceof UserRejectedError) return 'Freighter rejected the signature request.';
-  if (err instanceof Sep38AmountMismatchError) {
+  if (err instanceof Sep38RejectedQuoteError) {
     return `${message}. Nothing has been sent. Choose another anchor.`;
   }
   if (err instanceof QuoteExpiredError) {
@@ -60,8 +60,8 @@ export function isRetryableExecuteError(err: unknown): boolean {
   // A refused challenge reflects the anchor's toml or challenge, not a blip —
   // retrying immediately would just fail the same check.
   if (err instanceof Sep10ChallengeRejectedError) return false;
-  // A quote server that answers for another amount will do so again.
-  if (err instanceof Sep38AmountMismatchError) return false;
+  // A quote server that gave an untrustworthy answer will do so again.
+  if (err instanceof Sep38RejectedQuoteError) return false;
   if (err instanceof QuoteExpiredError) return true;
   if (err instanceof TimeoutError) return true;
   if (err instanceof NetworkError) return true;
