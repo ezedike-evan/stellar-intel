@@ -18,7 +18,6 @@ import blackRidgeTrust from './black-ridge-trust.json';
 import brale from './brale.json';
 import circleUsdc from './circle-usdc.json';
 import cru from './cru.json';
-import digitra from './digitra.json';
 import etherfuse from './etherfuse.json';
 import fchain from './fchain.json';
 import fxdao from './fxdao.json';
@@ -58,7 +57,6 @@ const RAW: unknown[] = [
   brale,
   circleUsdc,
   cru,
-  digitra,
   etherfuse,
   fchain,
   fxdao,
