@@ -43,6 +43,7 @@ const priceBody = (sellAmount: string) => ({
   total_price: '1',
   sell_amount: sellAmount,
   buy_amount: sellAmount,
+  fee: { total: '0', asset: 'iso4217:BRL' },
 });
 
 const quoteBody = (sellAmount: string, buyAmount = sellAmount) => ({
@@ -50,6 +51,8 @@ const quoteBody = (sellAmount: string, buyAmount = sellAmount) => ({
   expires_at: new Date(Date.now() + 60_000).toISOString(),
   price: '1',
   total_price: '1',
+  sell_asset: USDC,
+  buy_asset: 'iso4217:BRL',
   sell_amount: sellAmount,
   buy_amount: buyAmount,
   fee: { total: '0', asset: 'iso4217:BRL' },

@@ -18,6 +18,7 @@ import { fetchCorridorRates } from '@/lib/stellar/server-rates';
 import { getAnchorsByCorridorId } from '@/lib/stellar/anchors';
 import { resolveAnchor } from '@/lib/stellar/sep1';
 import { getSep24Info } from '@/lib/stellar/sep24';
+import { getFxRate } from '@/lib/fx/rates';
 
 const ISSUER = 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN';
 
@@ -50,9 +51,11 @@ beforeEach(() => {
       const stuck = url.host === 'stuck.test';
       return new Response(
         JSON.stringify({
-          price: '0.18',
+          price: '0.1798561151',
+          total_price: '0.1798561151',
           sell_amount: stuck ? '100' : url.searchParams.get('sell_amount'),
           buy_amount: stuck ? '999999' : '1390.00',
+          fee: { total: '0', asset: url.searchParams.get('sell_asset') },
         }),
         { status: 200 }
       );
@@ -77,22 +80,7 @@ describe('fetchCorridorRates with a mismatched sell_amount', () => {
 
   it('does not show or rank a quote that matches the amount but contradicts itself', async () => {
     vi.mocked(getAnchorsByCorridorId).mockReturnValue([anchor('stuck')]);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(
-            JSON.stringify({
-              total_price: '0.18',
-              price: '0.17',
-              sell_amount: '100',
-              buy_amount: '17',
-              fee: { total: '1.00', asset: 'iso4217:BRL' },
-            }),
-            { status: 200 }
-          )
-      )
-    );
+    answerContradictorily();
 
     const result = await fetchCorridorRates('usdc-brl', '100');
 
@@ -100,4 +88,45 @@ describe('fetchCorridorRates with a mismatched sell_amount', () => {
     expect(result.bestRateId).toBe('');
     expect(result.errors[0]?.reason).toMatch(/contradicts itself/);
   });
+
+  it('falls back to the estimate from published fees when /price is rejected', async () => {
+    vi.mocked(getAnchorsByCorridorId).mockReturnValue([anchor('stuck')]);
+    vi.mocked(resolveAnchor).mockImplementation(async (domain) => ({
+      ...toml(domain),
+      TRANSFER_SERVER_SEP0024: `https://${domain}/sep24`,
+    }));
+    vi.mocked(getSep24Info).mockResolvedValue({
+      deposit: {},
+      withdraw: { USDC: { enabled: true, fee_fixed: 1 } },
+    } as unknown as Awaited<ReturnType<typeof getSep24Info>>);
+    vi.mocked(getFxRate).mockResolvedValue(5.5);
+    answerContradictorily();
+
+    const result = await fetchCorridorRates('usdc-brl', '100');
+
+    // (100 - 1) x 5.5, not the quote server's 17.
+    expect(result.rates).toHaveLength(1);
+    expect(result.rates[0]).toMatchObject({ source: 'sep24-fee', totalReceived: 544.5 });
+    expect(result.errors).toEqual([]);
+  });
 });
+
+/** The answer a live quote server gave for 100 USDC on 2026-12-01. */
+function answerContradictorily() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            total_price: '0.18',
+            price: '0.17',
+            sell_amount: '100',
+            buy_amount: '17',
+            fee: { total: '1.00', asset: 'iso4217:BRL' },
+          }),
+          { status: 200 }
+        )
+    )
+  );
+}

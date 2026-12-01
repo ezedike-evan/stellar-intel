@@ -22,15 +22,16 @@ interface Answer {
     total_price: string;
     sell_amount: string;
     buy_amount: string;
-    fee?: { total: string; asset: string };
+    fee: { total: string; asset: string };
   };
 }
 
+// SEP-38 requires a fee object, so an answer with nothing charged says "0".
 const answer = (
   sell: string,
   buy: string,
   [price, totalPrice, sellAmount, buyAmount]: [string, string, string, string],
-  fee?: [string, string]
+  [feeTotal, feeAsset]: [string, string] = ['0', sell]
 ): Answer => ({
   sell,
   buy,
@@ -39,7 +40,7 @@ const answer = (
     total_price: totalPrice,
     sell_amount: sellAmount,
     buy_amount: buyAmount,
-    ...(fee ? { fee: { total: fee[0], asset: fee[1] } } : {}),
+    fee: { total: feeTotal, asset: feeAsset },
   },
 });
 
@@ -67,12 +68,22 @@ const COARSE: Answer[] = [
   answer(BRL, USDC, ['5.56', '5.56', '1000', '179.89']),
 ];
 
+// Zero padding says nothing about precision: these are two-decimal figures.
+const PADDED: Answer[] = [
+  answer(USDC, BRL, ['0.1800000', '0.1800000', '100', '555.5500000'], ['0.0000000', BRL]),
+  answer(USDC, BRL, ['0.1800000000', '0.1800000000', '100.0000000', '555.5500']),
+];
+
 const CONTRADICTIONS: [string, Answer][] = [
   // The answer a live quote server gave for 100 USDC on 2026-12-01.
   ['the price runs the wrong way', answer(USDC, BRL, ['0.17', '0.18', '100', '17'], ['1.00', BRL])],
   [
     'total_price alone disagrees with the amounts',
-    answer(USDC, BRL, ['5.50', '5.50', '100', '550']),
+    answer(BRL, USDC, ['5.00', '6.00', '542', '100'], ['42.00', BRL]),
+  ],
+  [
+    'the fee is in an asset that is neither sold nor bought',
+    answer(USDC, BRL, ['0.18', '0.18', '100', '555.55'], ['1.00', USD]),
   ],
   [
     'price and a sell-asset fee disagree with the amounts',
@@ -109,13 +120,17 @@ function getPrice({ sell, buy, body }: Answer) {
   });
 }
 
-function postQuote({ sell, buy, body }: Answer) {
+function postQuote(
+  { sell, buy, body }: Answer,
+  overrides: Record<string, unknown> = {}
+): ReturnType<typeof postSep38Quote> {
   respond({
     id: 'quote-1',
     expires_at: new Date(Date.now() + 60_000).toISOString(),
+    sell_asset: sell,
+    buy_asset: buy,
     ...body,
-    // POST /quote always carries a fee object.
-    fee: body.fee ?? { total: '0', asset: sell },
+    ...overrides,
   });
   return postSep38Quote(QUOTE_SERVER, 'jwt', {
     sell_asset: sell,
@@ -145,8 +160,57 @@ describe.each([
     await expect(call(rounded)).resolves.toMatchObject({ buy_amount: rounded.body.buy_amount });
   });
 
+  it.each(PADDED)('accepts zero-padded figures: $body', async (padded) => {
+    await expect(call(padded)).resolves.toMatchObject({ buy_amount: padded.body.buy_amount });
+  });
+
   it.each(CONTRADICTIONS)('rejects an answer where %s', async (_why, bad) => {
     await expect(call(bad)).rejects.toBeInstanceOf(Sep38RejectedQuoteError);
+  });
+});
+
+// total_price and fee are required response fields: without them there is
+// nothing to hold buy_amount to.
+describe('GET /price with required fields missing', () => {
+  it.each([
+    // Consistent apart from the gap, so only the missing field can reject it.
+    { missing: ['total_price'], buyAmount: '555.55' },
+    { missing: ['fee'], buyAmount: '555.55' },
+    // With neither, nothing constrains buy_amount at all.
+    { missing: ['total_price', 'fee'], buyAmount: '999999' },
+  ])('rejects an answer without $missing', async ({ missing, buyAmount }) => {
+    const body: Record<string, unknown> = {
+      ...answer(USDC, BRL, ['0.18', '0.18', '100', buyAmount]).body,
+    };
+    for (const field of missing) delete body[field];
+    respond(body);
+
+    await expect(
+      getSep38Price({
+        quoteServer: QUOTE_SERVER,
+        sell_asset: USDC,
+        buy_asset: BRL,
+        sell_amount: '100',
+        context: 'sep6',
+      })
+    ).rejects.toThrow(new RegExp(`"${missing[0]}"`));
+  });
+});
+
+describe('POST /quote asset pair', () => {
+  const honest = RECORDED[0]!;
+
+  it.each([
+    ['another sell_asset', { sell_asset: SRT }],
+    ['another buy_asset', { buy_asset: BRL }],
+    ['no sell_asset', { sell_asset: undefined }],
+    ['no buy_asset', { buy_asset: undefined }],
+  ])('rejects a quote for %s', async (_why, overrides) => {
+    await expect(postQuote(honest, overrides)).rejects.toThrow(/_asset/);
+  });
+
+  it('rejects a fee with no asset', async () => {
+    await expect(postQuote(honest, { fee: { total: '1.00' } })).rejects.toThrow(/asset/);
   });
 });
 

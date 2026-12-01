@@ -6101,8 +6101,14 @@ withdrawal window opens, and the anchor's later `amount_out` is still checked.
 
 ### Which SEP-38 answers are used
 
-A `GET /price` or `POST /quote` answer is shown, ranked or executed only when it passes both
-checks. `GET /prices` carries no amounts, so neither applies to it.
+A `GET /price` or `POST /quote` answer is used only when it passes the checks below. A rejected
+price is not shown or ranked; the anchor can still appear with an indicative estimate and be
+chosen. A rejected firm quote stops the withdrawal before the anchor's window opens. `GET /prices`
+carries no amounts, so none of this applies to it.
+
+**Required fields.** `price`, `total_price`, `sell_amount`, `buy_amount` and `fee` (with `total`
+and `asset`) must all be present, and the fee must be in the sold or the bought asset. A
+`POST /quote` answer must also name the requested `sell_asset` and `buy_asset`.
 
 **Echoed sell amount.** `sell_amount` must equal the requested amount in value (`100`, `100.00`
 and `100.0000000` are the same). SEP-38 lets an anchor answer with a different `sell_amount`;
@@ -6114,10 +6120,11 @@ Stellar Intel does not use such an answer, because it sends exactly the requeste
 - `sell_amount − fee = price × buy_amount`, when the fee is in the sold asset
 - `sell_amount = price × (buy_amount + fee)`, when the fee is in the bought asset
 
-Each side may differ by one unit in the last decimal place of every rounded figure, and never by
-more than 5% of `sell_amount`. Recorded answers from SDF's reference deployments
-(`testanchor.stellar.org`, `anchor-sep-server-dev.stellar.org`) stay within 0.000001%. A `/price`
-answer without `total_price` or without `fee` is held only to the formulas it can be.
+Each side may differ by one unit in the last decimal place of every rounded figure (trailing zeros
+are padding, so `0.1800000` counts as two decimals), and never by more than 5% of `sell_amount`.
+Recorded answers from SDF's reference deployments (`testanchor.stellar.org`,
+`anchor-sep-server-dev.stellar.org`) stay within 0.000001%. These checks show that an answer is
+consistent with itself, not that its rate is a good one.
 
 ### SEP-38 readiness
 

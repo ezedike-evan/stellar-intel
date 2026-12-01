@@ -777,6 +777,52 @@ describe('ExecuteDrawer', () => {
     expect(mockSignAndSubmitPayment).toHaveBeenCalled();
   });
 
+  // The real quote parser, fed the answer a live quote server gave for 100 USDC.
+  it('stops before initiateWithdraw when the firm quote is rejected', async () => {
+    const actual = await vi.importActual<typeof sep38>('@/lib/stellar/sep38');
+    mockGetResolvedAnchorById.mockResolvedValue(SEP38_ANCHOR);
+    mockPostSep38Quote.mockImplementation(actual.postSep38Quote);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              id: 'quote-bad',
+              expires_at: new Date(Date.now() + 60_000).toISOString(),
+              total_price: '0.18',
+              price: '0.17',
+              sell_asset: `stellar:${ANCHOR.assetCode}:${ANCHOR.assetIssuer}`,
+              sell_amount: '100',
+              buy_asset: 'iso4217:NGN',
+              buy_amount: '17',
+              fee: { total: '1.00', asset: 'iso4217:NGN' },
+            }),
+            { status: 200 }
+          )
+      )
+    );
+
+    render(
+      <ExecuteDrawer
+        rate={RATE}
+        amount="100"
+        publicKey={PUBLIC_KEY}
+        onClose={vi.fn()}
+        onExecuteStarted={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Start Off-ramp'));
+
+    await waitFor(() =>
+      expect(screen.getByText(/contradicts itself.*Nothing has been sent/)).toBeInTheDocument()
+    );
+    expect(mockInitiateWithdraw).not.toHaveBeenCalled();
+    expect(mockSignAndSubmitPayment).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
   // A firm quote binds the anchor to its own number, not to the one the user was
   // shown, so it is held to the same floor.
   it('stops before the anchor flow when the firm quote is below the minReceive floor', async () => {

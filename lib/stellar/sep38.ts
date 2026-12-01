@@ -95,9 +95,13 @@ function assertSellAmountEchoed(requested: string, echoed: string): void {
  */
 const MAX_ROUNDING_SHARE = 0.05;
 
-/** One unit in the last decimal place the server wrote: `0.18` gives 0.01. */
+/**
+ * One unit in the last decimal place that carries information: `0.18` and
+ * `0.1800000` both give 0.01, because trailing zeros are padding.
+ */
 function lastPlace(value: string): number {
-  return 10 ** -(value.trim().split('.')[1]?.length ?? 0);
+  const decimals = value.trim().split('.')[1]?.replace(/0+$/, '') ?? '';
+  return 10 ** -decimals.length;
 }
 
 function readAmount(value: string, field: string, allowZero = false): number {
@@ -131,31 +135,26 @@ function assertBalances(formula: string, sell: number, implied: number, rounding
  * sell_amount is exact: it has already been matched with the request.
  */
 function assertPriceFormulas(
-  answer: { price: string; total_price?: string; sell_amount: string; buy_amount: string },
-  fee: { total: string; asset?: string } | undefined,
+  answer: { price: string; total_price: string; sell_amount: string; buy_amount: string },
+  fee: { total: string; asset: string },
   assets: { sell_asset: string; buy_asset: string }
 ): void {
   const sell = Number(answer.sell_amount);
   const buy = readAmount(answer.buy_amount, 'buy_amount');
   const price = readAmount(answer.price, 'price');
+  const total = readAmount(answer.total_price, 'total_price');
+  const charged = readAmount(fee.total, 'fee.total', true);
   const buyPlace = lastPlace(answer.buy_amount);
   const pricePlace = lastPlace(answer.price);
-
-  if (answer.total_price !== undefined) {
-    const total = readAmount(answer.total_price, 'total_price');
-    assertBalances(
-      'total_price x buy_amount',
-      sell,
-      total * buy,
-      total * buyPlace + buy * lastPlace(answer.total_price)
-    );
-  }
-
-  if (!fee) return;
-  const charged = readAmount(fee.total, 'fee.total', true);
   const feePlace = lastPlace(fee.total);
 
-  // A fee in some third asset has no formula, so only total_price applies.
+  assertBalances(
+    'total_price x buy_amount',
+    sell,
+    total * buy,
+    total * buyPlace + buy * lastPlace(answer.total_price)
+  );
+
   if (fee.asset === assets.sell_asset) {
     assertBalances(
       'price x buy_amount + fee',
@@ -169,6 +168,11 @@ function assertPriceFormulas(
       sell,
       price * (buy + charged),
       price * (buyPlace + feePlace) + (buy + charged) * pricePlace
+    );
+  } else {
+    // SEP-38 has no formula for a third asset, so the fee cannot be verified.
+    throw new Sep38RejectedQuoteError(
+      `The anchor's SEP-38 fee is in "${fee.asset}", which is neither the sold nor the bought asset`
     );
   }
 }
@@ -493,14 +497,20 @@ function parsePriceResponse(data: unknown, request: Sep38PriceParams): Sep38Pric
   };
   assertSellAmountEchoed(request.sell_amount, response.sell_amount);
 
-  if (typeof data['total_price'] === 'string') {
-    response.total_price = data['total_price'];
+  // Both are required by SEP-38, and without them nothing holds buy_amount to
+  // anything.
+  const totalPrice = data['total_price'];
+  if (typeof totalPrice !== 'string') {
+    throw new Sep38RejectedQuoteError(`The anchor's SEP-38 answer is missing "total_price"`);
   }
-
   const fee = parseFee(data['fee']);
-  if (fee) response.fee = fee;
+  if (!fee) {
+    throw new Sep38RejectedQuoteError(`The anchor's SEP-38 answer is missing "fee"`);
+  }
+  response.total_price = totalPrice;
+  response.fee = fee;
 
-  assertPriceFormulas(response, fee, request);
+  assertPriceFormulas({ ...response, total_price: totalPrice }, fee, request);
 
   return response;
 }
@@ -545,20 +555,26 @@ function parseQuote(raw: Record<string, unknown>, request: Sep38QuoteParams): Se
   const sellAmount = requireString(raw, 'sell_amount', '/quote');
   const buyAmount = requireString(raw, 'buy_amount', '/quote');
   assertSellAmountEchoed(request.sell_amount, sellAmount);
+  for (const field of ['sell_asset', 'buy_asset'] as const) {
+    const named = requireString(raw, field, '/quote');
+    if (named !== request[field]) {
+      throw new Sep38RejectedQuoteError(
+        `The anchor's SEP-38 quote has ${field} "${named}" when "${request[field]}" was requested`
+      );
+    }
+  }
 
   const feeRaw = raw['fee'];
   if (!isRecord(feeRaw)) {
     throw new Sep38ParseError('SEP-38 /quote response is missing a "fee" object');
   }
   const feeTotal = requireString(feeRaw, 'total', '/quote fee');
+  const feeAsset = requireString(feeRaw, 'asset', '/quote fee');
   const feePercent = typeof feeRaw['percent'] === 'string' ? feeRaw['percent'] : undefined;
 
   assertPriceFormulas(
     { price, total_price: totalPrice, sell_amount: sellAmount, buy_amount: buyAmount },
-    {
-      total: feeTotal,
-      ...(typeof feeRaw['asset'] === 'string' ? { asset: feeRaw['asset'] } : {}),
-    },
+    { total: feeTotal, asset: feeAsset },
     request
   );
 
