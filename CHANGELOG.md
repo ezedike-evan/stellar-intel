@@ -45,6 +45,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- "Show details" on an off-ramp rate row no longer replaces the rate table with an error (#2381). `/api/rates/[corridor]` sends `updatedAt` and `expiresAt` as ISO strings, and `useAnchorRates` passed them on unparsed, so `RateRowDetail` crashed calling `toLocaleTimeString()` on a string. The hook now parses both into `Date`s as the response arrives, which also covers `QuotePill`'s countdown on a firm quote that carries `expiresAt`.
 - `QuotePill`: the `sep6-fee` badge visibly read "SEP-6" with no indication it was an estimate, unlike the `sep6-info` badge's "Indicative (SEP-6)" — both are now labeled "Indicative (SEP-6)" so a SEP-6 rate is never mistaken for a firm quote (#802)
 - Stellar public-key validation now uses the correct base32 alphabet (`G[A-Z2-7]{55}`), rejecting keys containing `0`, `1`, `8`, or `9` that the previous `[A-Z0-9]` pattern wrongly accepted.
 - `NEXT_PUBLIC_INTENT_FLOW` no longer had two flag accessors with opposite defaults; `lib/flags.ts` now exposes a single accessor (intent flow OFF unless explicitly `"true"`).
