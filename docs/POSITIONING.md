@@ -1,6 +1,6 @@
 # Positioning
 
-**Last reviewed:** 2026-12-01
+**Last reviewed:** 2026-12-08
 
 Where this project sits relative to the things it is most often confused with.
 Each section states a claim and then says how to check it, because a positioning
@@ -162,8 +162,8 @@ Three things this section deliberately does not say:
    purpose it never claimed.
 2. **Not "we are more complete."** This project tracks a **small registered
    set** — currently thirteen anchors, one of which is never routed on its
-   SEP-31-only lane (KB Trading's CLPX→CLP lane) and three of which are switched
-   off (Anclap, PeraHub, nTokens) — against a
+   SEP-31-only lane (KB Trading's CLPX→CLP lane) and four of which are switched
+   off (MoneyGram, Anclap, PeraHub, nTokens) — against a
    directory that lists many more.
    On coverage the directory wins outright.
 3. **Not "reserve attestation is a gap we fill."** It is not implemented here

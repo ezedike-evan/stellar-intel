@@ -1,6 +1,6 @@
 # Delisted anchors
 
-**Last reviewed:** 2026-12-01
+**Last reviewed:** 2026-12-08
 
 Anchors removed from [`constants/anchors.ts`](../../constants/anchors.ts) because
 they stopped serving the rails they were registered for. Each entry records why,
@@ -140,6 +140,53 @@ users.
 - **Turn back on when:** `https://stellar.perahub.com.ph/.well-known/stellar.toml`
   answers 200 from a normal network. Delete the `retired*` fields and
   `healthChecksOff`, and restore `sep31Corridors: ['usdc-php']`.
+
+### MoneyGram (`moneygram`, `stellar.moneygram.com`), corridors `usdc-ngn`, `usdc-kes`, `usdc-ghs`, `usdc-mxn` and `usdc-brl`
+
+- **Switched off:** 2026-12-08
+- **Why:** `https://stellar.moneygram.com/.well-known/stellar.toml` no longer
+  serves a TOML. On 2026-12-08 it answered HTTP 200 with `content-type: text/html`
+  (`last-modified: Wed, 02 Dec 2026 21:23:48 GMT`), a page that says:
+
+  > Your wallet app is using an older version of MoneyGram Ramps that is no
+  > longer supported. Please contact your wallet provider and ask them to update
+  > to the latest version of MoneyGram Ramps.
+
+  With no TOML there is no `SIGNING_KEY`, `WEB_AUTH_ENDPOINT` or
+  `TRANSFER_SERVER_SEP0024` to trust, so no quote comes back. On production,
+  `GET /api/rates/usdc-ngn`, `usdc-kes`, `usdc-ghs` and `usdc-mxn` returned no
+  rate, with MoneyGram as the only error, and the tables were empty. The ledger
+  probe recorded MoneyGram `ok` on 2026-12-01 and `fail` on every nightly run
+  from 2026-12-03 to 2026-12-07 (`missing TRANSFER_SERVER_SEP0024 (SEP-24)`).
+  Its old SEP-24 `/info`
+  (`https://stellar.moneygram.com/stellaradapterservice/sep24/info`) still
+  answered JSON on 2026-12-08, but a transfer server that its own TOML no longer
+  names cannot be trusted.
+
+- **What is refused:** quotes and routes on all five lanes (UI, REST, GraphQL,
+  MCP), on-ramp deposit estimates, SEP-10 `client_domain` co-signing for
+  `stellar.moneygram.com`, and new or due standing orders.
+  `GET /api/rates/usdc-ngn` (and `usdc-kes`, `usdc-ghs`, `usdc-mxn`), the GraphQL
+  `rates` query and `GET /api/v1/onramp/quote` answer with no rate and an
+  `errors` entry that names MoneyGram as switched off. `usdc-brl` is still served
+  by the other anchors on it, and lists MoneyGram as switched off next to them.
+  `usdc-ngn`, `usdc-kes`, `usdc-ghs` and `usdc-mxn` have no other anchor, so they
+  are in `V11_CORRIDOR_IDS` and out of the selectors.
+- **Health checks:** off (`healthChecksOff`). Its ledger entry keeps the last real
+  observation, the nightly run of 2026-12-07.
+- **Was:** corridors `usdc-ngn`, `usdc-kes`, `usdc-ghs`, `usdc-mxn` and
+  `usdc-brl`, `seps` `sep10` and `sep24`, `sep10ClientDomain: true`, USDC
+  (canonical issuer), SEP-24 at
+  `https://stellar.moneygram.com/stellaradapterservice/sep24`.
+- **Not in scope:** integrating the new MoneyGram Ramps. That is a new
+  integration, not a turn-back-on.
+- **Turn back on when:** `https://stellar.moneygram.com/.well-known/stellar.toml`
+  is a TOML again, from a normal network, that names a SEP-24 transfer server
+  whose `/info` lists USDC withdraw enabled. Then delete `retiredCorridors`,
+  `retiredNotice`, `retiredSourceUrl`, `retiredSourceLabel` and `healthChecksOff`
+  from the entry, put the five lanes back in `corridors`, remove `usdc-ngn`,
+  `usdc-kes`, `usdc-ghs` and `usdc-mxn` from `V11_CORRIDOR_IDS`, and run
+  `npm run emit-llms-full`.
 
 **Not covered here:** Latamex (`latamex`) stays registered, routed and probed. Its
 allowlist and the HTTP 403 it returns to some checks are a separate decision.

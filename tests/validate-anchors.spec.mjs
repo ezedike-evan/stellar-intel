@@ -553,11 +553,11 @@ describe('validate-anchors: anchors switched off', () => {
     lastError: 'HTTP 403',
   };
 
-  it('reads healthChecksOff from the registry, for anclap and perahub only', () => {
+  it('reads healthChecksOff from the registry, for the switched-off anchors only', () => {
     const off = parseAnchors(REGISTRY)
       .filter((a) => a.healthChecksOff)
       .map((a) => a.id);
-    expect(off).toEqual(['anclap', 'perahub']);
+    expect(off).toEqual(['moneygram', 'anclap', 'perahub']);
   });
 
   it('keeps the last real observation and adds the marker', () => {
@@ -646,16 +646,21 @@ describe('nightly anchor-domains probe: anchors switched off', () => {
 
   it('lists every registered domain, marking the switched-off ones instead of dropping them', () => {
     const off = entries.filter((e) => e.state === 'off').map((e) => e.domain);
-    expect(off).toEqual(['anclap.com', 'stellar.perahub.com.ph']);
+    expect(off).toEqual(['stellar.moneygram.com', 'anclap.com', 'stellar.perahub.com.ph']);
     expect(entries.map((e) => e.domain)).toEqual(
-      expect.arrayContaining(['anclap.com', 'stellar.perahub.com.ph', 'pubnet-sep.latamex.com'])
+      expect.arrayContaining([
+        'stellar.moneygram.com',
+        'anclap.com',
+        'stellar.perahub.com.ph',
+        'pubnet-sep.latamex.com',
+      ])
     );
   });
 
   it('keeps the SEP-24 expectation for every other anchor, latamex included', () => {
     const state = Object.fromEntries(entries.map((e) => [e.domain, e.state]));
     expect(state['pubnet-sep.latamex.com']).toBe('sep24');
-    expect(state['stellar.moneygram.com']).toBe('sep24');
+    expect(state['zeam.money']).toBe('sep24');
     expect(state['cowrie.exchange']).toBe('nosep24');
   });
 

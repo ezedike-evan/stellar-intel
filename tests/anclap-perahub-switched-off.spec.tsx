@@ -94,8 +94,11 @@ describe('registry: both anchors stay registered, serving nothing', () => {
     }
   });
 
-  it('only the two switched-off anchors stop their health checks, and no other lane is retired', () => {
+  it('only the switched-off anchors stop their health checks, and no other lane is retired', () => {
+    // MoneyGram was switched off with its health checks on 2026-12-08 (see
+    // tests/moneygram-switched-off.spec.tsx).
     expect(ANCHORS.filter((a) => a.healthChecksOff).map((a) => a.id)).toEqual([
+      'moneygram',
       'anclap',
       'perahub',
     ]);
@@ -106,7 +109,7 @@ describe('registry: both anchors stay registered, serving nothing', () => {
       ANCHORS.filter(isWithdrawalRetired)
         .map((a) => a.id)
         .sort()
-    ).toEqual(['anclap', 'ntokens', 'perahub']);
+    ).toEqual(['anclap', 'moneygram', 'ntokens', 'perahub']);
   });
 
   it('leaves Latamex alone: same lanes, not retired, still probed', () => {
@@ -117,7 +120,7 @@ describe('registry: both anchors stay registered, serving nothing', () => {
   });
 
   it('rejects health checks switched off for an anchor that is not switched off', () => {
-    const bad = { ...ANCHORS.find((a) => a.id === 'moneygram')!, healthChecksOff: true };
+    const bad = { ...ANCHORS.find((a) => a.id === 'cowrie')!, healthChecksOff: true };
     expect(registryShapeViolations([bad], CORRIDORS).join('\n')).toContain('healthChecksOff');
   });
 });
@@ -297,7 +300,7 @@ describe('the health ledger keeps both entries and says they are not being probe
 
   it('marks no other anchor switched off', () => {
     for (const anchor of ANCHORS) {
-      if (SWITCHED_OFF.includes(anchor)) continue;
+      if (SWITCHED_OFF.includes(anchor) || anchor.id === 'moneygram') continue;
       expect(getAnchorHealth(anchor.id)?.switchedOff).toBeUndefined();
     }
   });

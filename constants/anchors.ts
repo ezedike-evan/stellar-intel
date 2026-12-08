@@ -30,12 +30,33 @@ export function isAnchorAssetEnabled(assetCode: string): boolean {
 // - fchain.io: SEP-6 /info only lists crypto assets (BCH, ETH, USDT, WICC, XRP, STM). No fiat settlement available. (Verified 2026-06-28)
 
 export const ANCHORS: Anchor[] = [
+  // stellar.moneygram.com: SWITCHED OFF 2026-12-08, every lane. Since 2026-12-02 its
+  // /.well-known/stellar.toml answers an HTML page instead of a TOML ("Your wallet app is
+  // using an older version of MoneyGram Ramps that is no longer supported. Please contact
+  // your wallet provider and ask them to update to the latest version of MoneyGram Ramps."),
+  // so there is no SIGNING_KEY, WEB_AUTH_ENDPOINT or TRANSFER_SERVER_SEP0024 to trust and
+  // no rate comes back (ledger: ok 2026-12-01, failed every night 2026-12-03 to 12-07 with
+  // "missing TRANSFER_SERVER_SEP0024"). Health checks are off too (healthChecksOff): the
+  // probe cannot succeed against an HTML page. usdc-ngn, usdc-kes, usdc-ghs and usdc-mxn
+  // had no other anchor and are in V11_CORRIDOR_IDS below; usdc-brl is still served.
+  // Integrating the new MoneyGram Ramps is separate work. Turn back on when the TOML is a
+  // TOML again: delete retiredCorridors, retiredNotice, retiredSourceUrl, retiredSourceLabel
+  // and healthChecksOff, restore corridors: ['usdc-ngn', 'usdc-kes', 'usdc-ghs', 'usdc-mxn',
+  // 'usdc-brl'], and take the four corridors out of V11_CORRIDOR_IDS.
+  // See docs/anchors/delisted.md.
   {
     id: 'moneygram',
     name: 'MoneyGram',
     homeDomain: 'stellar.moneygram.com',
     serviceDomain: 'stellar.moneygram.com',
-    corridors: ['usdc-ngn', 'usdc-kes', 'usdc-ghs', 'usdc-mxn', 'usdc-brl'],
+    corridors: [],
+    retiredCorridors: ['usdc-ngn', 'usdc-kes', 'usdc-ghs', 'usdc-mxn', 'usdc-brl'],
+    retiredNotice:
+      'Stellar Intel no longer quotes or routes cash-outs or deposits through MoneyGram. Since 2 December 2026 MoneyGram answers our checks with a page saying this version of MoneyGram Ramps is no longer supported, instead of the details a wallet needs to sign in and start a transfer, so we cannot confirm that a transfer would reach you.',
+    retiredSourceUrl:
+      'https://github.com/Ezedike-Evan/stellar-intel/blob/main/docs/anchors/delisted.md#moneygram-moneygram-stellarmoneygramcom-corridors-usdc-ngn-usdc-kes-usdc-ghs-usdc-mxn-and-usdc-brl',
+    retiredSourceLabel: 'Read what we checked',
+    healthChecksOff: true,
     assetCode: 'USDC',
     assetIssuer: USDC_ISSUER,
     seps: ['sep10', 'sep24'],
@@ -616,6 +637,12 @@ export const V11_CORRIDOR_IDS: ReadonlySet<string> = new Set([
   // Argentina is still served through latamex; Peru has no served corridor.
   'ars-ars',
   'pen-pen',
+  // usdc-ngn, usdc-kes, usdc-ghs and usdc-mxn: switched off 2026-12-08, MoneyGram's TOML is an
+  // HTML "no longer supported" page (see its entry). No other anchor serves them.
+  'usdc-ngn',
+  'usdc-kes',
+  'usdc-ghs',
+  'usdc-mxn',
 ]);
 
 /**

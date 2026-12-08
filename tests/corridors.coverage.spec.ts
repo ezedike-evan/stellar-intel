@@ -11,6 +11,10 @@ const FLAGGED_OFF_CORRIDORS = {
   'brl-brl': 'Switched off 2026-11-30: nTokens, its only anchor, says BRL is discontinued.',
   'ars-ars': 'Switched off 2026-12-01: anclap, its only anchor, has an expired certificate.',
   'pen-pen': 'Switched off 2026-12-01: anclap, its only anchor, has an expired certificate.',
+  'usdc-ngn': 'Switched off 2026-12-08: MoneyGram, its only anchor, serves no stellar.toml.',
+  'usdc-kes': 'Switched off 2026-12-08: MoneyGram, its only anchor, serves no stellar.toml.',
+  'usdc-ghs': 'Switched off 2026-12-08: MoneyGram, its only anchor, serves no stellar.toml.',
+  'usdc-mxn': 'Switched off 2026-12-08: MoneyGram, its only anchor, serves no stellar.toml.',
   // perahub (#1303) served usdc-php over SEP-31 only, and SEP-31 is never routed:
   // it needs a bilateral sending-anchor agreement. Switched off 2026-12-01 (HTTP 403 to
   // every check). The corridor stays defined so the lane is in the record, but it must not

@@ -3,11 +3,12 @@
   "updatedAt": "2026-11-28T13:00:55.351Z",
   "anchors": {
     "moneygram": {
-      "consecutiveFailures": 0,
-      "degraded": false,
-      "lastCheckedAt": "2026-11-28T13:00:55.351Z",
-      "lastStatus": "ok",
-      "lastError": null
+      "consecutiveFailures": 5,
+      "degraded": true,
+      "lastCheckedAt": "2026-12-07T15:23:01.869Z",
+      "lastStatus": "fail",
+      "lastError": "missing TRANSFER_SERVER_SEP0024 (SEP-24)",
+      "switchedOff": true
     },
     "cowrie": {
       "consecutiveFailures": 0,
