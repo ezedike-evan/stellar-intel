@@ -14,7 +14,8 @@ regenerated from these sources.
 | `x-card.png` _(planned)_ | 1200 × 1200 | Square X / Twitter card variant. |
 | `wordmark-light.svg` _(planned)_ | — | Wordmark on light backgrounds. |
 | `wordmark-dark.svg` _(planned)_ | — | Wordmark on dark backgrounds. |
-| `favicon-*.png` _(planned)_ | 16/32/180/192/512 | Favicon set referenced from `app/layout.tsx`. |
+| `public/favicon.svg` | 32 × 32 viewBox | The mark. Source of truth for every raster icon below. |
+| `public/favicons/*.png`, `public/icon-*.png`, `app/favicon.ico` | 16/32/48/180/192/512 | Raster icons rendered from `favicon.svg`. Regenerate with `npm run emit-icons`. |
 
 ## Regenerating the GitHub social preview
 
@@ -30,6 +31,20 @@ inkscape public/brand/social-preview.svg \
 ```
 
 Then upload via GitHub → **Settings → Social preview → Upload an image**.
+
+## Regenerating the raster icons
+
+```bash
+npm run emit-icons
+```
+
+`scripts/emit-icons.mts` renders `public/favicon.svg` at high density with
+`sharp`, then downscales it to every size: the favicons and Apple touch icon in
+`public/favicons/`, `public/icon-192.png`, `public/icon-512.png` and
+`app/favicon.ico` (16, 32 and 48 px). The SVG's background follows the colour
+scheme; the rasters cannot, so they use the dark background `#0b1020`. The Apple
+touch icon is square because iOS rounds it itself. `tests/brand-icons.spec.ts`
+checks the output, so rerun the script after any change to `favicon.svg`.
 
 ## Design tokens
 
