@@ -1,5 +1,5 @@
 import type { Anchor, AnchorRate, Corridor, RateComparison, Sep1TomlData } from '@/types';
-import { isAnchorAssetEnabled } from '@/constants/anchors';
+import { anchorsRetiredOn, isAnchorAssetEnabled } from '@/constants/anchors';
 import {
   getAnchorsByCorridorId,
   getCorridorAsset,
@@ -354,6 +354,19 @@ async function sep6IndicativeRate(
 }
 
 /**
+ * One "Switched off: ..." error per anchor that has retired `corridorId`, so a corridor
+ * left empty by a switch-off says why instead of answering nothing. Used by the
+ * withdrawal comparison here and the deposit comparison in deposit-rates.ts.
+ */
+export function switchedOffErrors(corridorId: string): AnchorRateError[] {
+  return anchorsRetiredOn(corridorId).map((anchor) => ({
+    anchorId: anchor.id,
+    anchorName: anchor.name,
+    reason: `Switched off: ${anchor.retiredNotice ?? 'this anchor is no longer quoted or routed'}`,
+  }));
+}
+
+/**
  * Fetches live SEP-38 indicative prices for every anchor on a corridor.
  *
  * Runs server-side (Node) so the browser's same-origin/CORS policy never applies
@@ -387,6 +400,9 @@ export async function fetchCorridorRates(
     amount,
     sellAmount,
   };
+
+  // A switched-off lane is never quoted, but an empty corridor must say why.
+  errors.push(...switchedOffErrors(corridorId));
 
   await Promise.all(
     anchors.map(async (anchor) => {

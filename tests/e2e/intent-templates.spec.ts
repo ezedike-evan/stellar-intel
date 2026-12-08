@@ -8,12 +8,14 @@ import { onrampQuoteResponse } from '../fixtures/onramp/deposit-e2e';
 
 const FORCE_ONLINE = `Object.defineProperty(navigator, 'onLine', { get: () => true });`;
 
+// Corridors still served: usdc-kes and usdc-ngn lost their only anchor when MoneyGram was
+// switched off (2026-12-08), and a template on an unserved corridor cannot be applied.
 const SAMPLE_OFFRAMP_TEMPLATE = {
   schemaVersion: 1,
-  id: 'tpl-off-kes',
+  id: 'tpl-off-brl',
   direction: 'offramp',
-  label: 'Mum in Nairobi',
-  corridorId: 'usdc-kes',
+  label: 'Mum in Recife',
+  corridorId: 'usdc-brl',
   amount: '150',
   createdAt: '2026-11-20T10:00:00Z',
   updatedAt: '2026-11-20T10:00:00Z',
@@ -21,10 +23,10 @@ const SAMPLE_OFFRAMP_TEMPLATE = {
 
 const SAMPLE_ONRAMP_TEMPLATE = {
   schemaVersion: 1,
-  id: 'tpl-on-ngn',
+  id: 'tpl-on-brl',
   direction: 'onramp',
-  label: 'NGN Savings',
-  corridorId: 'usdc-ngn',
+  label: 'BRL Savings',
+  corridorId: 'usdc-brl',
   amount: '350',
   createdAt: '2026-11-20T10:00:00Z',
   updatedAt: '2026-11-20T10:00:00Z',
@@ -38,7 +40,7 @@ test.describe('Intent Templates E2E', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          corridorId: 'usdc-kes',
+          corridorId: 'usdc-brl',
           rates: [],
           errors: [],
           lastFetchedAt: new Date().toISOString(),
@@ -66,9 +68,9 @@ test.describe('Intent Templates E2E', () => {
     const select = page.getByLabel('Saved templates');
     await expect(select).toBeVisible();
 
-    await select.selectOption({ label: 'Mum in Nairobi — 150 USDC → KES' });
+    await select.selectOption({ label: 'Mum in Recife — 150 USDC → BRL' });
 
-    await expect(page).toHaveURL(/corridor=usdc-kes/);
+    await expect(page).toHaveURL(/corridor=usdc-brl/);
     await expect(page).toHaveURL(/amount=150/);
 
     const amountInput = page.locator('#amount-input');
@@ -84,10 +86,10 @@ test.describe('Intent Templates E2E', () => {
     await page.getByRole('button', { name: 'Manage templates' }).click();
     await expect(page.getByRole('dialog', { name: 'Manage templates' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Rename Mum in Nairobi' }).click();
+    await page.getByRole('button', { name: 'Rename Mum in Recife' }).click();
 
     const nameInput = page.getByLabel('New name');
-    await nameInput.fill('Mum in Mombasa');
+    await nameInput.fill('Mum in Salvador');
     await page.getByRole('button', { name: 'Save' }).click();
 
     await page.getByRole('button', { name: 'Close' }).click();
@@ -95,7 +97,7 @@ test.describe('Intent Templates E2E', () => {
     await page.reload();
 
     const select = page.getByLabel('Saved templates');
-    await expect(select).toContainText('Mum in Mombasa');
+    await expect(select).toContainText('Mum in Salvador');
   });
 
   test('Manage templates -> delete -> confirm -> reload removes the template', async ({ page }) => {
@@ -105,14 +107,14 @@ test.describe('Intent Templates E2E', () => {
     await page.goto('/offramp');
 
     await page.getByRole('button', { name: 'Manage templates' }).click();
-    await page.getByRole('button', { name: 'Delete Mum in Nairobi' }).click();
+    await page.getByRole('button', { name: 'Delete Mum in Recife' }).click();
     await page.getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('button', { name: 'Close' }).click();
 
     await page.reload();
 
     const select = page.getByLabel('Saved templates');
-    await expect(select).not.toContainText('Mum in Nairobi');
+    await expect(select).not.toContainText('Mum in Recife');
   });
 
   test('/onramp with a seeded on-ramp template updates #deposit-amount', async ({ page }) => {
@@ -124,7 +126,7 @@ test.describe('Intent Templates E2E', () => {
     const select = page.getByLabel('Saved templates');
     await expect(select).toBeVisible();
 
-    await select.selectOption({ label: 'NGN Savings — 350 NGN → USDC' });
+    await select.selectOption({ label: 'BRL Savings — 350 BRL → USDC' });
 
     const depositInput = page.locator('#deposit-amount');
     await expect(depositInput).toHaveValue('350');

@@ -10,7 +10,7 @@ import {
   type Sep24AssetInfo,
   type Sep24InfoResponse,
 } from './sep24';
-import { serverRatesConfig, withTimeoutRetry } from './server-rates';
+import { serverRatesConfig, switchedOffErrors, withTimeoutRetry } from './server-rates';
 import { referenceMidPrice as fetchReferenceMidPrice } from '@/lib/fx/reference-mid';
 
 /**
@@ -267,7 +267,8 @@ export async function fetchDepositRates(
   const getInfo = deps.getSep24Info ?? fetchSep24Info;
 
   const rates: DepositRate[] = [];
-  const errors: AnchorRateError[] = [];
+  // A switched-off lane is never quoted, but an empty corridor must say why.
+  const errors: AnchorRateError[] = switchedOffErrors(corridorId);
 
   await Promise.all(
     anchors.map(async (anchor) => {

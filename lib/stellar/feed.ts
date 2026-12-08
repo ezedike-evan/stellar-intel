@@ -39,7 +39,19 @@ export function buildFeedItems(
     const dateStr = health.lastCheckedAt ?? ledger.updatedAt ?? new Date().toISOString();
     const pubDate = new Date(dateStr).toUTCString();
 
-    if (health.degraded) {
+    if (health.switchedOff) {
+      const errorMsg = health.lastError
+        ? ` Last error before it was switched off: ${health.lastError}.`
+        : '';
+      items.push({
+        title: `[SWITCHED OFF] ${name} (${id}) is switched off`,
+        link: `${base}/anchors/${id}`,
+        guid: `${base}/anchors/${id}#switched-off`,
+        pubDate,
+        description: `${name} is switched off: Stellar Intel does not quote or route it and no longer checks it.${errorMsg}`,
+        category: 'Switched off',
+      });
+    } else if (health.degraded) {
       const errorMsg = health.lastError ? ` Last error: ${health.lastError}.` : '';
       items.push({
         title: `[DEGRADED] ${name} (${id}) marked degraded`,

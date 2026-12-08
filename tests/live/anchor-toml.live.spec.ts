@@ -12,12 +12,20 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ANCHORS } from '@/constants/anchors';
 import { _clearTomlCache, resolveToml } from '@/lib/stellar/sep1';
 
+// An anchor switched off in the registry (healthChecksOff, see docs/anchors/delisted.md) is
+// reported as skipped, by name, in every run. It is not hidden and not made to pass; deleting
+// the flag in constants/anchors.ts runs its check again. Every other anchor is still checked.
+const PROBED = ANCHORS.filter((anchor) => !anchor.healthChecksOff);
+const SWITCHED_OFF = ANCHORS.filter((anchor) => anchor.healthChecksOff);
+
 describe('registered anchors serve the stellar.toml the registry claims', () => {
   beforeEach(() => {
     _clearTomlCache();
   });
 
-  it.each(ANCHORS)(
+  it.skip.each(SWITCHED_OFF)('$id: switched off, not probed', () => {});
+
+  it.each(PROBED)(
     '$id',
     async (anchor) => {
       const domain = anchor.serviceDomain ?? anchor.homeDomain;
