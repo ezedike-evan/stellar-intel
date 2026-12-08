@@ -26,6 +26,33 @@ export const EXPIRY_POLL_INTERVAL_MS = 1_000;
 
 type RatesKey = ['rates', string, string];
 
+/** An `AnchorRate` as JSON carries it: its `Date` fields arrive as ISO strings. */
+type AnchorRateWire = Omit<AnchorRate, 'updatedAt' | 'expiresAt'> & {
+  updatedAt: string;
+  expiresAt?: string | null;
+};
+
+/** The body of `GET /api/rates/[corridor]`, before its dates are parsed. */
+export interface RateComparisonWire extends Omit<RateComparison, 'rates'> {
+  rates: AnchorRateWire[];
+}
+
+/**
+ * Turns the rates response back into a `RateComparison`. `NextResponse.json`
+ * serialises every `Date` to an ISO string, so `updatedAt` and `expiresAt` are
+ * parsed here, once, and every reader of the hook gets real `Date`s (#2381).
+ */
+export function parseRateComparison(wire: RateComparisonWire): RateComparison {
+  return {
+    ...wire,
+    rates: wire.rates.map(({ updatedAt, expiresAt, ...rate }) => ({
+      ...rate,
+      updatedAt: new Date(updatedAt),
+      ...(expiresAt ? { expiresAt: new Date(expiresAt) } : {}),
+    })),
+  };
+}
+
 function getVisibilitySnapshot(): boolean {
   return typeof document === 'undefined' || !document.hidden;
 }
@@ -84,7 +111,7 @@ export function useAnchorRates(
             const body: { error?: string } | null = await res.json().catch(() => null);
             throw new Error(body?.error ?? `Failed to load rates (HTTP ${res.status})`);
           }
-          return (await res.json()) as RateComparison;
+          return parseRateComparison((await res.json()) as RateComparisonWire);
         },
         { anchorId: cid }
       ),
