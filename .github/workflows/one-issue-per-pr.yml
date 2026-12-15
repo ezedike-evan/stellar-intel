@@ -8,6 +8,10 @@ name: one-issue-per-pr
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  # Bot PRs opened with GITHUB_TOKEN trigger no workflows, so nightly.yml
+  # dispatches this onto its ledger branch to produce the required check
+  # (#2469). A dispatched run has no PR body, so it passes with the warning.
+  workflow_dispatch:
 
 permissions:
   pull-requests: read
