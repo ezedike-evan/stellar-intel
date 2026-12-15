@@ -10,9 +10,11 @@ import {
   parseTransferServers,
   probeDomain,
   resolveExpectedIssuer,
+  switchedOffHealth,
   validateIssuer,
   withdrawAssetStatus,
 } from '../scripts/validate-anchors.mjs';
+import { anchorDomainEntries } from '../scripts/anchor-domains.mjs';
 
 const OK = { ok: true, error: null };
 const FAIL = { ok: false, error: 'HTTP 521' };
@@ -531,5 +533,160 @@ describe('anchors selector: degraded anchors are hidden', () => {
 
     // usdc-kes is served only by moneygram → degraded leaves it empty.
     expect(mod.getAnchorsByCorridorId('usdc-kes')).toEqual([]);
+  });
+});
+
+// ─── Anchors switched off (anclap, perahub — 2026-12-01) ─────────────────────
+//
+// An anchor switched off in constants/anchors.ts (`healthChecksOff: true`) is not probed:
+// the probe cannot succeed and a red nightly nobody can act on trains people to ignore it.
+// The skip must be visible (named in every report) and reversible (delete one line), and it
+// must never touch the other anchors' checks.
+
+describe('validate-anchors: anchors switched off', () => {
+  const REGISTRY = readFileSync(join(process.cwd(), 'constants/anchors.ts'), 'utf8');
+  const LEDGER_ENTRY = {
+    consecutiveFailures: 27,
+    degraded: true,
+    lastCheckedAt: '2026-11-28T13:00:55.351Z',
+    lastStatus: 'fail',
+    lastError: 'HTTP 403',
+  };
+
+  it('reads healthChecksOff from the registry, for the switched-off anchors only', () => {
+    const off = parseAnchors(REGISTRY)
+      .filter((a) => a.healthChecksOff)
+      .map((a) => a.id);
+    expect(off).toEqual(['moneygram', 'anclap', 'perahub']);
+  });
+
+  it('keeps the last real observation and adds the marker', () => {
+    expect(switchedOffHealth(LEDGER_ENTRY)).toEqual({ ...LEDGER_ENTRY, switchedOff: true });
+  });
+
+  it('is idempotent, so a nightly run changes nothing on a switched-off anchor', () => {
+    const once = switchedOffHealth(LEDGER_ENTRY);
+    expect(switchedOffHealth(once)).toEqual(once);
+  });
+
+  it('records an anchor that was never probed as unknown rather than inventing a verdict', () => {
+    expect(switchedOffHealth(undefined)).toEqual({
+      consecutiveFailures: 0,
+      degraded: false,
+      lastCheckedAt: null,
+      lastStatus: 'unknown',
+      lastError: null,
+      switchedOff: true,
+    });
+  });
+
+  it('applyProbes keeps the entry, in registry order, instead of pruning it', () => {
+    const prev = { thresholdNights: 3, anchors: { perahub: LEDGER_ENTRY } };
+    const ledger = applyProbes(
+      prev,
+      { moneygram: OK, perahub: { switchedOff: true }, zeam: FAIL },
+      { threshold: 3, now: NOW }
+    );
+    expect(Object.keys(ledger.anchors)).toEqual(['moneygram', 'perahub', 'zeam']);
+    expect(ledger.anchors.perahub).toEqual({ ...LEDGER_ENTRY, switchedOff: true });
+    // The other anchors are folded exactly as before.
+    expect(ledger.anchors.zeam.consecutiveFailures).toBe(1);
+    expect(ledger.anchors.moneygram.lastStatus).toBe('ok');
+  });
+
+  it('a probe that really fails is still a failure: switching off one anchor weakens nothing else', () => {
+    const prev = {
+      thresholdNights: 3,
+      anchors: { cowrie: { ...LEDGER_ENTRY, consecutiveFailures: 2, degraded: false } },
+    };
+    const ledger = applyProbes(prev, { cowrie: FAIL }, { threshold: 3, now: NOW });
+    expect(ledger.anchors.cowrie.degraded).toBe(true);
+    expect(ledger.anchors.cowrie.switchedOff).toBeUndefined();
+  });
+
+  it('the digest names the switched-off anchor and does not count it as failing or degraded', () => {
+    const digest = formatLedgerDigest({
+      thresholdNights: 3,
+      anchors: {
+        moneygram: {
+          ...LEDGER_ENTRY,
+          consecutiveFailures: 0,
+          degraded: false,
+          lastStatus: 'ok',
+          lastError: null,
+        },
+        perahub: switchedOffHealth(LEDGER_ENTRY),
+      },
+    });
+    const lines = digest.split('\n');
+    expect(lines[1]).toBe(
+      'perahub   | off  | switched off, not probed (last check: fail, HTTP 403)'
+    );
+    expect(lines.at(-1)).toBe(
+      '0 of 2 anchor(s) failing, 0 degraded (threshold 3 night(s)); 1 switched off, not probed.'
+    );
+    expect(digest).not.toContain('DEGRADED');
+  });
+
+  it('the digest of a ledger with nothing switched off is unchanged', () => {
+    const digest = formatLedgerDigest({
+      thresholdNights: 3,
+      anchors: { zeam: { ...LEDGER_ENTRY, consecutiveFailures: 3 } },
+    });
+    expect(digest.split('\n').at(-1)).toBe(
+      '1 of 1 anchor(s) failing, 1 degraded (threshold 3 night(s)).'
+    );
+  });
+});
+
+describe('nightly anchor-domains probe: anchors switched off', () => {
+  const REGISTRY = readFileSync(join(process.cwd(), 'constants/anchors.ts'), 'utf8');
+  const workflow = readFileSync(join(process.cwd(), '.github/workflows/nightly.yml'), 'utf8');
+  const entries = anchorDomainEntries(REGISTRY);
+
+  it('lists every registered domain, marking the switched-off ones instead of dropping them', () => {
+    const off = entries.filter((e) => e.state === 'off').map((e) => e.domain);
+    expect(off).toEqual(['stellar.moneygram.com', 'anclap.com', 'stellar.perahub.com.ph']);
+    expect(entries.map((e) => e.domain)).toEqual(
+      expect.arrayContaining([
+        'stellar.moneygram.com',
+        'anclap.com',
+        'stellar.perahub.com.ph',
+        'pubnet-sep.latamex.com',
+      ])
+    );
+  });
+
+  it('keeps the SEP-24 expectation for every other anchor, latamex included', () => {
+    const state = Object.fromEntries(entries.map((e) => [e.domain, e.state]));
+    expect(state['pubnet-sep.latamex.com']).toBe('sep24');
+    expect(state['zeam.money']).toBe('sep24');
+    expect(state['cowrie.exchange']).toBe('nosep24');
+  });
+
+  it('only a block that says healthChecksOff: true is skipped', () => {
+    const src = `export const ANCHORS = [
+      { id: 'a', homeDomain: 'a.example', seps: ['sep24'], healthChecksOff: true },
+      { id: 'b', homeDomain: 'b.example', seps: ['sep24'] },
+      { id: 'c', homeDomain: 'c.example', seps: ['sep6'], retiredCorridors: ['x'] },
+    ];`;
+    expect(anchorDomainEntries(src)).toEqual([
+      { domain: 'a.example', state: 'off' },
+      { domain: 'b.example', state: 'sep24' },
+      { domain: 'c.example', state: 'nosep24' },
+    ]);
+  });
+
+  it('the workflow reads that list, reports a switched-off domain by name, and does not fail on it', () => {
+    expect(workflow).toContain('node scripts/anchor-domains.mjs');
+    expect(workflow).toContain('switched off, not probed');
+    expect(workflow).toMatch(/\[ "\$WANT" = "off" \]/);
+  });
+
+  it('the live anchor test skips them by name and still checks every other anchor', () => {
+    const live = readFileSync(join(process.cwd(), 'tests/live/anchor-toml.live.spec.ts'), 'utf8');
+    expect(live).toContain('ANCHORS.filter((anchor) => !anchor.healthChecksOff)');
+    expect(live).toContain('it.skip.each(SWITCHED_OFF)');
+    expect(live).toContain('it.each(PROBED)');
   });
 });

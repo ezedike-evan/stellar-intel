@@ -113,16 +113,9 @@ describe('getAnchorsByCorridorId', () => {
     expect(anchors[0]?.id).toBe('moneygram');
   });
 
-  it('returns only Anclap for ars-ars', () => {
-    const anchors = getAnchorsByCorridorId('ars-ars');
-    expect(anchors).toHaveLength(1);
-    expect(anchors[0]?.id).toBe('anclap');
-  });
-
-  it('returns only Anclap for pen-pen', () => {
-    const anchors = getAnchorsByCorridorId('pen-pen');
-    expect(anchors).toHaveLength(1);
-    expect(anchors[0]?.id).toBe('anclap');
+  it('returns no anchor for ars-ars or pen-pen: Anclap is switched off (2026-12-01)', () => {
+    expect(getAnchorsByCorridorId('ars-ars')).toEqual([]);
+    expect(getAnchorsByCorridorId('pen-pen')).toEqual([]);
   });
 
   it('returns an empty array for an unknown corridor', () => {

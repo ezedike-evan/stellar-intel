@@ -15,6 +15,8 @@ interface AnchorHealthResponse {
   lastCheckedAt: string | null;
   lastError: string | null;
   stale: boolean;
+  /** True when the anchor is switched off and no longer probed; the fields above are its last real check. */
+  switchedOff: boolean;
 }
 
 const ParamsSchema = z.object({
@@ -74,6 +76,7 @@ export async function GET(
         lastCheckedAt: null,
         lastError: null,
         stale: true,
+        switchedOff: false,
       };
 
       logger.info({ event: 'health_returned', anchorId: id, status: 'unknown' });
@@ -87,6 +90,9 @@ export async function GET(
 
     const lastCheckedMs = health.lastCheckedAt ? new Date(health.lastCheckedAt).getTime() : 0;
     const isStale = lastCheckedMs === 0 || Date.now() - lastCheckedMs > STALE_THRESHOLD_MS;
+    // A switched-off anchor is not probed any more, so its last check is old by design.
+    // `status` keeps its existing values so no client breaks; `switchedOff` says why.
+    const switchedOff = health.switchedOff === true;
 
     const status = isStale ? 'stale' : (health.lastStatus as AnchorHealthResponse['status']);
 
@@ -98,6 +104,7 @@ export async function GET(
       lastCheckedAt: health.lastCheckedAt,
       lastError: health.lastError,
       stale: isStale,
+      switchedOff,
     };
 
     logger.info({ event: 'health_returned', anchorId: id, status, stale: isStale });

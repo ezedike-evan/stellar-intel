@@ -30,12 +30,33 @@ export function isAnchorAssetEnabled(assetCode: string): boolean {
 // - fchain.io: SEP-6 /info only lists crypto assets (BCH, ETH, USDT, WICC, XRP, STM). No fiat settlement available. (Verified 2026-06-28)
 
 export const ANCHORS: Anchor[] = [
+  // stellar.moneygram.com: SWITCHED OFF 2026-12-08, every lane. Since 2026-12-02 its
+  // /.well-known/stellar.toml answers an HTML page instead of a TOML ("Your wallet app is
+  // using an older version of MoneyGram Ramps that is no longer supported. Please contact
+  // your wallet provider and ask them to update to the latest version of MoneyGram Ramps."),
+  // so there is no SIGNING_KEY, WEB_AUTH_ENDPOINT or TRANSFER_SERVER_SEP0024 to trust and
+  // no rate comes back (ledger: ok 2026-12-01, failed every night 2026-12-03 to 12-07 with
+  // "missing TRANSFER_SERVER_SEP0024"). Health checks are off too (healthChecksOff): the
+  // probe cannot succeed against an HTML page. usdc-ngn, usdc-kes, usdc-ghs and usdc-mxn
+  // had no other anchor and are in V11_CORRIDOR_IDS below; usdc-brl is still served.
+  // Integrating the new MoneyGram Ramps is separate work. Turn back on when the TOML is a
+  // TOML again: delete retiredCorridors, retiredNotice, retiredSourceUrl, retiredSourceLabel
+  // and healthChecksOff, restore corridors: ['usdc-ngn', 'usdc-kes', 'usdc-ghs', 'usdc-mxn',
+  // 'usdc-brl'], and take the four corridors out of V11_CORRIDOR_IDS.
+  // See docs/anchors/delisted.md.
   {
     id: 'moneygram',
     name: 'MoneyGram',
     homeDomain: 'stellar.moneygram.com',
     serviceDomain: 'stellar.moneygram.com',
-    corridors: ['usdc-ngn', 'usdc-kes', 'usdc-ghs', 'usdc-mxn', 'usdc-brl'],
+    corridors: [],
+    retiredCorridors: ['usdc-ngn', 'usdc-kes', 'usdc-ghs', 'usdc-mxn', 'usdc-brl'],
+    retiredNotice:
+      'Stellar Intel no longer quotes or routes cash-outs or deposits through MoneyGram. Since 2 December 2026 MoneyGram answers our checks with a page saying this version of MoneyGram Ramps is no longer supported, instead of the details a wallet needs to sign in and start a transfer, so we cannot confirm that a transfer would reach you.',
+    retiredSourceUrl:
+      'https://github.com/Ezedike-Evan/stellar-intel/blob/main/docs/anchors/delisted.md#moneygram-moneygram-stellarmoneygramcom-corridors-usdc-ngn-usdc-kes-usdc-ghs-usdc-mxn-and-usdc-brl',
+    retiredSourceLabel: 'Read what we checked',
+    healthChecksOff: true,
     assetCode: 'USDC',
     assetIssuer: USDC_ISSUER,
     seps: ['sep10', 'sep24'],
@@ -56,15 +77,32 @@ export const ANCHORS: Anchor[] = [
     assetCode: 'NGNT',
     assetIssuer: 'GAWODAROMJ33V5YDFY3NPYTHVYQG7MJXVJ2ND3AOGIHYRWINES6ACCPD',
   },
-  // anclap.com: ARS and PEN fiat corridors — SEP-6 and SEP-24 deposit and withdraw enabled.
-  // Verified 2026-09-23. TOML CURRENCIES: ARS issuer GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS,
-  // PEN issuer GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN.
-  // /info: deposit [ARS, PEN], withdraw [ARS, PEN]. No USDC on either rail.
+  // anclap.com: issuer of ARS and PEN tokens. Its ars-ars and pen-pen lanes were SWITCHED
+  // OFF 2026-12-01. Its TLS certificate expired on 2026-11-23 (notAfter Nov 23 23:59:59 2026
+  // GMT, still the case on 2026-12-01), so no client can verify the host, and the nightly
+  // probe could not reach it (ledger: 4 failed nights, TypeError:CERT_HAS_EXPIRED). We cannot
+  // say a withdrawal would reach anyone, so nothing quotes or routes it. Health checks are off
+  // too (healthChecksOff): the probe cannot succeed until the operator renews.
+  // Turn back on when https://anclap.com/.well-known/stellar.toml verifies again and its
+  // /info lists ARS and PEN withdraw enabled: delete retiredCorridors, retiredNotice,
+  // retiredSourceUrl, retiredSourceLabel and healthChecksOff, and restore
+  // corridors: ['ars-ars', 'pen-pen'].
+  // Was (verified 2026-09-23): TOML CURRENCIES ARS issuer
+  // GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS, PEN issuer
+  // GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN; /info: deposit [ARS, PEN],
+  // withdraw [ARS, PEN]. No USDC on either rail. See docs/anchors/delisted.md.
   {
     id: 'anclap',
     name: 'Anclap',
     homeDomain: 'anclap.com',
-    corridors: ['ars-ars', 'pen-pen'],
+    corridors: [],
+    retiredCorridors: ['ars-ars', 'pen-pen'],
+    retiredNotice:
+      "Stellar Intel no longer quotes or routes ARS or PEN withdrawals through Anclap. anclap.com's security certificate expired on 23 November 2026, so its site can no longer be verified, and it has failed our nightly checks since. Until Anclap renews it we cannot confirm that a withdrawal would reach you.",
+    retiredSourceUrl:
+      'https://github.com/Ezedike-Evan/stellar-intel/blob/main/docs/anchors/delisted.md#anclap-anclap-anclapcom-corridors-ars-ars-and-pen-pen',
+    retiredSourceLabel: 'Read what we checked',
+    healthChecksOff: true,
     assetCode: 'ARS',
     assetIssuer: 'GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS',
     seps: ['sep6', 'sep24'],
@@ -185,9 +223,14 @@ export const ANCHORS: Anchor[] = [
   // Was: USDC (canonical issuer), usdc-eur (unverified), seps sep10/sep24, SEP-24
   // at https://stellar.bitnovo.com/sep24. usdc-eur stays served by APS Ramp.
   // See docs/anchors/delisted.md.
-  // perahub.com.ph (PETNET, Philippines): a live SEP-31 receiving anchor paying PHP.
-  // Tracked for health and survey coverage, never routed — see the usdc-php corridor
-  // entry below for why. Verified 2026-09-23.
+  // perahub.com.ph (PETNET, Philippines): a SEP-31 receiving anchor paying PHP. It was
+  // tracked for health and survey coverage and never routed (see the usdc-php corridor entry
+  // below for why). SWITCHED OFF 2026-12-01: stellar.perahub.com.ph answers HTTP 403 to every
+  // nightly check (degraded 27+ nights in the ledger), so it can no longer be observed. The
+  // lane moved from sep31Corridors to retiredCorridors so the registry says so, and health
+  // checks are off too (healthChecksOff). Turn back on when its TOML answers 200 again:
+  // delete the retired* fields and healthChecksOff, restore sep31Corridors: ['usdc-php'].
+  // See docs/anchors/delisted.md. Verified 2026-09-23, as follows.
   //
   // TOML (https://stellar.perahub.com.ph/.well-known/stellar.toml) advertises exactly
   // one transfer server: DIRECT_PAYMENT_SERVER = https://stellar.perahub.com.ph/sep31,
@@ -203,7 +246,13 @@ export const ANCHORS: Anchor[] = [
     name: 'PeraHub',
     homeDomain: 'stellar.perahub.com.ph',
     corridors: [],
-    sep31Corridors: ['usdc-php'],
+    retiredCorridors: ['usdc-php'],
+    retiredNotice:
+      'Stellar Intel no longer lists PHP payouts through PeraHub. It only offers SEP-31, which Stellar Intel never routes, and stellar.perahub.com.ph has refused every check we run with HTTP 403 for more than 27 nights, so we cannot confirm it is serving.',
+    retiredSourceUrl:
+      'https://github.com/Ezedike-Evan/stellar-intel/blob/main/docs/anchors/delisted.md#perahub-perahub-stellarperahubcomph-corridor-usdc-php',
+    retiredSourceLabel: 'Read what we checked',
+    healthChecksOff: true,
     assetCode: 'USDC',
     assetIssuer: USDC_ISSUER,
     seps: ['sep10', 'sep31'],
@@ -294,6 +343,11 @@ export const KNOWN_ANCHORS = ANCHORS;
 /** Corridors a record about this anchor may name: those served now and those retired. */
 export function recordedCorridorIds(anchor: Anchor): string[] {
   return [...anchor.corridors, ...(anchor.retiredCorridors ?? [])];
+}
+
+/** Anchors that served `corridorId` and have it switched off, for saying why it is empty. */
+export function anchorsRetiredOn(corridorId: string): Anchor[] {
+  return ANCHORS.filter((anchor) => anchor.retiredCorridors?.includes(corridorId));
 }
 
 /** True when every lane the anchor had is switched off, so nothing may be started with it. */
@@ -528,7 +582,8 @@ export const CORRIDORS: Corridor[] = [
     countryName: 'Senegal',
   },
   // ─── SEP-31-only corridor ───────────────────────────────────────────────────
-  // usdc-php is served by perahub as a SEP-31 receiving anchor (see ANCHORS above).
+  // usdc-php was served by perahub as a SEP-31 receiving anchor and is switched off
+  // since 2026-12-01 (see ANCHORS above; it is in perahub's retiredCorridors).
   // It lives in CORRIDORS so the corridor resolves for the record, the onboarding
   // survey and health probes, but it can never be routed: SEP-31 requires a
   // bilateral sending-anchor agreement we do not have, and perahub advertises no
@@ -578,6 +633,16 @@ export const V11_CORRIDOR_IDS: ReadonlySet<string> = new Set([
   'usdc-usd',
   // brl-brl: switched off 2026-11-30, nTokens says BRL is discontinued (see its entry above).
   'brl-brl',
+  // ars-ars and pen-pen: switched off 2026-12-01, anclap's certificate expired (see its entry).
+  // Argentina is still served through latamex; Peru has no served corridor.
+  'ars-ars',
+  'pen-pen',
+  // usdc-ngn, usdc-kes, usdc-ghs and usdc-mxn: switched off 2026-12-08, MoneyGram's TOML is an
+  // HTML "no longer supported" page (see its entry). No other anchor serves them.
+  'usdc-ngn',
+  'usdc-kes',
+  'usdc-ghs',
+  'usdc-mxn',
 ]);
 
 /**
