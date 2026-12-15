@@ -13,6 +13,13 @@ vi.mock('@/lib/stellar/server-rates', () => ({
 import { GET as getRates } from '@/app/api/rates/[corridor]/route';
 import { GET as getMetrics } from '@/app/api/metrics/route';
 
+// Route through real anchors without depending on last night's health ledger.
+vi.mock('@/constants/anchor-health.json', async (importOriginal) => ({
+  default: (await import('@/tests/fixtures/healthy-anchor-ledger')).healthyLedger(
+    ((await importOriginal()) as { default: unknown }).default
+  ),
+}));
+
 function makeRequest(url: string, headers: Record<string, string> = {}): NextRequest {
   return new NextRequest(url, { headers });
 }

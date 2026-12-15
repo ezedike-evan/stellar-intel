@@ -27,6 +27,13 @@ import { GET, POST } from '@/app/api/graphql/route';
 import { checkRateLimit, clearRateLimitStore } from '@/lib/api/rate-limit';
 import { clearRateCache } from '@/lib/api/rate-cache';
 
+// Route through real anchors without depending on last night's health ledger.
+vi.mock('@/constants/anchor-health.json', async (importOriginal) => ({
+  default: (await import('@/tests/fixtures/healthy-anchor-ledger')).healthyLedger(
+    ((await importOriginal()) as { default: unknown }).default
+  ),
+}));
+
 // A valid Stellar public key (USDC issuer on mainnet) — mirrors tests/api-intent.spec.ts.
 const VALID_SENDER = 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN';
 

@@ -1,6 +1,13 @@
 import { setupServer } from 'msw/node';
 import { cowrieHandlers } from './handlers';
 import { http, HttpResponse, passthrough } from 'msw';
+import anchorHealth from '@/constants/anchor-health.json';
+import { healthyLedger } from '@/tests/fixtures/healthy-anchor-ledger';
+
+// The server routes through cowrie, so this subprocess must not depend on last
+// night's health ledger. The JSON module is shared with the server's own import,
+// so overwrite its entries in place before the server loads.
+Object.assign(anchorHealth.anchors, healthyLedger(anchorHealth).anchors);
 
 const start = Date.now();
 const logReq = (label: string) => console.log(`[${Date.now() - start}ms] MSW: ${label}`);
