@@ -69,7 +69,7 @@ test.describe('Anchors page', () => {
     await expect(page.getByRole('row', { name: /Fixture Anchor/ })).toBeVisible();
 
     const filter = page.getByRole('group', { name: 'Filter leaderboard by corridor' });
-    const corridorButtons = filter.getByRole('button', { name: /^USDC\// });
+    const corridorButtons = filter.getByRole('button');
     await expect(corridorButtons.first()).toBeVisible();
     await expect(corridorButtons.first()).toHaveAttribute('aria-pressed', 'true');
 
@@ -79,10 +79,14 @@ test.describe('Anchors page', () => {
     // red for every restyle without ever checking that selection worked.
     await expect(corridorButtons.nth(1)).toHaveAttribute('aria-pressed', 'true');
     await expect(corridorButtons.first()).toHaveAttribute('aria-pressed', 'false');
-    await expect(page).toHaveURL(/[?&]corridor=usdc-kes(&|$)/);
+    // Which corridors are listed follows the nightly health ledger, so read the
+    // selected id from the URL rather than hard-coding one.
+    await expect(page).toHaveURL(/[?&]corridor=[a-z]+-[a-z]+(&|$)/);
+    const selected = new URL(page.url()).searchParams.get('corridor') ?? '';
+    expect(selected).not.toBe(requested[0]);
 
     // The filter must re-rank the newly selected corridor, not only restyle a button.
-    await expect.poll(() => requested).toContain('usdc-kes');
+    await expect.poll(() => requested).toContain(selected);
     await expect(page.getByRole('row', { name: /Fixture Anchor/ })).toBeVisible();
   });
 
