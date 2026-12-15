@@ -3,21 +3,21 @@
   "updatedAt": "2026-12-14T20:55:19.686Z",
   "anchors": {
     "moneygram": {
-      "consecutiveFailures": 1,
-      "degraded": false,
+      "consecutiveFailures": 12,
+      "degraded": true,
       "lastCheckedAt": "2026-12-14T20:55:19.686Z",
       "lastStatus": "fail",
       "lastError": "missing TRANSFER_SERVER_SEP0024 (SEP-24)"
     },
     "cowrie": {
-      "consecutiveFailures": 1,
-      "degraded": false,
+      "consecutiveFailures": 3,
+      "degraded": true,
       "lastCheckedAt": "2026-12-14T20:55:19.686Z",
       "lastStatus": "fail",
       "lastError": "TypeError:UND_ERR_CONNECT_TIMEOUT"
     },
     "anclap": {
-      "consecutiveFailures": 5,
+      "consecutiveFailures": 18,
       "degraded": true,
       "lastCheckedAt": "2026-12-14T20:55:19.686Z",
       "lastStatus": "fail",
@@ -59,7 +59,7 @@
       "lastError": null
     },
     "perahub": {
-      "consecutiveFailures": 28,
+      "consecutiveFailures": 41,
       "degraded": true,
       "lastCheckedAt": "2026-12-14T20:55:19.686Z",
       "lastStatus": "fail",
