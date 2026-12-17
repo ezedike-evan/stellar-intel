@@ -188,6 +188,23 @@ export interface AnchorPriceHistory {
   points: AnchorPricePoint[];
 }
 
+/** The market reference rate our verdicts compare anchors with, for one corridor. */
+export interface CorridorReference {
+  corridor: string;
+  /** SEP-38 identifier of the corridor's sold asset. */
+  sellAsset: string;
+  /** ISO 4217 code of the payout currency. */
+  fiat: string;
+  /** Fiat units per 1 unit of the sold asset. */
+  price: number;
+  /** `fx`: a fiat reference rate. `sdex+fx`: a Stellar order-book mid converted with it. */
+  source: 'fx' | 'sdex+fx';
+  /** How the price was derived, in words. */
+  detail: string;
+  /** When the reference was read (ISO 8601). */
+  fetchedAt: string;
+}
+
 export interface CorridorVolumeSavings {
   corridorId: string;
   /** Cumulative volume routed through the corridor, in microUSDC. */
@@ -371,6 +388,7 @@ export const OPERATIONS = {
   getAnchorQuoteGap: 'GET /api/v1/anchors/{id}/quote-gap',
   getSep38Readiness: 'GET /api/v1/sep38/readiness',
   getAnchorCensus: 'GET /api/v1/anchors/census',
+  getCorridorReference: 'GET /api/v1/corridors/{corridor}/reference',
   getCorridorVolumeSavings: 'GET /api/v1/corridors/{corridor}/volume-savings',
   getHealth: 'GET /api/v1/health',
   getVolumeSavings: 'GET /api/v1/corridors/{corridor}/volume-savings',
