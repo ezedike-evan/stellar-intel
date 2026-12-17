@@ -968,6 +968,7 @@ the hardening contract (see `lib/api/v1.ts`):
   - [`GET /api/deposit-rates/{corridor}`](#get-apideposit-ratescorridor)
   - [`GET /api/rates/{corridor}`](#get-apiratescorridor)
   - [`GET /api/snapshot`](#get-apisnapshot)
+  - [`GET /api/v1/corridors/{corridor}/reference`](#get-apiv1corridorscorridorreference)
   - [`GET /api/v1/corridors/{corridor}/volume-savings`](#get-apiv1corridorscorridorvolume-savings)
 - **Refunds**
   - [`POST /api/refunds/ack`](#post-apirefundsack)
@@ -1728,6 +1729,29 @@ Returns the best anchor per corridor for a given USDC amount. Used for the landi
 | :--- | :--- | :--- | :--- |
 | `200` | Best anchor snapshot | `application/json` | `object` |
 | `400` | Invalid amount | `application/json` | `ApiError` |
+
+---
+
+### `GET /api/v1/corridors/{corridor}/reference`
+
+**Summary:** Get a corridor's market reference rate  
+
+The reference rate our "off market" and "fairly priced" verdicts compare anchors with, for one corridor: fiat per unit of the sold asset, where it came from, and when it was read. Published so a verdict can be checked against an independent source. Returns 502 when no reference is available. Required scope: quotes:read.
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `corridor` | `path` | `string` | **Yes** | Corridor identifier (e.g. usdc-brl) |
+
+#### Responses
+
+| Status | Description | Content-Type | Schema |
+| :--- | :--- | :--- | :--- |
+| `200` | The corridor reference rate | `application/json` | `CorridorReference` |
+| `400` | Invalid corridor ID | `application/json` | `ApiError` |
+| `429` | Rate limited | `application/json` | `ApiError` |
+| `502` | No reference rate is available right now | `application/json` | `ApiError` |
 
 ---
 
