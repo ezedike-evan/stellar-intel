@@ -152,6 +152,15 @@ export interface QuoteHistoryRow {
   source: QuoteSource;
   /** ISO 8601 timestamp of the observation. */
   observedAt: string;
+  /**
+   * Market reference rate at `observedAt`: fiat per 1 unit of the sell asset
+   * (decimal string). Stored with the sample so its distance from market can be
+   * stated later without recomputing with today's FX. Null when no reference was
+   * available. Stores return null when unset.
+   */
+  referenceMid?: string | null | undefined;
+  /** Where `referenceMid` came from: plain FX, or SDEX price times FX. Null with `referenceMid`. */
+  referenceSource?: 'fx' | 'sdex+fx' | null | undefined;
 }
 
 // ─── Slippage breaches (Issue #2097 / #2103) ──────────────────────────────────

@@ -66,7 +66,9 @@ const CREATE_TABLE_SQL = `
     price        TEXT NOT NULL,
     total_price  TEXT NOT NULL,
     source       TEXT NOT NULL,
-    observed_at  TEXT NOT NULL
+    observed_at  TEXT NOT NULL,
+    reference_mid    TEXT,
+    reference_source TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_quote_history_anchor_corridor_observed
     ON quote_history (anchor_id, corridor, observed_at);
@@ -83,6 +85,10 @@ function fromQuoteDb(r: Record<string, unknown>): QuoteHistoryRow {
     totalPrice: String(r['total_price']),
     source: String(r['source']) as QuoteSource,
     observedAt: String(r['observed_at']),
+    referenceMid: r['reference_mid'] == null ? null : String(r['reference_mid']),
+    referenceSource: (r['reference_source'] == null
+      ? null
+      : String(r['reference_source'])) as QuoteHistoryRow['referenceSource'],
   };
 }
 
@@ -140,6 +146,25 @@ export class SqliteReputationStore implements ReputationStore {
     this.db.pragma('journal_mode = WAL');
     this.db.exec(CREATE_TABLE_SQL);
     this.migrateAttestation();
+    this.migrateQuoteHistory();
+  }
+
+  /**
+   * Adds the reference columns (migration 007) to a database file created before
+   * they existed. Older samples keep NULL: no reference was recorded for them.
+   */
+  private migrateQuoteHistory(): void {
+    const columns = new Set(
+      (this.db.prepare(`PRAGMA table_info(quote_history)`).all() as Array<{ name: string }>).map(
+        (c) => c.name
+      )
+    );
+    if (!columns.has('reference_mid')) {
+      this.db.exec(`ALTER TABLE quote_history ADD COLUMN reference_mid TEXT`);
+    }
+    if (!columns.has('reference_source')) {
+      this.db.exec(`ALTER TABLE quote_history ADD COLUMN reference_source TEXT`);
+    }
   }
 
   /**
@@ -286,10 +311,16 @@ export class SqliteReputationStore implements ReputationStore {
     this.db
       .prepare(
         `INSERT INTO quote_history
-           (anchor_id, corridor, sell_asset, buy_asset, sell_amount, price, total_price, source, observed_at)
-         VALUES (@anchorId, @corridor, @sellAsset, @buyAsset, @sellAmount, @price, @totalPrice, @source, @observedAt)`
+           (anchor_id, corridor, sell_asset, buy_asset, sell_amount, price, total_price, source, observed_at,
+            reference_mid, reference_source)
+         VALUES (@anchorId, @corridor, @sellAsset, @buyAsset, @sellAmount, @price, @totalPrice, @source, @observedAt,
+                 @referenceMid, @referenceSource)`
       )
-      .run({ ...q });
+      .run({
+        ...q,
+        referenceMid: q.referenceMid ?? null,
+        referenceSource: q.referenceSource ?? null,
+      });
   }
 
   async queryQuotes(filter: QuoteQuery = {}): Promise<QuoteHistoryRow[]> {

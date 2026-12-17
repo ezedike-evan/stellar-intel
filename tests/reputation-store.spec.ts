@@ -361,7 +361,36 @@ describe.each(backends)('Quote history — %s backend', (_name, make) => {
     store = make();
     await store.recordQuote(quoteRow());
 
-    expect(await store.queryQuotes()).toEqual([quoteRow()]);
+    // a sample written without a reference reads back with both reference fields null
+    expect(await store.queryQuotes()).toEqual([
+      { ...quoteRow(), referenceMid: null, referenceSource: null },
+    ]);
+  });
+
+  it('stores the reference mid and its source with the sample', async () => {
+    store = make();
+    await store.recordQuote(quoteRow({ referenceMid: '5.41', referenceSource: 'fx' }));
+    await store.recordQuote(
+      quoteRow({
+        observedAt: '2026-07-20T11:00:00.000Z',
+        referenceMid: '1498.25',
+        referenceSource: 'sdex+fx',
+      })
+    );
+    await store.recordQuote(
+      quoteRow({
+        observedAt: '2026-07-20T12:00:00.000Z',
+        referenceMid: null,
+        referenceSource: null,
+      })
+    );
+
+    const rows = await store.queryQuotes();
+    expect(rows.map((r) => [r.referenceMid, r.referenceSource])).toEqual([
+      ['5.41', 'fx'],
+      ['1498.25', 'sdex+fx'],
+      [null, null],
+    ]);
   });
 
   it('filters by anchor, corridor and since', async () => {
@@ -413,6 +442,49 @@ describe.each(backends)('Quote history — %s backend', (_name, make) => {
   });
 });
 
+describe('SQLite upgrade in place (migration 007)', () => {
+  it('adds the reference columns to a quote_history table created without them', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rep-007-'));
+    const path = join(dir, 'rep.db');
+    const legacy = new Database(path);
+    legacy.exec(`
+      CREATE TABLE quote_history (
+        anchor_id TEXT NOT NULL, corridor TEXT NOT NULL, sell_asset TEXT NOT NULL,
+        buy_asset TEXT NOT NULL, sell_amount TEXT NOT NULL, price TEXT NOT NULL,
+        total_price TEXT NOT NULL, source TEXT NOT NULL, observed_at TEXT NOT NULL
+      );
+      INSERT INTO quote_history
+        (anchor_id, corridor, sell_asset, buy_asset, sell_amount, price, total_price, source, observed_at)
+      VALUES ('cowrie', 'usdc-ngn', 'stellar:USDC:G', 'iso4217:NGN', '100', '1500', '150000',
+              'sep38-prices', '2026-07-01T10:00:00.000Z');
+    `);
+    legacy.close();
+
+    const store = createReputationStore({ backend: 'sqlite', sqlitePath: path });
+    try {
+      const [old] = await store.queryQuotes();
+      expect(old?.price).toBe('1500');
+      expect(old?.referenceMid).toBeNull();
+      expect(old?.referenceSource).toBeNull();
+
+      await store.recordQuote(quoteRow({ referenceMid: '5.41', referenceSource: 'fx' }));
+      const fresh = (await store.queryQuotes()).find((r) => r.observedAt === quoteRow().observedAt);
+      expect(fresh).toMatchObject({ referenceMid: '5.41', referenceSource: 'fx' });
+    } finally {
+      await store.close();
+    }
+
+    // opening it again must not try to add the columns twice
+    const again = createReputationStore({ backend: 'sqlite', sqlitePath: path });
+    try {
+      expect(await again.queryQuotes()).toHaveLength(2);
+    } finally {
+      await again.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('QuoteHistoryRowSchema (Q38012)', () => {
   it('accepts a valid row and rejects a bad source or timestamp', () => {
     expect(QuoteHistoryRowSchema.safeParse(quoteRow()).success).toBe(true);
@@ -422,6 +494,24 @@ describe('QuoteHistoryRowSchema (Q38012)', () => {
     expect(QuoteHistoryRowSchema.safeParse(quoteRow({ observedAt: 'yesterday' })).success).toBe(
       false
     );
+  });
+
+  it('accepts referenceMid null, absent or a decimal, and rejects anything else', () => {
+    expect(QuoteHistoryRowSchema.safeParse(quoteRow()).success).toBe(true);
+    expect(QuoteHistoryRowSchema.safeParse(quoteRow({ referenceMid: null })).success).toBe(true);
+    expect(QuoteHistoryRowSchema.safeParse(quoteRow({ referenceMid: '5.41' })).success).toBe(true);
+    expect(QuoteHistoryRowSchema.safeParse(quoteRow({ referenceMid: 'abc' })).success).toBe(false);
+    expect(QuoteHistoryRowSchema.safeParse(quoteRow({ referenceMid: '-1' })).success).toBe(false);
+    expect(QuoteHistoryRowSchema.safeParse(quoteRow({ referenceMid: '' })).success).toBe(false);
+  });
+
+  it('accepts referenceSource fx, sdex+fx, null or absent, and rejects anything else', () => {
+    for (const ok of ['fx', 'sdex+fx', null] as const) {
+      expect(QuoteHistoryRowSchema.safeParse(quoteRow({ referenceSource: ok })).success).toBe(true);
+    }
+    expect(
+      QuoteHistoryRowSchema.safeParse(quoteRow({ referenceSource: 'coingecko' as never })).success
+    ).toBe(false);
   });
 });
 
