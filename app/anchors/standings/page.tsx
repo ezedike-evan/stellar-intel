@@ -19,6 +19,7 @@ import { buildDatasetJsonLd, serializeJsonLd } from '@/lib/seo/jsonld';
 import { deriveReputationCoverage } from '@/lib/reputation/coverage';
 import { loadAnchorHealth, type AnchorHealth } from '@/lib/reputation/health';
 import type { OutcomeLogRow } from '@/types/reputation';
+import { tryLoadProbeCadence, describeCadence } from '@/lib/reputation/cadence';
 
 export const metadata: Metadata = {
   title: 'Anchor Standings — Stellar Intel',
@@ -156,6 +157,7 @@ export default async function StandingsPage() {
   const { standings, allRows, health } = await loadStandings();
   const measured = standings.filter((entry) => isMeasured(entry.sampleSize));
   const observed = standings.filter((entry) => (health.get(entry.anchorId)?.sampleSize ?? 0) > 0);
+  const cadence = await tryLoadProbeCadence();
 
   // Coverage window is derived from the raw rows fetched above — never
   // hardcoded — so the JSON-LD is always consistent with the displayed data.
@@ -170,7 +172,7 @@ export default async function StandingsPage() {
       'currently measured; unmeasured anchors are listed separately rather than scored as zero.',
     temporalCoverage: coverage.temporalCoverage,
     totalSamples: coverage.totalSamples,
-    updateFrequency: 'PT5M', // Standings revalidate every 5 minutes.
+    updateFrequency: 'PT5M', // How often this page republishes the dataset (revalidate = 300), not how often anchors are probed.
     license: 'https://creativecommons.org/licenses/by/4.0/',
     dateModified: new Date().toISOString(),
   });
@@ -186,9 +188,11 @@ export default async function StandingsPage() {
         <header>
           <h1 className="type-title">Anchor standings</h1>
           <p className="text-secondary-text measure mt-4 text-base">
-            Reputation ranking across every registered anchor, over a 30-day rolling window,
-            refreshed every five minutes. Top-ranked anchors receive order-flow priority in the
-            routing engine.
+            Reputation ranking across every registered anchor, over a 30-day rolling window.
+            Top-ranked anchors receive order-flow priority in the routing engine.
+          </p>
+          <p className="text-fg-muted measure mt-2 text-sm">
+            {cadence ? describeCadence(cadence) : 'How often anchors are actually probed is measured on the methodology page.'}
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
             <p className="text-fg-muted font-mono text-xs tracking-wide">
@@ -212,8 +216,8 @@ export default async function StandingsPage() {
             how the two columns differ
           </h2>
           <p className="text-secondary-text mt-3 text-sm">
-            <strong className="text-primary-text">Health</strong> is what we observed by probing
-            every five minutes: uptime, quote availability, issuer match and TOML integrity,
+            <strong className="text-primary-text">Health</strong> is what we observed
+            on each probe sweep: uptime, quote availability, issuer match and TOML integrity,
             weighted 40/20/20/20 over the signals that were actually sampled. It needs nothing from
             the anchor or from a user. <strong className="text-primary-text">Score</strong> is
             reputation, and it is a different measurement: 40% fill rate + 30% slippage against a 5%
@@ -244,7 +248,7 @@ export default async function StandingsPage() {
                 <th
                   scope="col"
                   className="py-3 pr-4 text-right font-medium"
-                  title="Probe-derived health: uptime, quote availability, issuer match and TOML integrity, observed every five minutes"
+                  title="Probe-derived health: uptime, quote availability, issuer match and TOML integrity, observed on each probe sweep"
                 >
                   health
                 </th>
