@@ -70,6 +70,11 @@ jobs:
           git diff --exit-code -- lib/seo/llms-full.generated.txt \
             || { echo "::error::lib/seo/llms-full.generated.txt is stale — run 'npm run emit-llms-full' and commit the result"; exit 1; }
 
+      # The README's fleet sentence is rendered from constants/anchors.ts between
+      # <!-- fleet:start --> and <!-- fleet:end -->, so the count cannot drift (#2519).
+      - name: README fleet numbers are in sync
+        run: npm run emit-readme-fleet -- --check
+
       - name: Unit tests (vitest)
         run: npm run test -- --reporter=default --coverage
 
