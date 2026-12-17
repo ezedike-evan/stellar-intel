@@ -207,7 +207,12 @@ export class InMemoryReputationStore implements ReputationStore {
   }
 
   async recordQuote(row: QuoteHistoryRow): Promise<void> {
-    this.quotes.push({ ...QuoteHistoryRowSchema.parse(row) });
+    const q = QuoteHistoryRowSchema.parse(row);
+    this.quotes.push({
+      ...q,
+      referenceMid: q.referenceMid ?? null,
+      referenceSource: q.referenceSource ?? null,
+    });
   }
 
   async queryQuotes(filter: QuoteQuery = {}): Promise<QuoteHistoryRow[]> {
