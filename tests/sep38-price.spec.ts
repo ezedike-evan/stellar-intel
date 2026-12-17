@@ -25,9 +25,10 @@ describe('getSep38Price', () => {
         capturedUrl = String(url);
         capturedOptions = options;
 
+        // SEP-38 prices are in sell units per buy unit: USDC per NGN here.
         return jsonResponse({
-          price: '1580.50',
-          total_price: '1579.00',
+          price: '0.0006333061',
+          total_price: '0.0006333122',
           sell_amount: '100.0000000',
           buy_amount: '157900.00',
           fee: {
@@ -66,8 +67,8 @@ describe('getSep38Price', () => {
     expect(url.searchParams.get('context')).toBe('sep6');
     expect(capturedOptions?.headers).toEqual({ Accept: 'application/json' });
     expect(price).toEqual({
-      price: '1580.50',
-      total_price: '1579.00',
+      price: '0.0006333061',
+      total_price: '0.0006333122',
       sell_amount: '100.0000000',
       buy_amount: '157900.00',
       fee: {

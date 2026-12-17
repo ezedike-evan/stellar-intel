@@ -2,6 +2,7 @@
 import { Fragment, useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { formatCurrency, formatRate } from '@/lib/utils';
+import { isQuoteUnavailable } from '@/lib/quote-availability';
 import {
   ariaSortFor,
   nextSortState,
@@ -303,7 +304,7 @@ export function RateTable({
             !error &&
             sortedRates.map((rate) => {
               const isExpired = expiredAnchorIds.has(rate.anchorId);
-              const isUnavailable = rate.source === 'unavailable' || isExpired;
+              const isUnavailable = isExpired || isQuoteUnavailable(rate.source, rate.expiresAt);
               const isBest = rate.anchorId === rates?.bestRateId && !isUnavailable;
               const currency = rate.corridorId.split('-')[1]?.toUpperCase() ?? '';
               const isExpanded = expandedAnchorId === rate.anchorId;
