@@ -24,8 +24,14 @@
 //                                             # limit candidate sources (default: all)
 //   node scripts/anchor-survey.mjs --concurrency 8   # parallel lookups (default 12, clamped 1-32)
 //   ANCHOR_SURVEY_CONCURRENCY=8 node scripts/anchor-survey.mjs   # same, via env (flag wins)
+//   ANCHOR_SURVEY_IPV4_FALLBACK=0 node scripts/anchor-survey.mjs  # disable the IPv4 retry (below)
 //
 // Notes / caveats (see also the anchor documentation):
+//   - A connection that fails the way a broken IPv6 route does (connect timeout,
+//     ENETUNREACH, ...) is retried once over IPv4 (scripts/lib/survey-fetch.mjs), so
+//     a machine without IPv6 does not report working anchors as unreachable. The
+//     retry can add up to 12 s to a lookup; the `--json` totals and the summary say
+//     how many fetches needed it. ANCHOR_SURVEY_IPV4_FALLBACK=0 turns it off.
 //   - The directory is NOT comprehensive (Stellar is permissionless). It also
 //     lists anchors by their issuer/home domain, which is often distinct from the
 //     service subdomain that actually hosts SEP endpoints (e.g. MoneyGram is listed
@@ -49,6 +55,7 @@ import {
   ANCHORS_PATH,
 } from './check-registry.mjs';
 import { readListedAnchors, readListedDomains } from './lib/listed-seeds.mjs';
+import { ipv4FallbackStats, surveyFetch } from './lib/survey-fetch.mjs';
 
 // Kept as the JSON `source` field for older readers that expect one source URL.
 const DIRECTORY_URL = 'https://api.stellar.expert/explorer/public/directory?limit=200';
@@ -483,7 +490,7 @@ async function attempt(url) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), PER_ANCHOR_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await surveyFetch(url, {
       redirect: 'follow',
       signal: ctrl.signal,
       headers: { 'User-Agent': 'stellar-intel-anchor-survey/1.0' },
@@ -500,7 +507,7 @@ async function fetchInfoJson(url) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), PER_ANCHOR_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await surveyFetch(url, {
       redirect: 'follow',
       signal: ctrl.signal,
       headers: { 'User-Agent': 'stellar-intel-anchor-survey/1.0' },
@@ -635,7 +642,7 @@ export const PROBE_ACCOUNT = 'GBGE3HRVH4LGSNZXVLEBITOCQZFWHCGRUM2DY6GHZCHQQEXLCO
 // answers a bare GET with HTTP 500 but a GET with `?account=` with HTTP 400
 // (census 2026-09-23), so a bare probe would mark the busiest anchor on the
 // network as down. Any status < 500 means the service is up.
-export async function checkSep10Liveness(url, { fetchImpl = fetch } = {}) {
+export async function checkSep10Liveness(url, { fetchImpl = surveyFetch } = {}) {
   const probeUrl = `${url}${url.includes('?') ? '&' : '?'}account=${PROBE_ACCOUNT}`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), PER_ANCHOR_TIMEOUT_MS);
@@ -850,6 +857,7 @@ async function main() {
             only24: only24.length,
             sep38: live.filter((r) => r.sep38).length,
             sep31: live.filter((r) => r.sep31).length,
+            ipv4Fallbacks: { ...ipv4FallbackStats },
             tiers: {
               routable: tiers.routable.length,
               healthOnly: tiers.healthOnly.length,
@@ -892,6 +900,10 @@ async function main() {
   line('both SEP-6 & SEP-24:', both.length);
   line('also SEP-38 quotes:', live.filter((r) => r.sep38).length);
   line('also SEP-31 payments:', live.filter((r) => r.sep31).length);
+  line(
+    'IPv4 fallbacks (ok/tried):',
+    `${ipv4FallbackStats.succeeded}/${ipv4FallbackStats.attempted}`
+  );
   console.log(`\nTransfer-capable: ${transferCapable.map((r) => r.domain).join(', ')}`);
 }
 
