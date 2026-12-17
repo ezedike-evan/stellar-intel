@@ -169,16 +169,17 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                   key={row.domain}
                   className="border-border hover:bg-bg-subtle border-b transition-colors duration-100 ease-out"
                 >
-                  <td className="py-4 pr-4">
+                  <th scope="row" className="py-4 pr-4">
                     <a
                       href={`https://${row.domain}/.well-known/stellar.toml`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-primary-text hover:text-accent font-medium underline underline-offset-4"
+                      className="text-primary-text hover:text-accent font-medium underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                     >
                       {row.domain}
+                      <span className="sr-only">(opens in a new tab)</span>
                     </a>
-                  </td>
+                  </th>
                   <td className="py-4 pr-4">
                     <div className="flex flex-wrap items-center gap-1">
                       <Badge
@@ -219,7 +220,7 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                     {row.registeredAnchorId ? (
                       <Link
                         href={`/anchors/${row.registeredAnchorId}`}
-                        className="text-secondary-text hover:text-primary-text underline underline-offset-4 font-mono text-xs"
+                        className="text-secondary-text hover:text-primary-text underline underline-offset-4 font-mono text-xs focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                       >
                         view &rarr;
                       </Link>
@@ -310,20 +311,21 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                       key={entry.id}
                       className="border-border hover:bg-bg-subtle border-b align-top transition-colors duration-100 ease-out"
                     >
-                      <td className="py-4 pr-4">
+                      <th scope="row" className="py-4 pr-4">
                         {entry.orgUrl ? (
                           <a
                             href={entry.orgUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-primary-text hover:text-accent font-medium underline underline-offset-4"
+                            className="text-primary-text hover:text-accent font-medium underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                           >
                             {entry.name}
+                            <span className="sr-only">(opens in a new tab)</span>
                           </a>
                         ) : (
                           <span className="text-primary-text font-medium">{entry.name}</span>
                         )}
-                      </td>
+                      </th>
                       <td className="py-4 pr-4">
                         <Badge>{KIND_LABELS[entry.kind]}</Badge>
                       </td>
@@ -335,9 +337,10 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                                 href={`https://${domain}/.well-known/stellar.toml`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-secondary-text hover:text-accent font-mono text-xs underline underline-offset-4"
+                                className="text-secondary-text hover:text-accent font-mono text-xs underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                               >
                                 {domain}
+                                <span className="sr-only">(opens in a new tab)</span>
                               </a>
                             </li>
                           ))}
@@ -363,12 +366,12 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                       </td>
                       <td className="py-4">
                         {entry.registeredAnchorId ? (
-                          <Link
-                            href={`/anchors/${entry.registeredAnchorId}`}
-                            className="text-secondary-text hover:text-primary-text font-mono text-xs underline underline-offset-4"
-                          >
-                            view &rarr;
-                          </Link>
+                      <Link
+                        href={`/anchors/${entry.registeredAnchorId}`}
+                        className="text-secondary-text hover:text-primary-text font-mono text-xs underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                      >
+                        view &rarr;
+                      </Link>
                         ) : (
                           <span className="text-fg-muted font-mono text-xs">—</span>
                         )}
