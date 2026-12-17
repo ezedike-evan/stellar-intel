@@ -17,6 +17,7 @@ export const AnchorHealthOutputSchema = z.object({
   lastCheckedAt: z.string().nullable(),
   lastError: z.string().nullable(),
   stale: z.boolean(),
+  switchedOff: z.boolean().optional(),
 });
 
 export type AnchorHealthOutput = z.infer<typeof AnchorHealthOutputSchema>;

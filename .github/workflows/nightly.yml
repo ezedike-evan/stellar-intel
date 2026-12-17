@@ -28,25 +28,15 @@ jobs:
         id: probe
         run: |
           # Extract anchor domains from constants/anchors.ts so we do not drift
-          # from the app's source of truth. Each entry also carries the SEP list
-          # it is registered for: demanding SEP-24 from an anchor that is only
+          # from the app's source of truth. Each entry also carries what the
+          # registry expects of it: demanding SEP-24 from an anchor that is only
           # registered for SEP-6 (cowrie.exchange) made this job unfixable, so
-          # the expectation now comes from the registry rather than being
-          # assumed for every domain.
-          mapfile -t ENTRIES < <(node -e "
-            const fs = require('fs');
-            const src = fs.readFileSync('constants/anchors.ts', 'utf8');
-            // Registry entries are flat object literals -- no nested braces --
-            // so each one can be matched whole and read for both fields.
-            const re = /\{[^{}]*homeDomain:\s*['\"]([^'\"]+)['\"][^{}]*\}/g;
-            const wants = new Map();
-            let m;
-            while ((m = re.exec(src))) {
-              const sep24 = /seps:\s*\[[^\]]*['\"]sep24['\"]/.test(m[0]);
-              wants.set(m[1], (wants.get(m[1]) || false) || sep24);
-            }
-            for (const [d, s] of wants) console.log(d + '\t' + (s ? 'sep24' : 'nosep24'));
-          ")
+          # the expectation comes from the registry rather than being assumed
+          # for every domain. An anchor switched off there (healthChecksOff)
+          # comes through as `off`: it is named below and not probed, because it
+          # cannot answer and a job that stays red for something nobody can fix
+          # is ignored. Deleting the flag in constants/anchors.ts probes it again.
+          mapfile -t ENTRIES < <(node scripts/anchor-domains.mjs)
 
           if [ ${#ENTRIES[@]} -eq 0 ]; then
             echo "::warning::No anchor domains found in constants/anchors.ts; skipping"
@@ -63,10 +53,21 @@ jobs:
 
           FAIL=0
           BLOCKED=0
+          SKIPPED=0
           REPORT=""
           for E in "${ENTRIES[@]}"; do
             D="${E%%$'\t'*}"
             WANT="${E##*$'\t'}"
+
+            # Switched off in the registry: say so, do not probe, do not fail.
+            if [ "$WANT" = "off" ]; then
+              LINE="$D | switched off, not probed (docs/anchors/delisted.md)"
+              echo "$LINE"
+              REPORT="${REPORT}${LINE}\n"
+              SKIPPED=$((SKIPPED + 1))
+              continue
+            fi
+
             URL="https://${D}/.well-known/stellar.toml"
             # curl prints 000 via -w when the connection never happens, and
             # also exits non-zero -- `|| echo 000` would append a second 000
@@ -141,7 +142,7 @@ jobs:
             echo -e "$REPORT"
             echo '```'
             echo ''
-            echo "${FAIL} of ${#ENTRIES[@]} domain(s) failed; ${BLOCKED} unobservable from CI."
+            echo "${FAIL} of $((${#ENTRIES[@]} - SKIPPED)) probed domain(s) failed; ${BLOCKED} unobservable from CI; ${SKIPPED} switched off, not probed."
           } >> "$GITHUB_STEP_SUMMARY"
 
           # Warning-only meant this job reported `success` on every night it

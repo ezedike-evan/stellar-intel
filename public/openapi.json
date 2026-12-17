@@ -311,6 +311,10 @@
           "stale": {
             "type": "boolean",
             "description": "True when the last probe is older than 24 hours"
+          },
+          "switchedOff": {
+            "type": "boolean",
+            "description": "True when the anchor is switched off and its health checks are too. It is then stale by design: the other fields are its last real check, kept as a record and no longer refreshed"
           }
         },
         "required": [
@@ -320,7 +324,8 @@
           "degraded",
           "lastCheckedAt",
           "lastError",
-          "stale"
+          "stale",
+          "switchedOff"
         ]
       },
       "AnchorRate": {
@@ -1880,6 +1885,10 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "switchedOff": {
+                      "type": "boolean",
+                      "description": "true when the anchor is switched off and no longer probed: the fields above are its last real check"
                     }
                   },
                   "required": [
