@@ -295,17 +295,23 @@ export type AnchorRole = 'routable' | 'watch-only';
  * Everything else in the registry is probed and recorded, never quoted or routed.
  */
 export function anchorRole(anchor: Pick<Anchor, 'corridors' | 'seps'>): AnchorRole {
-    const rail = anchor.seps?.some((sep) => sep === 'sep6' || sep === 'sep24') ?? false;
-    return anchor.corridors.length > 0 && rail ? 'routable' : 'watch-only';
+  const rail = anchor.seps?.some((sep) => sep === 'sep6' || sep === 'sep24') ?? false;
+  return anchor.corridors.length > 0 && rail ? 'routable' : 'watch-only';
 }
 
-export function roleCounts(anchors: readonly Anchor[] = ANCHORS): { watched: number; routable: number } {
-    return { watched: anchors.length, routable: anchors.filter((a) => anchorRole(a) === 'routable').length };
+export function roleCounts(anchors: readonly Anchor[] = ANCHORS): {
+  watched: number;
+  routable: number;
+} {
+  return {
+    watched: anchors.length,
+    routable: anchors.filter((a) => anchorRole(a) === 'routable').length,
+  };
 }
 
 export const ANCHOR_ROLE_DESCRIPTIONS: Record<AnchorRole, string> = {
-    routable: 'Quoted and routed for cash-outs, and probed for the health record.',
-    'watch-only': 'Probed for the health record. Never quoted or routed.',
+  routable: 'Quoted and routed for cash-outs, and probed for the health record.',
+  'watch-only': 'Probed for the health record. Never quoted or routed.',
 };
 
 // ─── Switched-off lanes ───────────────────────────────────────────────────────
