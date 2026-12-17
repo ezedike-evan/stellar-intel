@@ -1,0 +1,20 @@
+{
+  "result": "success",
+  "provider": "https://www.exchangerate-api.com",
+  "base_code": "USD",
+  "time_last_update_utc": "Thu, 17 Dec 2026 00:02:32 +0000",
+  "rates": {
+    "NGN": 1384.669597,
+    "BRL": 5.765826,
+    "ARS": 1620.6107,
+    "KES": 130.298801,
+    "EUR": 0.935267,
+    "GBP": 0.783388,
+    "GHS": 11.998809,
+    "ZAR": 17.697223,
+    "MXN": 19.957727,
+    "PHP": 64.085662,
+    "INR": 92.213571,
+    "USD": 1
+  }
+}
