@@ -36,6 +36,7 @@ the hardening contract (see `lib/api/v1.ts`):
 - **Anchors**
   - [`GET /api/v1/anchor-health/ledger`](#get-apiv1anchor-healthledger)
   - [`GET /api/v1/anchors/census`](#get-apiv1anchorscensus)
+  - [`GET /api/v1/anchors/{id}/badge.svg`](#get-apiv1anchorsidbadgesvg)
   - [`GET /api/v1/anchors/{id}/health`](#get-apiv1anchorsidhealth)
   - [`GET /api/v1/anchors/{id}/price-history`](#get-apiv1anchorsidprice-history)
   - [`GET /api/v1/anchors/{id}/quote-gap`](#get-apiv1anchorsidquote-gap)
@@ -295,6 +296,28 @@ Serves the committed anchor census (constants/anchor-census-rows.json), covering
 | `200` | The anchor census, optionally filtered by tier | `application/json` | `AnchorCensusResponse` |
 | `400` | Invalid `tier` value | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
+
+---
+
+### `GET /api/v1/anchors/{id}/badge.svg`
+
+**Summary:** Embeddable anchor status badge (SVG)  
+
+A small SVG badge with the anchor name, its status and the date of the last check, for an anchor or wallet to show on its own page or README. Status is `working` (last nightly check passed and is under 48 hours old), `degraded` (last check failed), `down` (the anchor is flagged degraded after repeated failures) or `unknown` (no entry, or the last check is missing or older than 48 hours). It reads the nightly health ledger, the same source as `/api/v1/anchors/{id}/health`, and is not the on-chain record status. Served as `image/svg+xml` with `nosniff` and a restrictive Content-Security-Policy, so it is safe as an `<img src>`. Embed: `![status](https://stellar-intel.vercel.app/api/v1/anchors/cowrie/badge.svg)`. An unknown id returns a 404 badge reading "unknown anchor". No authentication.
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** | Anchor identifier (e.g. moneygram, cowrie, anclap) |
+
+#### Responses
+
+| Status | Description | Content-Type | Schema |
+| :--- | :--- | :--- | :--- |
+| `200` | The status badge | `image/svg+xml` | `string` |
+| `404` | Unknown anchor: a badge reading "unknown anchor" | `image/svg+xml` | `string` |
+| `429` | Rate limit exceeded | `text/plain` | `string` |
 
 ---
 
