@@ -8,7 +8,9 @@ import { RatePreview } from '@/components/landing/RatePreview';
 import { Faq } from '@/components/landing/Faq';
 import { RecordProof } from '@/components/landing/RecordProof';
 import { LandingSection } from '@/components/landing/LandingSection';
-import { registryStats } from '@/constants';
+import { ANCHORS, registryStats } from '@/constants';
+import { getAnchorHealthLedger } from '@/lib/stellar/anchors';
+import { fleetToday } from '@/lib/stellar/fleet-today';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://stellar-intel.vercel.app';
 
@@ -81,6 +83,7 @@ export const revalidate = 300;
 
 export default async function HomePage() {
   const stats = registryStats();
+  const fleet = fleetToday(getAnchorHealthLedger(), ANCHORS, new Date());
 
   return (
     <div className="space-y-24 sm:space-y-32">
@@ -110,10 +113,14 @@ export default async function HomePage() {
       {/* Counts, stated as a sentence rather than three icons in boxes. */}
       <LandingSection delay={50}>
         <section aria-label="Registry coverage" className="border-border border-t pt-8">
-          <dl className="grid grid-cols-3 gap-6">
+          <dl className="grid grid-cols-2 gap-6 sm:grid-cols-4">
             <div>
-              <dt className="text-fg-muted font-mono text-xs tracking-wide">anchors</dt>
-              <dd className="mt-2 font-mono text-3xl tabular-nums">{stats.anchors}</dd>
+              <dt className="text-fg-muted font-mono text-xs tracking-wide">watched</dt>
+              <dd className="mt-2 font-mono text-3xl tabular-nums">{fleet.watched}</dd>
+            </div>
+            <div>
+              <dt className="text-fg-muted font-mono text-xs tracking-wide">working today</dt>
+              <dd className="mt-2 font-mono text-3xl tabular-nums">{fleet.workingToday ?? '—'}</dd>
             </div>
             <div>
               <dt className="text-fg-muted font-mono text-xs tracking-wide">corridors</dt>
@@ -124,6 +131,23 @@ export default async function HomePage() {
               <dd className="mt-2 font-mono text-3xl tabular-nums">{stats.countries}</dd>
             </div>
           </dl>
+          <p className="text-fg-muted mt-4 text-xs">
+            Working today means the anchor passed its most recent nightly check, within the last 48
+            hours.
+          </p>
+          {fleet.workingToday === null ? (
+            <p className="text-fg-muted mt-1 text-xs">
+              {fleet.ledgerUpdatedAt ? (
+                <>
+                  Health ledger last updated{' '}
+                  <time dateTime={fleet.ledgerUpdatedAt}>{fleet.ledgerUpdatedAt.slice(0, 10)}</time>
+                  ; today&apos;s count is not shown until it refreshes.
+                </>
+              ) : (
+                'Health ledger has not run yet.'
+              )}
+            </p>
+          ) : null}
         </section>
       </LandingSection>
 
