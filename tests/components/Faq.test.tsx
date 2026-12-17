@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
+import { render, fireEvent, screen } from '@testing-library/react';
 import { Faq } from '@/components/landing/Faq';
 
 describe('Faq', () => {
@@ -96,5 +96,12 @@ describe('Faq', () => {
     last.focus();
     fireEvent.keyDown(last, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(buttons[0]);
+  });
+
+  it('block explorer panel links to methodology and avoids five-minute claims', () => {
+    const { getByText } = render(<Faq />);
+    fireEvent.click(getByText(/block explorer/i));
+    expect(getByText(/methodology page/)).toBeInTheDocument();
+    expect(screen.queryByText(/five-minute|five minutes/i)).toBeNull();
   });
 });
