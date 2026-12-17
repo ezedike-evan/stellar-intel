@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { acquireLock, releaseLock } from '@/lib/reputation/lock';
+import { acquireLease, releaseLease } from '@/lib/reputation/lock';
 import { withLoggerContext } from '@/lib/logger';
 import { checkCronAuth } from '@/lib/api/cron-auth';
 import { checkDurableStore } from '@/lib/api/store-guard';
@@ -16,8 +16,12 @@ import {
 } from '@/lib/reputation/probe';
 import { ANCHORS } from '@/constants/anchors';
 
+// The sweep may run for the whole function budget. The lease outlives it by a
+// minute, so it cannot expire under a run that is still going (#2528).
+export const maxDuration = 300;
+
 const LOCK_KEY = 'reputation-refresh';
-const LOCK_TTL_MS = 5 * 60 * 1000;
+const LOCK_TTL_MS = (maxDuration + 60) * 1000;
 
 let lastRefreshAt: Date | null = null;
 
@@ -101,7 +105,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return unavailable;
     }
 
-    if (!(await acquireLock(LOCK_KEY, LOCK_TTL_MS))) {
+    const acquired = await acquireLease(LOCK_KEY, LOCK_TTL_MS);
+    if (!acquired.ok) {
+      if (acquired.reason === 'backend-error') {
+        // Fail closed: with the lock store down there is no way to know another
+        // run is not already going, so this one does not start.
+        logger.warn({ event: 'refresh_lock_unavailable' });
+        return NextResponse.json(
+          { error: 'Lock backend unavailable', code: 'LOCK_UNAVAILABLE' },
+          { status: 503 }
+        );
+      }
       logger.warn({ event: 'refresh_conflict' });
       return NextResponse.json({ error: 'Refresh already in progress' }, { status: 409 });
     }
@@ -133,7 +147,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         probed,
       });
     } finally {
-      await releaseLock(LOCK_KEY);
+      await releaseLease(acquired.lease);
     }
   });
 }
