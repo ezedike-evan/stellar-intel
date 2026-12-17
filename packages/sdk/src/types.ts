@@ -366,6 +366,7 @@ export const OPERATIONS = {
   submitOnrampIntent: 'POST /api/v1/intent/onramp',
   getOnrampQuote: 'GET /api/v1/onramp/quote',
   getAnchorHealth: 'GET /api/v1/anchors/{id}/health',
+  getAnchorBadge: 'GET /api/v1/anchors/{id}/badge.svg',
   getAnchorHealthLedger: 'GET /api/v1/anchor-health/ledger',
   getAnchorPriceHistory: 'GET /api/v1/anchors/{id}/price-history',
   getAnchorQuoteGap: 'GET /api/v1/anchors/{id}/quote-gap',

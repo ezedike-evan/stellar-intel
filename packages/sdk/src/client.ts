@@ -216,6 +216,15 @@ export class StellarIntelClient {
   }
 
   /**
+   * The URL of an anchor's status badge (an SVG), for an `<img src>` or a README.
+   * It builds the URL only and makes no request: the badge is an image, not JSON,
+   * so there is nothing for this client to parse.
+   */
+  anchorBadgeUrl(anchorId: string): string {
+    return `${this.baseUrl}/api/v1/anchors/${encodeURIComponent(anchorId)}/badge.svg`;
+  }
+
+  /**
    * The nightly anchor health ledger for one date.
    *
    * Omit `date` for the latest. Pass a `YYYY-MM-DD` to get the ledger as it

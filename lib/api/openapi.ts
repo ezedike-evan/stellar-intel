@@ -719,6 +719,35 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
+  path: '/api/v1/anchors/{id}/badge.svg',
+  summary: 'Embeddable anchor status badge (SVG)',
+  description:
+    'A small SVG badge with the anchor name, its status and the date of the last check, for an anchor or wallet to show on its own page or README. Status is `working` (last nightly check passed and is under 48 hours old), `degraded` (last check failed), `down` (the anchor is flagged degraded after repeated failures) or `unknown` (no entry, or the last check is missing or older than 48 hours). It reads the nightly health ledger, the same source as `/api/v1/anchors/{id}/health`, and is not the on-chain record status. Served as `image/svg+xml` with `nosniff` and a restrictive Content-Security-Policy, so it is safe as an `<img src>`. Embed: `![status](https://stellar-intel.vercel.app/api/v1/anchors/cowrie/badge.svg)`. An unknown id returns a 404 badge reading "unknown anchor". No authentication.',
+  tags: ['Anchors'],
+  security: [{}],
+  request: {
+    params: z.object({
+      id: z.string().min(1).describe('Anchor identifier (e.g. moneygram, cowrie, anclap)'),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'The status badge',
+      content: { 'image/svg+xml': { schema: z.string() } },
+    },
+    404: {
+      description: 'Unknown anchor: a badge reading "unknown anchor"',
+      content: { 'image/svg+xml': { schema: z.string() } },
+    },
+    429: {
+      description: 'Rate limit exceeded',
+      content: { 'text/plain': { schema: z.string() } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
   path: '/api/v1/anchors/{id}/price-history',
   summary: 'Get anchor SEP-38 price history',
   description:
