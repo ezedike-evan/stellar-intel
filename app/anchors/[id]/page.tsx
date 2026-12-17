@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { ANCHORS, CORRIDORS } from '@/constants';
+import { ANCHORS, CORRIDORS, anchorRole } from '@/constants';
 import { buildScorecards, mapOutcomeRows } from '@/lib/reputation/aggregate';
 import { getHistoryBuckets } from '@/lib/reputation/buckets';
 import { computeQuoteGapStats } from '@/lib/reputation/quote-gap';
@@ -138,6 +138,7 @@ export default async function AnchorDetailPage({
     id: anchor.id,
     name: anchor.name,
     homeDomain: anchor.homeDomain,
+    role: anchorRole(anchor),
     score,
     sampleSize: scorecards[30].state === 'ok' ? scorecards[30].sampleSize : rows.length,
     corridors: anchor.corridors

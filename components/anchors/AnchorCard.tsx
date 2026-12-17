@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { CORRIDORS } from '@/constants';
+import { anchorRole } from '@/constants/anchors';
 import { AnchorLogo } from '@/components/ui/AnchorLogo';
 import { retiredWithdrawalAssets } from '@/components/anchors/RetiredWithdrawalNotice';
+import { AnchorRoleBadge } from '@/components/anchors/AnchorRoleBadge';
 import type { Anchor } from '@/types';
 import { Badge } from '@/components/ui/Badge';
 
@@ -43,6 +45,7 @@ export function AnchorCard({ anchor }: { anchor: Anchor }) {
         <div className="min-w-0">
           <h3 className="truncate text-base font-medium">{anchor.name}</h3>
           <p className="text-fg-muted mt-1 truncate font-mono text-xs">{anchor.homeDomain}</p>
+          <AnchorRoleBadge role={anchorRole(anchor)} className="ml-auto shrink-0" />
         </div>
       </div>
 
@@ -63,8 +66,10 @@ export function AnchorCard({ anchor }: { anchor: Anchor }) {
 
       <div className="mt-5">
         <p className="text-fg-muted font-mono text-xs tracking-wide">corridors</p>
-        <p className="text-secondary-text mt-2 font-mono text-xs">
-          {anchor.corridors.map(corridorLabel).join(' · ')}
+        <p
+          className={`mt-2 font-mono text-xs ${anchor.corridors.length > 0 ? 'text-secondary-text' : 'text-fg-muted'}`}
+        >
+          {anchor.corridors.length > 0 ? anchor.corridors.map(corridorLabel).join(' · ') : 'none routed'}
         </p>
         {switchedOff && (
           <p className="text-status-down font-mono text-xs">{`${switchedOff} withdrawal switched off`}</p>
