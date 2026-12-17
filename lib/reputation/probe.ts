@@ -17,6 +17,7 @@ import { assertSep38Capable, getSep38Price, getSep38Prices } from '@/lib/stellar
 import { getSep24Info, type Sep24InfoResponse } from '@/lib/stellar/sep24';
 import { getSep31Info, sep31ReceiveAssets } from '@/lib/stellar/sep31';
 import { getCorridorById } from '@/lib/stellar/anchors';
+import { referenceMidPrice } from '@/lib/fx/reference-mid';
 import { verifyAssetOnChain } from '@/lib/stellar/horizon';
 import {
   DEGRADE_AFTER_FAILURES,
@@ -1548,6 +1549,22 @@ export interface Sep38PricesProbeDeps {
   getPrices?: typeof getSep38Prices;
   /** Clock for `observedAt`. Defaults to `Date.now`. */
   now?: () => number;
+  /**
+   * Market reference for the sell asset in a corridor's payout currency, stored
+   * with each sample. Defaults to `referenceMidPrice`. Called once per anchor and
+   * corridor; a failure stores null and never skips the row.
+   */
+  referenceMid?: (
+    asset: { code: string; issuer: string | null; peg?: string | null },
+    fiatCode: string
+  ) => Promise<{ price: number; source: 'fx' | 'sdex+fx' }>;
+}
+
+/** A positive finite number as the plain decimal string the quote_history schema accepts (no exponent). */
+function toDecimalString(n: number): string {
+  const text = String(n);
+  if (!/e/i.test(text)) return text;
+  return n.toFixed(12).replace(/0+$/, '').replace(/\.$/, '');
 }
 
 /**
@@ -1567,6 +1584,7 @@ export async function probeSep38Prices(
   const fetchToml = deps?.resolveToml ?? resolveToml;
   const getPrices = deps?.getPrices ?? getSep38Prices;
   const now = deps?.now ?? Date.now;
+  const getReferenceMid = deps?.referenceMid ?? referenceMidPrice;
 
   const rows: QuoteHistoryRow[] = [];
   for (const anchor of anchors) {
@@ -1608,8 +1626,43 @@ export async function probeSep38Prices(
     for (const corridorId of anchor.corridors) {
       const corridor = getCorridorById(corridorId);
       const buyAsset = `iso4217:${corridor.to}`;
-      for (const price of prices) {
-        if (price.buy_asset !== buyAsset) continue;
+      const matching = prices.filter((p) => p.buy_asset === buyAsset);
+      if (matching.length === 0) continue;
+
+      // What the market rate was when this sample was taken, once per anchor and
+      // corridor. Without it the sample cannot later be compared with market.
+      let referenceMid: string | null = null;
+      let referenceSource: 'fx' | 'sdex+fx' | null = null;
+      try {
+        const ref = await getReferenceMid(
+          {
+            code: anchor.assetCode,
+            issuer: anchor.assetIssuer,
+            peg:
+              corridor.from === anchor.assetCode && corridor.fromPeg !== 'USD'
+                ? corridor.fromPeg
+                : null,
+          },
+          corridor.to
+        );
+        if (!Number.isFinite(ref.price) || ref.price <= 0) {
+          throw new Error(`reference mid is not a positive number: ${ref.price}`);
+        }
+        referenceMid = toDecimalString(ref.price);
+        referenceSource = ref.source;
+      } catch (err) {
+        logger.warn(
+          {
+            event: 'probe.sep38prices.reference_unavailable',
+            anchorId: anchor.id,
+            corridor: corridorId,
+            error: err instanceof Error ? err.message : String(err),
+          },
+          'sep38 prices probe: no reference mid for this sample, storing null'
+        );
+      }
+
+      for (const price of matching) {
         const row: QuoteHistoryRow = {
           anchorId: anchor.id,
           corridor: corridorId,
@@ -1620,6 +1673,8 @@ export async function probeSep38Prices(
           totalPrice: price.total_price,
           source: 'sep38-prices',
           observedAt,
+          referenceMid,
+          referenceSource,
         };
         try {
           await sink.recordQuote(row);

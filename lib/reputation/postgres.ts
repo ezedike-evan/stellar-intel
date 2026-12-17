@@ -73,7 +73,9 @@ const CREATE_TABLE_SQL = `
     price        TEXT NOT NULL,
     total_price  TEXT NOT NULL,
     source       TEXT NOT NULL,
-    observed_at  TIMESTAMPTZ NOT NULL
+    observed_at  TIMESTAMPTZ NOT NULL,
+    reference_mid    TEXT,
+    reference_source TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_quote_history_anchor_corridor_observed
     ON quote_history (anchor_id, corridor, observed_at);
@@ -95,6 +97,11 @@ export const MIGRATE_DIRECTION_SQL = `
   ALTER TABLE outcome_log
     ADD COLUMN IF NOT EXISTS direction TEXT NOT NULL DEFAULT 'withdraw';
 `;
+
+// Tables created before migration 007 lack the reference columns on quote_history;
+// older samples keep NULL (no reference was recorded for them).
+export const MIGRATE_QUOTE_REFERENCE_SQL =
+  'ALTER TABLE quote_history ADD COLUMN IF NOT EXISTS reference_mid TEXT, ADD COLUMN IF NOT EXISTS reference_source TEXT;';
 
 function asString(v: unknown): string | null {
   return v == null ? null : String(v);
@@ -150,6 +157,8 @@ function fromQuoteDb(r: Record<string, unknown>): QuoteHistoryRow {
     totalPrice: String(r['total_price']),
     source: String(r['source']) as QuoteSource,
     observedAt: new Date(r['observed_at'] as string).toISOString(),
+    referenceMid: asString(r['reference_mid']),
+    referenceSource: asString(r['reference_source']) as QuoteHistoryRow['referenceSource'],
   };
 }
 
@@ -164,6 +173,7 @@ export class PostgresReputationStore implements ReputationStore {
         .query(CREATE_TABLE_SQL)
         .then(() => this.sql.query(MIGRATE_ATTESTATION_SQL))
         .then(() => this.sql.query(MIGRATE_DIRECTION_SQL))
+        .then(() => this.sql.query(MIGRATE_QUOTE_REFERENCE_SQL))
         .then(() => undefined)
         .catch((err: unknown) => {
           // Reset so a transient failure does not permanently poison the store.
@@ -323,8 +333,9 @@ export class PostgresReputationStore implements ReputationStore {
     await this.init();
     await this.sql.query(
       `INSERT INTO quote_history
-         (anchor_id, corridor, sell_asset, buy_asset, sell_amount, price, total_price, source, observed_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+         (anchor_id, corridor, sell_asset, buy_asset, sell_amount, price, total_price, source, observed_at,
+          reference_mid, reference_source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         q.anchorId,
         q.corridor,
@@ -335,6 +346,8 @@ export class PostgresReputationStore implements ReputationStore {
         q.totalPrice,
         q.source,
         q.observedAt,
+        q.referenceMid ?? null,
+        q.referenceSource ?? null,
       ]
     );
   }
