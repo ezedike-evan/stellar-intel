@@ -2174,6 +2174,54 @@ registry.registerPath({
   },
 });
 
+const CorridorReferenceSchema = registry.register(
+  'CorridorReference',
+  z.object({
+    corridor: z.string().describe('Corridor identifier (e.g. usdc-brl)'),
+    sellAsset: z.string().describe("SEP-38 identifier of the corridor's sold asset"),
+    fiat: z.string().describe('ISO 4217 code of the payout currency'),
+    price: z.number().describe("Fiat units per 1 unit of the corridor's sold asset"),
+    source: z
+      .enum(['fx', 'sdex+fx'])
+      .describe('fx = a fiat reference rate; sdex+fx = a Stellar order-book mid converted with it'),
+    detail: z.string().describe('How the price was derived, in words'),
+    fetchedAt: z.string().describe('When the reference was read (ISO 8601)'),
+  })
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/corridors/{corridor}/reference',
+  summary: "Get a corridor's market reference rate",
+  description:
+    'The reference rate our "off market" and "fairly priced" verdicts compare anchors with, for one ' +
+    'corridor: fiat per unit of the sold asset, where it came from, and when it was read. Published ' +
+    'so a verdict can be checked against an independent source. Returns 502 when no reference is ' +
+    'available. Required scope: quotes:read.',
+  tags: ['Rates'],
+  security: [{}, { callerKey: [] }],
+  request: {
+    params: z.object({
+      corridor: z.string().min(1).describe('Corridor identifier (e.g. usdc-brl)'),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'The corridor reference rate',
+      content: { 'application/json': { schema: CorridorReferenceSchema } },
+    },
+    400: {
+      description: 'Invalid corridor ID',
+      content: { 'application/json': { schema: ApiErrorSchema } },
+    },
+    429: RATE_LIMITED_429,
+    502: {
+      description: 'No reference rate is available right now',
+      content: { 'application/json': { schema: ApiErrorSchema } },
+    },
+  },
+});
+
 const AnchorHealthLedgerArtifactSchema = registry.register(
   'AnchorHealthLedgerArtifact',
   z.object({

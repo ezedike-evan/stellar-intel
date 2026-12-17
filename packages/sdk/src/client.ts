@@ -13,6 +13,7 @@ import type {
   AnchorPriceHistory,
   AnchorQuoteGap,
   CallerTokenResponse,
+  CorridorReference,
   CorridorVolumeSavings,
   OfframpIntentRequest,
   OfframpIntentResponse,
@@ -287,6 +288,18 @@ export class StellarIntelClient {
     return this.request<AnchorCensusResponse>({
       method: 'GET',
       path: `/api/v1/anchors/census${query}`,
+    });
+  }
+
+  /**
+   * The market reference rate behind a corridor's "off market" and "fairly
+   * priced" verdicts: fiat per unit of the sold asset, its source and when it
+   * was read. Throws a 502 `upstream_unavailable` error when none is available.
+   */
+  async getCorridorReference(corridorId: string): Promise<CorridorReference> {
+    return this.request<CorridorReference>({
+      method: 'GET',
+      path: `/api/v1/corridors/${encodeURIComponent(corridorId)}/reference`,
     });
   }
 

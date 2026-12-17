@@ -1812,6 +1812,52 @@
           "unsignedChangeTrustXdr"
         ]
       },
+      "CorridorReference": {
+        "type": "object",
+        "properties": {
+          "corridor": {
+            "type": "string",
+            "description": "Corridor identifier (e.g. usdc-brl)"
+          },
+          "sellAsset": {
+            "type": "string",
+            "description": "SEP-38 identifier of the corridor's sold asset"
+          },
+          "fiat": {
+            "type": "string",
+            "description": "ISO 4217 code of the payout currency"
+          },
+          "price": {
+            "type": "number",
+            "description": "Fiat units per 1 unit of the corridor's sold asset"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "fx",
+              "sdex+fx"
+            ],
+            "description": "fx = a fiat reference rate; sdex+fx = a Stellar order-book mid converted with it"
+          },
+          "detail": {
+            "type": "string",
+            "description": "How the price was derived, in words"
+          },
+          "fetchedAt": {
+            "type": "string",
+            "description": "When the reference was read (ISO 8601)"
+          }
+        },
+        "required": [
+          "corridor",
+          "sellAsset",
+          "fiat",
+          "price",
+          "source",
+          "detail",
+          "fetchedAt"
+        ]
+      },
       "AnchorHealthLedgerArtifact": {
         "type": "object",
         "properties": {
@@ -6686,6 +6732,76 @@
           },
           "500": {
             "description": "Oracle read failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corridors/{corridor}/reference": {
+      "get": {
+        "summary": "Get a corridor's market reference rate",
+        "description": "The reference rate our \"off market\" and \"fairly priced\" verdicts compare anchors with, for one corridor: fiat per unit of the sold asset, where it came from, and when it was read. Published so a verdict can be checked against an independent source. Returns 502 when no reference is available. Required scope: quotes:read.",
+        "tags": [
+          "Rates"
+        ],
+        "security": [
+          {},
+          {
+            "callerKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Corridor identifier (e.g. usdc-brl)"
+            },
+            "required": true,
+            "description": "Corridor identifier (e.g. usdc-brl)",
+            "name": "corridor",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The corridor reference rate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorridorReference"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid corridor ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "No reference rate is available right now",
             "content": {
               "application/json": {
                 "schema": {
