@@ -12,7 +12,7 @@ import {
 import { withLoggerContext } from '@/lib/logger';
 import { checkCronAuth } from '@/lib/api/cron-auth';
 import { checkDurableStore } from '@/lib/api/store-guard';
-import { acquireLock, releaseLock } from '@/lib/reputation/lock';
+import { acquireLease, releaseLease } from '@/lib/reputation/lock';
 import { recordPublisherError, recordPublisherRun } from '@/lib/metrics';
 import { getPool } from '@/lib/reputation/pool';
 import { getReputationStore } from '@/lib/reputation/store';
@@ -32,7 +32,8 @@ export const runtime = 'nodejs';
 export const maxDuration = 300;
 
 const LOCK_KEY = 'publisher-tick';
-const LOCK_TTL_MS = 5 * 60 * 1_000;
+// Outlives the function (`maxDuration`) so the lease cannot expire under a live run (#2528).
+const LOCK_TTL_MS = (maxDuration + 60) * 1_000;
 
 // Shares the one process-wide pool with the reputation store rather than
 // opening a second one (Issue #906). The publisher's `QueryExecutor` is a
@@ -215,7 +216,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return unavailable;
     }
 
-    if (!(await acquireLock(LOCK_KEY, LOCK_TTL_MS))) {
+    const acquired = await acquireLease(LOCK_KEY, LOCK_TTL_MS);
+    if (!acquired.ok) {
+      if (acquired.reason === 'backend-error') {
+        // Fail closed: publishing twice is worse than skipping a tick.
+        logger.warn({ event: 'publisher_tick_lock_unavailable' });
+        return NextResponse.json(
+          { error: 'Lock backend unavailable', code: 'LOCK_UNAVAILABLE' },
+          { status: 503 }
+        );
+      }
       logger.warn({ event: 'publisher_tick_conflict' });
       return NextResponse.json({ error: 'Publisher tick already in progress' }, { status: 409 });
     }
@@ -305,7 +315,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         { status: 500 }
       );
     } finally {
-      await releaseLock(LOCK_KEY);
+      await releaseLease(acquired.lease);
     }
   });
 }
