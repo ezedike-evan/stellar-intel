@@ -28,6 +28,7 @@ import {
   HEALTHY_ANCHOR,
   DEGRADED_ANCHOR,
   ANCHOR_REPUTATION,
+  allowanceRatesFor,
 } from './fixtures/mcp';
 
 // The one network call the off-ramp tools make on their own: a fan-out across
@@ -63,8 +64,29 @@ vi.mock('@stellar/stellar-sdk', async (importOriginal) => {
   };
 });
 
+const ratesResolver = vi.hoisted(() => ({
+  resolveCorridorRates: vi.fn(),
+}));
+vi.mock('@/lib/api/rates-resolver', () => ratesResolver);
+
+vi.mock('@/lib/stellar/anchors', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/stellar/anchors')>();
+  return {
+    ...actual,
+    getAnchorHealth: vi.fn(() => ({
+      status: 'ok',
+      degraded: false,
+      consecutiveFailures: 0,
+      lastCheckedAt: new Date().toISOString(),
+      lastError: null,
+      lastStatus: 'ok',
+    })),
+  };
+});
+
 const { Keypair, TransactionBuilder, Networks } = await import('@stellar/stellar-sdk');
 const { createServer } = await import('../packages/mcp/src/server.js');
+const { InMemoryReputationStore, _setReputationStore } = await import('@/lib/reputation/store');
 
 type ToolResult = Awaited<ReturnType<Client['callTool']>>;
 
@@ -118,10 +140,37 @@ describe('MCP tool contracts, offline (#1052)', () => {
     globalThis.fetch = realFetch;
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.stubEnv('ANCHOR_PAYMENT_ACCOUNTS', JSON.stringify({ cowrie: COWRIE_ACCOUNT }));
     fetchCorridorRates.mockClear();
     submitTransaction.mockReset();
+    ratesResolver.resolveCorridorRates.mockImplementation(async (corridorId: string) => ({
+      comparison: allowanceRatesFor(corridorId),
+      servedFromCache: false,
+      cacheStatus: 'MISS',
+    }));
+    // In-memory store so no durable backend is required and the suite stays
+    // offline; one reachable uptime row per probe domain.
+    const store = new InMemoryReputationStore();
+    const probeDomains = [
+      'stellar.moneygram.com',
+      'pubnet-sep.latamex.com',
+      'zeam.money',
+      'ramp.aps.money',
+    ];
+    for (const domain of probeDomains) {
+      await store.recordProbeSample({
+        domain,
+        kind: 'uptime',
+        corridor: null,
+        reachable: true,
+        latencyMs: 50,
+        failureType: null,
+        error: null,
+        probedAt: new Date().toISOString(),
+      });
+    }
+    _setReputationStore(store);
     // Anything not explicitly stubbed throws rather than dialling out.
     globalThis.fetch = stubFetch([
       { urlContains: '/api/v1/anchors/cowrie/health', body: HEALTHY_ANCHOR },
@@ -513,6 +562,153 @@ describe('MCP tool contracts, offline (#1052)', () => {
 
       expect(result.isError).toBe(true);
       expect(textOf(result)).toContain('503');
+    });
+  });
+
+  // ─── intel.anchor.passes ───────────────────────────────────────────────────
+
+  describe('intel.anchor.passes', () => {
+    async function anchorPasses(
+      anchor: string,
+      corridor = 'usdc-brl',
+      maxDeviationBps?: number
+    ): Promise<ToolResult> {
+      return client.callTool({
+        name: 'intel.anchor.passes',
+        arguments: {
+          anchor,
+          corridor,
+          ...(maxDeviationBps === undefined ? {} : { maxDeviationBps }),
+        },
+      });
+    }
+
+    it('returns passes true with no reasons for an in-tolerance anchor', async () => {
+      const result = await anchorPasses('aps');
+
+      expect(result.isError).toBeFalsy();
+      const content = result.structuredContent as {
+        passes: boolean;
+        reasons: string[];
+        code: string;
+        checks: { fairlyPriced: boolean };
+      };
+      expect(content.passes).toBe(true);
+      expect(content.reasons).toEqual([]);
+    });
+
+    it('fails an off-market anchor with PRICE_OFF_MARKET', async () => {
+      const result = await anchorPasses('zeam');
+
+      expect(result.isError).toBeFalsy();
+      const content = result.structuredContent as {
+        passes: boolean;
+        code: string;
+        checks: { fairlyPriced: boolean };
+      };
+      expect(content.passes).toBe(false);
+      expect(content.code).toBe('PRICE_OFF_MARKET');
+    });
+
+    it('returns ANCHOR_UNKNOWN for an unknown anchor without isError', async () => {
+      const result = await anchorPasses('no-such-anchor');
+
+      expect(result.isError).toBe(false);
+      expect(textOf(result)).toContain('ANCHOR_UNKNOWN');
+      const content = result.structuredContent as { code: string; passes: boolean };
+      expect(content.code).toBe('ANCHOR_UNKNOWN');
+      expect(content.passes).toBe(false);
+    });
+
+    it('makes zeam pass on price when the tolerance is large', async () => {
+      const result = await anchorPasses('zeam', 'usdc-brl', 10000);
+
+      expect(result.isError).toBeFalsy();
+      const content = result.structuredContent as { checks: { fairlyPriced: boolean } };
+      expect(content.checks.fairlyPriced).toBe(true);
+    });
+
+    it('rejects a negative maxDeviationBps at input validation', async () => {
+      const result = await anchorPasses('aps', 'usdc-brl', -1);
+
+      expect(result.isError).toBe(true);
+    });
+  });
+
+  // ─── intel.anchors.passing ─────────────────────────────────────────────────
+
+  describe('intel.anchors.passing', () => {
+    async function anchorsPassing(corridor: string): Promise<ToolResult> {
+      return client.callTool({
+        name: 'intel.anchors.passing',
+        arguments: { corridor },
+      });
+    }
+
+    it('puts the off-market anchor in failing and lists every registered anchor once', async () => {
+      const result = await anchorsPassing('usdc-brl');
+
+      expect(result.isError).toBeFalsy();
+      const content = result.structuredContent as {
+        passing: string[];
+        failing: string[];
+      };
+      expect(content.failing).toContain('zeam');
+      const all = [...content.passing, ...content.failing];
+      expect(all.sort()).toEqual(['aps', 'latamex', 'moneygram', 'zeam']);
+      expect(new Set(all).size).toBe(all.length);
+    });
+
+    it('reports UNKNOWN_CORRIDOR for a corridor nothing serves', async () => {
+      const result = await anchorsPassing('zzz-zzz');
+
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toMatch(/^UNKNOWN_CORRIDOR:/);
+    });
+  });
+
+  // ─── intel.record.contract ─────────────────────────────────────────────────
+
+  describe('intel.record.contract', () => {
+    it('lists get_probe_signals among the read functions', async () => {
+      const result = await client.callTool({
+        name: 'intel.record.contract',
+        arguments: {},
+      });
+
+      expect(result.isError).toBeFalsy();
+      const content = result.structuredContent as {
+        contractId: string;
+        readFunctions: { name: string }[];
+      };
+      expect(content.readFunctions.map((f) => f.name)).toContain('get_probe_signals');
+    });
+
+    it('returns a testnet contract id when the network is testnet', async () => {
+      vi.stubEnv('NEXT_PUBLIC_STELLAR_NETWORK', 'testnet');
+
+      const result = await client.callTool({
+        name: 'intel.record.contract',
+        arguments: {},
+      });
+
+      expect(result.isError).toBeFalsy();
+      const content = result.structuredContent as { contractId: string };
+      expect(content.contractId).toMatch(/^C[A-Z2-7]{55}$/);
+    });
+  });
+
+  // ─── intel.allowance.check-before-pay prompt ───────────────────────────────
+
+  describe('intel.allowance.check-before-pay prompt', () => {
+    it('returns one user message', async () => {
+      const prompt = await client.getPrompt({
+        name: 'intel.allowance.check-before-pay',
+        arguments: { from: 'USDC', to: 'BRL', amount: '100' },
+      });
+
+      expect(prompt.messages).toHaveLength(1);
+      expect(prompt.messages[0]?.role).toBe('user');
     });
   });
 });

@@ -106,4 +106,46 @@ export function registerQuoteAndPreparePrompt(server: McpServer): void {
 export function registerPrompts(server: McpServer): void {
   registerChooseAnchorPrompt(server);
   registerQuoteAndPreparePrompt(server);
+  registerAllowanceCheckBeforePayPrompt(server);
+}
+
+export const ALLOWANCE_CHECK_BEFORE_PAY_PROMPT_NAME = 'intel.allowance.check-before-pay';
+
+const allowanceCheckBeforePayArgs = {
+  from: z.string().min(1).describe('Source asset code, e.g. USDC'),
+  to: z.string().min(1).describe('Destination fiat currency code, e.g. BRL'),
+  amount: z.string().describe('Decimal amount of the source asset to pay out'),
+};
+
+export function registerAllowanceCheckBeforePayPrompt(server: McpServer): void {
+  server.registerPrompt(
+    ALLOWANCE_CHECK_BEFORE_PAY_PROMPT_NAME,
+    {
+      title: 'Check allowance before paying',
+      description:
+        'Verify an anchor on the corridor is within price allowance before quoting and preparing an off-ramp.',
+      argsSchema: allowanceCheckBeforePayArgs,
+    },
+    async ({ from, to, amount }) => {
+      const corridor = `${from}-${to}`.toLowerCase();
+      const text = [
+        `I want to off-ramp ${amount} ${from} to ${to} and need to confirm an anchor is within allowance first.`,
+        '',
+        'Steps to follow:',
+        `1. Call the tool "intel.anchors.passing" with corridor="${corridor}" to see which registered anchors pass and fail the price allowance.`,
+        '   Pick an anchor in the "passing" list; anchors in "failing" are off market, have no price, or deviate too far from the reference rate.',
+        `2. Call the tool "intel.anchor.passes" with anchor=<chosen anchor>, corridor="${corridor}" to confirm it passes and read its deviation check.`,
+        `3. Only once an anchor passes, call the tool "intel.offramp.quote" with from="${from}", to="${to}", amount="${amount}" for that anchor.`,
+        `4. If no anchor passes, do not quote — report that the corridor is currently outside allowance and stop.`,
+      ].join('\n');
+      return {
+        messages: [
+          {
+            role: 'user',
+            content: { type: 'text', text },
+          },
+        ],
+      };
+    }
+  );
 }

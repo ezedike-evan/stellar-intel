@@ -88,6 +88,59 @@ export function stubbedCorridorRates(corridorId: string, amount: string): Server
   };
 }
 
+// ─── Allowance rates (intel.anchor.passes / intel.anchors.passing) ────────────
+
+/** Rate shape the allowance layer reads, extended with fields the live schema omits. */
+type AllowanceRate = ServerRatesResult['rates'][number] & {
+  marketDeviationBps?: number;
+  offMarket?: boolean;
+};
+
+function allowanceRate(
+  anchorId: string,
+  anchorName: string,
+  overrides?: { marketDeviationBps?: number; offMarket?: boolean }
+): AllowanceRate {
+  return {
+    anchorId,
+    anchorName,
+    corridorId: 'usdc-brl',
+    fee: null,
+    feeType: 'flat',
+    exchangeRate: null,
+    totalReceived: null,
+    source: 'unavailable',
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  } as AllowanceRate;
+}
+
+/**
+ * Deterministic server-side rate comparison for the `usdc-brl` corridor.
+ *
+ * Registered anchors on dev: moneygram, latamex, zeam, aps.
+ * - aps: marketDeviationBps -120 (within tolerance) -> passes
+ * - zeam: marketDeviationBps -9685, offMarket -> fails PRICE_OFF_MARKET
+ * - moneygram / latamex: no rate at all -> fail PRICE_UNKNOWN
+ */
+export function allowanceRatesFor(corridorId: string): ServerRatesResult {
+  if (corridorId !== 'usdc-brl') {
+    return { corridorId, rates: [], pending: [], bestRateId: '', errors: [] };
+  }
+
+  const rates: AllowanceRate[] = [
+    allowanceRate('aps', 'APS', { marketDeviationBps: -120 }),
+    allowanceRate('zeam', 'Zeam', { marketDeviationBps: -9685, offMarket: true }),
+  ];
+
+  const errors = [
+    { anchorId: 'moneygram', anchorName: 'MoneyGram', reason: 'price unknown' },
+    { anchorId: 'latamex', anchorName: 'Latamex', reason: 'price unknown' },
+  ];
+
+  return { corridorId, rates, pending: [], bestRateId: 'aps', errors };
+}
+
 // ─── Anchor health (intel.anchor.health) ─────────────────────────────────────
 
 /** The shape `/api/v1/anchors/{id}/health` answers with. */
