@@ -2,6 +2,17 @@ import { clsx } from 'clsx';
 import { Card } from '@/components/ui/Card';
 import type { QuoteGapStats } from '@/lib/reputation/quote-gap';
 
+export interface MarketDeviationSummary {
+  sampleCount: number;
+  medianBps: number | null;
+  latestBps: number | null;
+  latestObservedAt: string | null;
+}
+
+export type QuoteGapCardProps = QuoteGapStats & {
+  marketDeviation?: MarketDeviationSummary | null;
+};
+
 /** Fewer completed transactions than this say nothing reliable about an anchor. */
 export const MIN_QUOTE_GAP_SAMPLES = 5;
 
@@ -32,9 +43,16 @@ export function QuoteGapCard({
   worseCount,
   betterCount,
   windowDays,
-}: QuoteGapStats) {
+  marketDeviation,
+}: QuoteGapCardProps) {
   const hasEnough =
     sampleCount >= MIN_QUOTE_GAP_SAMPLES && p50GapPct !== null && p95AbsGapPct !== null;
+
+  const hasMarketDeviation =
+    marketDeviation != null &&
+    marketDeviation.sampleCount > 0 &&
+    marketDeviation.medianBps !== null &&
+    marketDeviation.latestBps !== null;
 
   return (
     <Card aria-labelledby="quote-gap-heading" role="region" className="space-y-3">
@@ -72,6 +90,32 @@ export function QuoteGapCard({
         <p className="text-secondary-text text-sm">
           Not enough completed transactions yet to measure this anchor&apos;s quote accuracy.
         </p>
+      )}
+
+      {hasMarketDeviation ? (
+        <p className="text-secondary-text text-sm">
+          Price vs market:{' '}
+          <span
+            className={clsx(
+              'font-semibold tabular-nums',
+              gapTone(marketDeviation.medianBps! / 100)
+            )}
+          >
+            {signed(marketDeviation.medianBps! / 100)}%
+          </span>{' '}
+          median over {marketDeviation.sampleCount} price checks in the last 30 days; latest{' '}
+          <span
+            className={clsx(
+              'font-semibold tabular-nums',
+              gapTone(marketDeviation.latestBps! / 100)
+            )}
+          >
+            {signed(marketDeviation.latestBps! / 100)}%
+          </span>
+          .
+        </p>
+      ) : (
+        <p className="text-secondary-text text-sm">No market comparison yet.</p>
       )}
     </Card>
   );

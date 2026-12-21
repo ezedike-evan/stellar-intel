@@ -91,4 +91,46 @@ describe('QuoteGapCard (#1501)', () => {
     render(<QuoteGapCard {...STATS} />);
     expect(screen.getByRole('region', { name: 'Quote accuracy' })).toBeTruthy();
   });
+
+  it('shows market comparison median, latest, and check count when marketDeviation has samples', () => {
+    render(
+      <QuoteGapCard
+        {...STATS}
+        sampleCount={0}
+        p50GapPct={null}
+        p95AbsGapPct={null}
+        marketDeviation={{
+          sampleCount: 12,
+          medianBps: -85,
+          latestBps: -120,
+          latestObservedAt: '2026-12-21T00:00:00.000Z',
+        }}
+      />
+    );
+
+    const p = line(/Price vs market:/);
+    expect(p.textContent).toBe(
+      'Price vs market: -0.85% median over 12 price checks in the last 30 days; latest -1.20%.'
+    );
+    expect(screen.getByText('-0.85%').className).toContain('text-status-down');
+    expect(screen.getByText('-1.20%').className).toContain('text-status-down');
+  });
+
+  it('shows No market comparison yet when marketDeviation is absent or has zero samples', () => {
+    const { rerender } = render(<QuoteGapCard {...STATS} />);
+    expect(screen.getByText('No market comparison yet.')).toBeTruthy();
+
+    rerender(
+      <QuoteGapCard
+        {...STATS}
+        marketDeviation={{
+          sampleCount: 0,
+          medianBps: null,
+          latestBps: null,
+          latestObservedAt: null,
+        }}
+      />
+    );
+    expect(screen.getByText('No market comparison yet.')).toBeTruthy();
+  });
 });
