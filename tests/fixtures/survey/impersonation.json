@@ -50,6 +50,34 @@
     { "host": "pay.sydney.com.au", "expected": "sydney.com.au" },
     { "host": "pay.capetown.co.za", "expected": "capetown.co.za" },
     { "host": "anclap.com", "expected": "anclap.com" },
-    { "host": "a.b.example.com", "expected": "example.com" }
+    { "host": "a.b.example.com", "expected": "example.com" },
+    { "host": "ishares.com.de", "expected": "ishares.com.de" }
+  ],
+  "lookalikes": [
+    "grayscale.co.com",
+    "jpmorganchase.co.com",
+    "franklintempleton.co.com",
+    "fidelity.co.com",
+    "vanguard.co.com",
+    "vaneck.co.com",
+    "direxion.com.co",
+    "proshares.com.co",
+    "sgx.com.co",
+    "metatrader5.com.co",
+    "ishares.com.de",
+    "etfs.grayscale.co.com",
+    "mutualfunds.vanguard.co.com"
+  ],
+  "lookalikeNegatives": [
+    "fidelity.com",
+    "vanguard.com",
+    "grayscale.com",
+    "ishares.com",
+    "blackrock.com",
+    "pagos.com.co",
+    "mutualfunds.com.co",
+    "cowrie.exchange",
+    "stellar.moneygram.com",
+    "testanchor.stellar.org"
   ]
 }
