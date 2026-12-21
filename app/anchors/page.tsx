@@ -38,7 +38,7 @@ export default async function AnchorsPage() {
       `covering ${ANCHORS.length} registered anchors across all supported corridors.`,
     temporalCoverage: coverage.temporalCoverage,
     totalSamples: coverage.totalSamples,
-    // The probe cycle and leaderboard both refresh every 5 minutes.
+    // How often this page republishes the dataset (revalidate = 300), not how often anchors are probed.
     updateFrequency: 'PT5M',
     license: 'https://creativecommons.org/licenses/by/4.0/',
     dateModified: new Date().toISOString(),
