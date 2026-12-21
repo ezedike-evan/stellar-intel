@@ -1,0 +1,935 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`resolves operation for GET /api/v1/anchors/census 1`] = `
+{
+  "summary": "",
+  "description": "",
+  "tags": [
+    "Anchors"
+  ],
+  "security": [
+    {},
+    {
+      "callerKey": []
+    }
+  ],
+  "parameters": [
+    {
+      "schema": {
+        "type": "string",
+        "enum": [
+          "routable",
+          "health-only",
+          "listed"
+        ],
+        "description": ""
+      },
+      "required": false,
+      "description": "",
+      "name": "tier",
+      "in": "query"
+    }
+  ],
+  "responses": {
+    "200": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "generatedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "routable": {
+                    "type": "number"
+                  },
+                  "healthOnly": {
+                    "type": "number"
+                  },
+                  "listed": {
+                    "type": "number"
+                  },
+                  "excluded": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "routable",
+                  "healthOnly",
+                  "listed",
+                  "excluded"
+                ]
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "domain": {
+                      "type": "string"
+                    },
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "routable",
+                        "health-only",
+                        "listed"
+                      ]
+                    },
+                    "seps": {
+                      "type": "object",
+                      "properties": {
+                        "sep6": {
+                          "type": "boolean"
+                        },
+                        "sep24": {
+                          "type": "boolean"
+                        },
+                        "sep31": {
+                          "type": "boolean"
+                        },
+                        "sep38": {
+                          "type": "boolean"
+                        },
+                        "sep10": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "sep6",
+                        "sep24",
+                        "sep31",
+                        "sep38",
+                        "sep10"
+                      ]
+                    },
+                    "withdrawAssets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "depositAssets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "receiveAssets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "registeredAnchorId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": ""
+                    },
+                    "checkedAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "domain",
+                    "tier",
+                    "seps",
+                    "withdrawAssets",
+                    "depositAssets",
+                    "receiveAssets",
+                    "sources",
+                    "registeredAnchorId",
+                    "checkedAt"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "generatedAt",
+              "counts",
+              "rows"
+            ]
+          }
+        }
+      }
+    },
+    "400": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": ""
+              },
+              "message": {
+                "type": "string",
+                "description": ""
+              },
+              "retryAfter": {
+                "type": "number",
+                "description": ""
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        }
+      }
+    },
+    "429": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+exports[`resolves operation for GET /api/v1/anchors/passing 1`] = `
+null
+`;
+
+exports[`resolves operation for GET /api/v1/anchors/{id}/price-history 1`] = `
+{
+  "summary": "",
+  "description": "",
+  "tags": [
+    "Anchors"
+  ],
+  "security": [
+    {},
+    {
+      "callerKey": []
+    }
+  ],
+  "parameters": [
+    {
+      "schema": {
+        "type": "string",
+        "minLength": 1,
+        "description": ""
+      },
+      "required": true,
+      "description": "",
+      "name": "id",
+      "in": "path"
+    },
+    {
+      "schema": {
+        "type": "string",
+        "description": ""
+      },
+      "required": false,
+      "description": "",
+      "name": "corridor",
+      "in": "query"
+    },
+    {
+      "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 90,
+        "description": "",
+        "example": 7
+      },
+      "required": false,
+      "description": "",
+      "name": "days",
+      "in": "query"
+    }
+  ],
+  "responses": {
+    "200": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "anchorId": {
+                "type": "string"
+              },
+              "corridor": {
+                "type": "string"
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "observedAt": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "string"
+                    },
+                    "totalPrice": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "observedAt",
+                    "price",
+                    "totalPrice",
+                    "source"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "anchorId",
+              "corridor",
+              "points"
+            ]
+          }
+        }
+      }
+    },
+    "400": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": ""
+              },
+              "message": {
+                "type": "string",
+                "description": ""
+              },
+              "retryAfter": {
+                "type": "number",
+                "description": ""
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        }
+      }
+    },
+    "404": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        }
+      }
+    },
+    "429": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        }
+      }
+    },
+    "503": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+exports[`resolves operation for GET /api/v1/corridors/{corridor}/reference 1`] = `
+{
+  "summary": "",
+  "description": "",
+  "tags": [
+    "Rates"
+  ],
+  "security": [
+    {},
+    {
+      "callerKey": []
+    }
+  ],
+  "parameters": [
+    {
+      "schema": {
+        "type": "string",
+        "minLength": 1,
+        "description": ""
+      },
+      "required": true,
+      "description": "",
+      "name": "corridor",
+      "in": "path"
+    }
+  ],
+  "responses": {
+    "200": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "corridor": {
+                "type": "string",
+                "description": ""
+              },
+              "sellAsset": {
+                "type": "string",
+                "description": ""
+              },
+              "fiat": {
+                "type": "string",
+                "description": ""
+              },
+              "price": {
+                "type": "number",
+                "description": ""
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "fx",
+                  "sdex+fx"
+                ],
+                "description": ""
+              },
+              "detail": {
+                "type": "string",
+                "description": ""
+              },
+              "fetchedAt": {
+                "type": "string",
+                "description": ""
+              }
+            },
+            "required": [
+              "corridor",
+              "sellAsset",
+              "fiat",
+              "price",
+              "source",
+              "detail",
+              "fetchedAt"
+            ]
+          }
+        }
+      }
+    },
+    "400": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": ""
+              },
+              "message": {
+                "type": "string",
+                "description": ""
+              },
+              "retryAfter": {
+                "type": "number",
+                "description": ""
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        }
+      }
+    },
+    "429": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        }
+      }
+    },
+    "502": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+exports[`resolves operation for GET /api/v1/anchors/{id}/health 1`] = `
+{
+  "summary": "",
+  "description": "",
+  "tags": [
+    "Anchors"
+  ],
+  "security": [
+    {},
+    {
+      "callerKey": []
+    }
+  ],
+  "parameters": [
+    {
+      "schema": {
+        "type": "string",
+        "minLength": 1,
+        "description": ""
+      },
+      "required": true,
+      "description": "",
+      "name": "id",
+      "in": "path"
+    }
+  ],
+  "responses": {
+    "200": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "anchorId": {
+                "type": "string",
+                "description": ""
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "fail",
+                  "unknown",
+                  "stale"
+                ],
+                "description": ""
+              },
+              "consecutiveFailures": {
+                "type": "number",
+                "description": ""
+              },
+              "degraded": {
+                "type": "boolean",
+                "description": ""
+              },
+              "lastCheckedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": ""
+              },
+              "lastError": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": ""
+              },
+              "stale": {
+                "type": "boolean",
+                "description": ""
+              }
+            },
+            "required": [
+              "anchorId",
+              "status",
+              "consecutiveFailures",
+              "degraded",
+              "lastCheckedAt",
+              "lastError",
+              "stale"
+            ]
+          }
+        }
+      }
+    },
+    "400": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": ""
+              },
+              "message": {
+                "type": "string",
+                "description": ""
+              },
+              "retryAfter": {
+                "type": "number",
+                "description": ""
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        }
+      }
+    },
+    "404": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        }
+      }
+    },
+    "429": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "error": {
+                "type": "string"
+              },
+              "retryAfter": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "error",
+              "retryAfter"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+exports[`resolves operation for GET /api/v1/anchor-health/ledger 1`] = `
+{
+  "summary": "",
+  "description": "",
+  "tags": [
+    "Anchors"
+  ],
+  "security": [
+    {},
+    {
+      "callerKey": []
+    }
+  ],
+  "parameters": [
+    {
+      "schema": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "description": ""
+      },
+      "required": false,
+      "description": "",
+      "name": "date",
+      "in": "query"
+    }
+  ],
+  "responses": {
+    "200": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string",
+                "description": ""
+              },
+              "requestedDate": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": ""
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "committed",
+                  "git-history"
+                ],
+                "description": ""
+              },
+              "commit": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": ""
+              },
+              "ledger": {
+                "type": "object",
+                "properties": {
+                  "thresholdNights": {
+                    "type": "number",
+                    "description": ""
+                  },
+                  "updatedAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": ""
+                  },
+                  "anchors": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "consecutiveFailures": {
+                          "type": "number"
+                        },
+                        "degraded": {
+                          "type": "boolean"
+                        },
+                        "lastCheckedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "lastStatus": {
+                          "type": "string"
+                        },
+                        "lastError": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "consecutiveFailures",
+                        "degraded",
+                        "lastCheckedAt",
+                        "lastStatus",
+                        "lastError"
+                      ]
+                    },
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "thresholdNights",
+                  "updatedAt",
+                  "anchors"
+                ],
+                "description": ""
+              }
+            },
+            "required": [
+              "version",
+              "requestedDate",
+              "source",
+              "commit",
+              "ledger"
+            ]
+          }
+        }
+      }
+    },
+    "400": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": ""
+              },
+              "message": {
+                "type": "string",
+                "description": ""
+              },
+              "retryAfter": {
+                "type": "number",
+                "description": ""
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        }
+      }
+    },
+    "404": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        }
+      }
+    },
+    "429": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        }
+      }
+    },
+    "502": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+exports[`resolves operation for GET /api/publisher/health 1`] = `
+{
+  "summary": "",
+  "description": "",
+  "tags": [
+    "System"
+  ],
+  "responses": {
+    "200": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "lastRun": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastBatchSize": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "lastError": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "staleSinceMs": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "lastRun",
+              "lastBatchSize",
+              "lastError",
+              "staleSinceMs"
+            ]
+          }
+        }
+      }
+    },
+    "429": {
+      "description": "",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": ""
+              },
+              "message": {
+                "type": "string",
+                "description": ""
+              },
+              "retryAfter": {
+                "type": "number",
+                "description": ""
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
+`;
