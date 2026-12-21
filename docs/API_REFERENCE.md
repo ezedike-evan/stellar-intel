@@ -264,13 +264,14 @@ Publishes the nightly anchor health ledger as a dated artifact. Without `date`, 
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `date` | `query` | `string` | No | Ledger date to retrieve, YYYY-MM-DD. Omit for the latest. |
+| `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
 
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor health ledger for the requested date | `application/json` | `AnchorHealthLedgerArtifact` |
-| `400` | Malformed date | `application/json` | `ApiError` |
+| `400` | Malformed date or invalid `network` value | `application/json` | `ApiError` |
 | `404` | No ledger exists on or before the requested date | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 | `502` | The ledger history could not be read | `application/json` | `ApiError` |
@@ -281,20 +282,21 @@ Publishes the nightly anchor health ledger as a dated artifact. Without `date`, 
 
 **Summary:** Get the anchor census  
 
-Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed anchor — routable, health-only, or merely listed — not only the anchors registered for routing. Optionally filtered to a single tier. Required scope: quotes:read.
+Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed anchor — routable, health-only, or merely listed — not only the anchors registered for routing. Optionally filtered to a single tier. The survey only covers mainnet, so `network=testnet` returns no rows. Required scope: quotes:read.
 
 #### Parameters
 
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `tier` | `query` | `"routable" | "health-only" | "listed"` | No | Restrict the response to one tier. Omit for every row. |
+| `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
 
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor census, optionally filtered by tier | `application/json` | `AnchorCensusResponse` |
-| `400` | Invalid `tier` value | `application/json` | `ApiError` |
+| `400` | Invalid `tier` or `network` value | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 
 ---
@@ -332,14 +334,15 @@ Returns the anchor's current health status, last-probe timestamp, and score brea
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | `path` | `string` | **Yes** | Anchor identifier (e.g. moneygram, cowrie, anclap) |
+| `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
 
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | Anchor health status | `application/json` | `AnchorHealthResponse` |
-| `400` | Invalid anchor ID | `application/json` | `ApiError` |
-| `404` | Anchor not found | `application/json` | `ApiError` |
+| `400` | Invalid anchor ID or `network` value | `application/json` | `ApiError` |
+| `404` | Anchor not found on the requested network | `application/json` | `ApiError` |
 | `429` | Rate limit exceeded | `application/json` | `object` |
 
 ---
