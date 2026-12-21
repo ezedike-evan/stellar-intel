@@ -222,6 +222,60 @@ const RECHECK_NOTES = {
   'old.sureremit.co': 'Legacy/retired subdomain',
 };
 
+/** Machine-readable kinds a failure reason is sorted into. */
+export const FAILURE_KINDS = [
+  'cert-expired',
+  'cert-invalid',
+  'timeout',
+  'dns',
+  'refused',
+  'http-403',
+  'http-404',
+  'http-5xx',
+  'http-other',
+  'html-not-toml',
+  'other',
+];
+
+const KIND_BY_CODE = {
+  CERT_HAS_EXPIRED: 'cert-expired',
+  ERR_TLS_CERT_ALTNAME_INVALID: 'cert-invalid',
+  UNABLE_TO_GET_ISSUER_CERT_LOCALLY: 'cert-invalid',
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'cert-invalid',
+  DEPTH_ZERO_SELF_SIGNED_CERT: 'cert-invalid',
+  SELF_SIGNED_CERT_IN_CHAIN: 'cert-invalid',
+  ENOTFOUND: 'dns',
+  EAI_AGAIN: 'dns',
+  UND_ERR_CONNECT_TIMEOUT: 'timeout',
+  UND_ERR_HEADERS_TIMEOUT: 'timeout',
+  ETIMEDOUT: 'timeout',
+  ECONNREFUSED: 'refused',
+  ECONNRESET: 'refused',
+};
+
+/**
+ * Sort a survey failure reason (`HTTP 403`, `TypeError:ENOTFOUND`, ...) into one
+ * of `FAILURE_KINDS`.
+ *
+ * @param {unknown} reason
+ * @returns {string}
+ */
+export function failureKindOf(reason) {
+  const text = String(reason ?? '');
+
+  const status = /^HTTP (\d+)$/.exec(text)?.[1];
+  if (status) {
+    if (status === '403') return 'http-403';
+    if (status === '404') return 'http-404';
+    return /^5\d\d$/.test(status) ? 'http-5xx' : 'http-other';
+  }
+  if (text === 'HTML instead of TOML') return 'html-not-toml';
+  if (text === 'AbortError') return 'timeout';
+
+  const code = /:([A-Z0-9_]+)$/.exec(text)?.[1];
+  return (code && KIND_BY_CODE[code]) || 'other';
+}
+
 // Human-readable symptom for an "unconfirmed" domain's failure reason.
 export function symptom(reason) {
   return (
