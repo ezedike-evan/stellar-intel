@@ -3,17 +3,23 @@ import Link from 'next/link';
 import defaultCensus from '@/constants/anchor-census-rows.json';
 import { Badge } from '@/components/ui/Badge';
 import { LISTED_ANCHORS } from '@/constants/listed-anchors';
+import { directoryStatus, type DirectoryStatus } from '@/lib/stellar/anchors';
 import type { AnchorCensus, ListedAnchor, ListedAnchorKind, ListedCryptoRail } from '@/types';
 
 export const metadata: Metadata = {
   title: 'Anchor directory',
   description:
-    'Directory of every surveyed anchor on the Stellar network, classified by tier and supported rails, plus the operators that issue assets on Stellar or run crypto-only rails.',
+    'Filterable directory of every surveyed anchor on the Stellar network, classified by tier, capabilities, and status, plus listed issuers and crypto-only operators.',
 };
+
+type CapFilter = 'sep6' | 'sep24' | 'sep31' | 'sep38' | 'sep10';
 
 interface SearchParams {
   tier?: string;
   kind?: string;
+  cap?: string;
+  fiat?: string;
+  status?: string;
 }
 
 interface PageProps {
@@ -29,6 +35,31 @@ const TIER_FILTERS = [
   { id: 'health-only', label: 'Health-only' },
   { id: 'listed', label: 'Listed' },
 ] as const;
+
+const CAP_FILTERS: ReadonlyArray<{ id: 'all' | CapFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'sep6', label: 'SEP-6' },
+  { id: 'sep24', label: 'SEP-24' },
+  { id: 'sep31', label: 'SEP-31' },
+  { id: 'sep38', label: 'SEP-38' },
+  { id: 'sep10', label: 'SEP-10' },
+];
+
+const STATUS_FILTERS: ReadonlyArray<{ id: 'all' | DirectoryStatus; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'ok', label: 'Working' },
+  { id: 'failing', label: 'Failing' },
+  { id: 'unknown', label: 'Not checked' },
+];
+
+const STATUS_BADGE: Record<
+  DirectoryStatus,
+  { variant: 'success' | 'danger' | 'default'; label: string }
+> = {
+  ok: { variant: 'success', label: 'working' },
+  failing: { variant: 'danger', label: 'failing' },
+  unknown: { variant: 'default', label: 'not checked' },
+};
 
 const SEP_BADGES = [
   { key: 'sep6', label: '6' },
@@ -52,11 +83,20 @@ const KIND_LABELS: Record<ListedAnchorKind, string> = {
 /** How many asset codes the Assets column spells out before saying "+n more". */
 const ASSET_CODES_SHOWN = 6;
 
-/** The directory URL with the tier and kind filters that are set, and no others. */
-function directoryHref(tier: string | undefined, kind: ListedAnchorKind | undefined): string {
+const FILTER_LINK_SELECTED =
+  'border-control-border bg-bg-subtle text-primary-text focus-visible:ring-accent focus-visible:ring-offset-background inline-flex h-11 items-center rounded-sm border px-4 font-mono text-xs tracking-wide focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none';
+const FILTER_LINK_IDLE =
+  'border-border text-secondary-text hover:text-primary-text hover:border-control-border focus-visible:ring-accent focus-visible:ring-offset-background inline-flex h-11 items-center rounded-sm border px-4 font-mono text-xs tracking-wide transition-colors duration-100 ease-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none';
+
+/** The directory URL with every active filter preserved in fixed order. */
+function directoryHref(
+  params: Partial<Record<'tier' | 'kind' | 'cap' | 'fiat' | 'status', string | undefined>>
+): string {
   const query = new URLSearchParams();
-  if (tier) query.set('tier', tier);
-  if (kind) query.set('kind', kind);
+  for (const key of ['tier', 'kind', 'cap', 'fiat', 'status'] as const) {
+    const val = params[key];
+    if (val) query.set(key, val);
+  }
   const qs = query.toString();
   return qs ? `/anchors/directory?${qs}` : '/anchors/directory';
 }
@@ -83,6 +123,26 @@ export default async function AnchorDirectoryPage(props: PageProps) {
       ? resolvedParams.kind
       : undefined;
 
+  const currentCap: CapFilter | undefined =
+    typeof resolvedParams?.cap === 'string' &&
+    ['sep6', 'sep24', 'sep31', 'sep38', 'sep10'].includes(resolvedParams.cap)
+      ? (resolvedParams.cap as CapFilter)
+      : undefined;
+
+  const currentStatus: DirectoryStatus | undefined =
+    resolvedParams?.status === 'ok' ||
+    resolvedParams?.status === 'failing' ||
+    resolvedParams?.status === 'unknown'
+      ? resolvedParams.status
+      : undefined;
+
+  const activeParams = {
+    tier: currentTier,
+    kind: currentKind,
+    cap: currentCap,
+    status: currentStatus,
+  };
+
   const listedAll = props.listed ?? LISTED_ANCHORS;
   const listedRows = [...listedAll]
     .filter((entry) => currentKind === undefined || entry.kind === currentKind)
@@ -92,7 +152,12 @@ export default async function AnchorDirectoryPage(props: PageProps) {
 
   const census = (props.census ?? defaultCensus) as AnchorCensus;
   const allRows = census.rows ?? [];
-  const rows = currentTier ? allRows.filter((row) => row.tier === currentTier) : allRows;
+  const rows = allRows.filter((row) => {
+    if (currentTier && row.tier !== currentTier) return false;
+    if (currentCap && !row.seps?.[currentCap]) return false;
+    if (currentStatus && directoryStatus(row.registeredAnchorId) !== currentStatus) return false;
+    return true;
+  });
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
@@ -117,13 +182,62 @@ export default async function AnchorDirectoryPage(props: PageProps) {
             return (
               <Link
                 key={filter.id}
-                href={directoryHref(filter.id === 'all' ? undefined : filter.id, currentKind)}
+                href={directoryHref({
+                  ...activeParams,
+                  tier: filter.id === 'all' ? undefined : filter.id,
+                })}
                 aria-current={isSelected ? 'page' : undefined}
-                className={
-                  isSelected
-                    ? 'border-control-border bg-bg-subtle text-primary-text focus-visible:ring-accent focus-visible:ring-offset-background inline-flex h-11 items-center rounded-sm border px-4 font-mono text-xs tracking-wide focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
-                    : 'border-border text-secondary-text hover:text-primary-text hover:border-control-border focus-visible:ring-accent focus-visible:ring-offset-background inline-flex h-11 items-center rounded-sm border px-4 font-mono text-xs tracking-wide transition-colors duration-100 ease-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
-                }
+                className={isSelected ? FILTER_LINK_SELECTED : FILTER_LINK_IDLE}
+              >
+                {filter.label}
+              </Link>
+            );
+          })}
+        </div>
+
+        <div
+          className="mt-3 flex flex-wrap gap-2"
+          role="group"
+          aria-label="Filter anchors by capability"
+        >
+          {CAP_FILTERS.map((filter) => {
+            const isSelected =
+              filter.id === 'all' ? currentCap === undefined : currentCap === filter.id;
+
+            return (
+              <Link
+                key={filter.id}
+                href={directoryHref({
+                  ...activeParams,
+                  cap: filter.id === 'all' ? undefined : filter.id,
+                })}
+                aria-current={isSelected ? 'page' : undefined}
+                className={isSelected ? FILTER_LINK_SELECTED : FILTER_LINK_IDLE}
+              >
+                {filter.label}
+              </Link>
+            );
+          })}
+        </div>
+
+        <div
+          className="mt-3 flex flex-wrap gap-2"
+          role="group"
+          aria-label="Filter anchors by status"
+        >
+          {STATUS_FILTERS.map((filter) => {
+            const isSelected =
+              filter.id === 'all' ? currentStatus === undefined : currentStatus === filter.id;
+
+            return (
+              <Link
+                key={filter.id}
+                href={directoryHref({
+                  ...activeParams,
+                  status: filter.id === 'all' ? undefined : filter.id,
+                })}
+                aria-current={isSelected ? 'page' : undefined}
+                className={isSelected ? FILTER_LINK_SELECTED : FILTER_LINK_IDLE}
               >
                 {filter.label}
               </Link>
@@ -132,8 +246,18 @@ export default async function AnchorDirectoryPage(props: PageProps) {
         </div>
       </header>
 
-      {rows.length === 0 ? (
+      {allRows.length === 0 ? (
         <p className="text-secondary-text mt-8 text-base">The census has not been generated yet.</p>
+      ) : rows.length === 0 ? (
+        <p className="text-secondary-text mt-8 text-base">
+          No anchors match these filters.{' '}
+          <Link
+            href="/anchors/directory"
+            className="text-primary-text hover:text-accent underline underline-offset-4"
+          >
+            Clear filters
+          </Link>
+        </p>
       ) : (
         <div className="border-border mt-8 overflow-x-auto border-t">
           <table className="w-full min-w-[52rem] text-sm" aria-label="Anchor directory">
@@ -145,6 +269,9 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                 </th>
                 <th scope="col" className="py-3 pr-4 text-left font-medium">
                   Tier
+                </th>
+                <th scope="col" className="py-3 pr-4 text-left font-medium">
+                  Status
                 </th>
                 <th scope="col" className="py-3 pr-4 text-left font-medium">
                   SEPs
@@ -164,71 +291,78 @@ export default async function AnchorDirectoryPage(props: PageProps) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row.domain}
-                  className="border-border hover:bg-bg-subtle border-b transition-colors duration-100 ease-out"
-                >
-                  <td className="py-4 pr-4">
-                    <a
-                      href={`https://${row.domain}/.well-known/stellar.toml`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary-text hover:text-accent font-medium underline underline-offset-4"
-                    >
-                      {row.domain}
-                    </a>
-                  </td>
-                  <td className="py-4 pr-4">
-                    <div className="flex flex-wrap items-center gap-1">
-                      <Badge
-                        variant={
-                          row.tier === 'routable'
-                            ? 'success'
-                            : row.tier === 'health-only'
-                              ? 'warning'
-                              : 'default'
-                        }
+              {rows.map((row) => {
+                const status = directoryStatus(row.registeredAnchorId);
+                const statusBadge = STATUS_BADGE[status];
+                return (
+                  <tr
+                    key={row.domain}
+                    className="border-border hover:bg-bg-subtle border-b transition-colors duration-100 ease-out"
+                  >
+                    <td className="py-4 pr-4">
+                      <a
+                        href={`https://${row.domain}/.well-known/stellar.toml`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary-text hover:text-accent font-medium underline underline-offset-4"
                       >
-                        {row.tier}
-                      </Badge>
-                      {row.listedKind === 'crypto-rails' && <Badge>Crypto only</Badge>}
-                    </div>
-                  </td>
-                  <td className="py-4 pr-4">
-                    <div className="flex flex-wrap gap-1">
-                      {SEP_BADGES.map(({ key, label }) =>
-                        row.seps?.[key] ? (
-                          <Badge key={key} variant="info">
-                            {label}
-                          </Badge>
-                        ) : null
+                        {row.domain}
+                      </a>
+                    </td>
+                    <td className="py-4 pr-4">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Badge
+                          variant={
+                            row.tier === 'routable'
+                              ? 'success'
+                              : row.tier === 'health-only'
+                                ? 'warning'
+                                : 'default'
+                          }
+                        >
+                          {row.tier}
+                        </Badge>
+                        {row.listedKind === 'crypto-rails' && <Badge>Crypto only</Badge>}
+                      </div>
+                    </td>
+                    <td className="py-4 pr-4">
+                      <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                    </td>
+                    <td className="py-4 pr-4">
+                      <div className="flex flex-wrap gap-1">
+                        {SEP_BADGES.map(({ key, label }) =>
+                          row.seps?.[key] ? (
+                            <Badge key={key} variant="info">
+                              {label}
+                            </Badge>
+                          ) : null
+                        )}
+                      </div>
+                    </td>
+                    <td className="text-secondary-text py-4 pr-4 font-mono text-xs">
+                      {row.withdrawAssets?.length > 0 ? row.withdrawAssets.join(', ') : '—'}
+                    </td>
+                    <td className="text-secondary-text py-4 pr-4 font-mono text-xs">
+                      {row.receiveAssets?.length > 0 ? row.receiveAssets.join(', ') : '—'}
+                    </td>
+                    <td className="text-fg-muted py-4 pr-4 font-mono text-xs">
+                      {row.sources?.length > 0 ? row.sources.join(', ') : '—'}
+                    </td>
+                    <td className="py-4">
+                      {row.registeredAnchorId ? (
+                        <Link
+                          href={`/anchors/${row.registeredAnchorId}`}
+                          className="text-secondary-text hover:text-primary-text underline underline-offset-4 font-mono text-xs"
+                        >
+                          view &rarr;
+                        </Link>
+                      ) : (
+                        <span className="text-fg-muted font-mono text-xs">—</span>
                       )}
-                    </div>
-                  </td>
-                  <td className="text-secondary-text py-4 pr-4 font-mono text-xs">
-                    {row.withdrawAssets?.length > 0 ? row.withdrawAssets.join(', ') : '—'}
-                  </td>
-                  <td className="text-secondary-text py-4 pr-4 font-mono text-xs">
-                    {row.receiveAssets?.length > 0 ? row.receiveAssets.join(', ') : '—'}
-                  </td>
-                  <td className="text-fg-muted py-4 pr-4 font-mono text-xs">
-                    {row.sources?.length > 0 ? row.sources.join(', ') : '—'}
-                  </td>
-                  <td className="py-4">
-                    {row.registeredAnchorId ? (
-                      <Link
-                        href={`/anchors/${row.registeredAnchorId}`}
-                        className="text-secondary-text hover:text-primary-text underline underline-offset-4 font-mono text-xs"
-                      >
-                        view &rarr;
-                      </Link>
-                    ) : (
-                      <span className="text-fg-muted font-mono text-xs">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -258,13 +392,12 @@ export default async function AnchorDirectoryPage(props: PageProps) {
             return (
               <Link
                 key={filter.id}
-                href={directoryHref(currentTier, filter.id === 'all' ? undefined : filter.id)}
+                href={directoryHref({
+                  ...activeParams,
+                  kind: filter.id === 'all' ? undefined : filter.id,
+                })}
                 aria-current={isSelected ? 'page' : undefined}
-                className={
-                  isSelected
-                    ? 'border-control-border bg-bg-subtle text-primary-text focus-visible:ring-accent focus-visible:ring-offset-background inline-flex h-11 items-center rounded-sm border px-4 font-mono text-xs tracking-wide focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
-                    : 'border-border text-secondary-text hover:text-primary-text hover:border-control-border focus-visible:ring-accent focus-visible:ring-offset-background inline-flex h-11 items-center rounded-sm border px-4 font-mono text-xs tracking-wide transition-colors duration-100 ease-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none'
-                }
+                className={isSelected ? FILTER_LINK_SELECTED : FILTER_LINK_IDLE}
               >
                 {filter.label}
               </Link>

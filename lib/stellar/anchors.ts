@@ -443,3 +443,17 @@ export function registryShapeViolations(anchors: Anchor[], corridors: Corridor[]
 
   return violations;
 }
+
+export type DirectoryStatus = 'ok' | 'failing' | 'unknown';
+
+/**
+ * Classifies a directory row's nightly health ledger status from its registered anchor id.
+ */
+export function directoryStatus(registeredAnchorId: string | null): DirectoryStatus {
+  if (!registeredAnchorId) return 'unknown';
+  const entry = getAnchorHealth(registeredAnchorId);
+  if (!entry) return 'unknown';
+  if (entry.degraded || entry.lastStatus === 'fail') return 'failing';
+  if (entry.lastStatus === 'ok') return 'ok';
+  return 'unknown';
+}

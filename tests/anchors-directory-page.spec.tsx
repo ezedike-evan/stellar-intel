@@ -206,4 +206,40 @@ describe('Anchor directory page (ANC057)', () => {
 
     expect(screen.getByText('Crypto only')).toBeTruthy();
   });
+
+  it('filters by cap=sep38, preserves cap on tier links, and handles empty filter matches', async () => {
+    const jsx = await AnchorDirectoryPage({
+      census: MOCK_CENSUS,
+      searchParams: { cap: 'sep38' },
+    });
+    render(jsx);
+
+    expect(screen.getByRole('link', { name: 'anclap.com' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'mykobo.co' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'SEP-38' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Routable' }).getAttribute('href')).toContain(
+      'cap=sep38'
+    );
+
+    cleanup();
+    const emptyJsx = await AnchorDirectoryPage({
+      census: MOCK_CENSUS,
+      searchParams: { tier: 'listed', cap: 'sep38' },
+    });
+    render(emptyJsx);
+    expect(screen.getByText(/No anchors match these filters\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe(
+      '/anchors/directory'
+    );
+  });
+
+  it('treats unknown cap values as All and filters by status=unknown', async () => {
+    const jsx = await AnchorDirectoryPage({
+      census: MOCK_CENSUS,
+      searchParams: { cap: 'bogus', status: 'unknown' },
+    });
+    render(jsx);
+    expect(screen.getByRole('link', { name: 'mykobo.co' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'example-issuer.org' })).toBeTruthy();
+  });
 });
