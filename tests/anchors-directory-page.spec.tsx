@@ -216,8 +216,8 @@ describe('Anchor directory page (ANC057)', () => {
     });
     render(jsx);
 
-    expect(screen.getByRole('link', { name: 'anclap.com' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'mykobo.co' })).toBeNull();
+    expect(screen.getByRole('link', { name: /^anclap\.com/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^mykobo\.co/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'SEP-38' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Routable' }).getAttribute('href')).toContain(
       'cap=sep38'
@@ -241,8 +241,8 @@ describe('Anchor directory page (ANC057)', () => {
       searchParams: { cap: 'bogus', status: 'unknown' },
     });
     render(jsx);
-    expect(screen.getByRole('link', { name: 'mykobo.co' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'example-issuer.org' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^mykobo\.co/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^example-issuer\.org/ })).toBeTruthy();
   });
 
   it('gives every census cell a data-label matching the column headers in order', async () => {
@@ -271,9 +271,9 @@ describe('Anchor directory page (ANC057)', () => {
   it('filters by fiat and leaves unknown rows out of both', async () => {
     render(await AnchorDirectoryPage({ census: MOCK_CENSUS, searchParams: { fiat: 'crypto' } }));
 
-    expect(screen.getByRole('link', { name: 'mykobo.co' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'anclap.com' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'example-issuer.org' })).toBeNull();
+    expect(screen.getByRole('link', { name: /^mykobo\.co/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^anclap\.com/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^example-issuer\.org/ })).toBeNull();
     expect(screen.getByRole('link', { name: 'Routable' }).getAttribute('href')).toContain(
       'fiat=crypto'
     );
