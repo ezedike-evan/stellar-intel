@@ -3,21 +3,21 @@
   "updatedAt": "2026-12-21T11:51:06.298Z",
   "anchors": {
     "moneygram": {
-      "consecutiveFailures": 14,
+      "consecutiveFailures": 18,
       "degraded": true,
       "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "fail",
       "lastError": "missing TRANSFER_SERVER_SEP0024 (SEP-24)"
     },
     "cowrie": {
-      "consecutiveFailures": 5,
+      "consecutiveFailures": 9,
       "degraded": true,
       "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "fail",
       "lastError": "TypeError:ECONNRESET"
     },
     "anclap": {
-      "consecutiveFailures": 20,
+      "consecutiveFailures": 24,
       "degraded": true,
       "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "fail",
@@ -59,7 +59,7 @@
       "lastError": null
     },
     "perahub": {
-      "consecutiveFailures": 43,
+      "consecutiveFailures": 46,
       "degraded": true,
       "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "fail",
