@@ -2229,6 +2229,188 @@
           "rows"
         ]
       },
+      "AllowanceVerdict": {
+        "type": "object",
+        "properties": {
+          "anchorId": {
+            "type": "string"
+          },
+          "passes": {
+            "type": "boolean",
+            "description": "True only when the record is clean, fresh and fairly priced"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "ANCHOR_UNKNOWN",
+                    "ANCHOR_UNHEALTHY",
+                    "RECORD_STALE",
+                    "PRICE_OFF_MARKET",
+                    "PRICE_UNKNOWN"
+                  ],
+                  "description": "Why the anchor does not pass"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "detail"
+              ]
+            }
+          },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "clean": {
+                "type": "boolean"
+              },
+              "fresh": {
+                "type": "boolean"
+              },
+              "fairlyPriced": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "clean",
+              "fresh",
+              "fairlyPriced"
+            ]
+          },
+          "record": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "anchorId": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "degraded",
+                  "down",
+                  "unknown"
+                ]
+              },
+              "checkedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "priceDeviationBps": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "priceCorridor": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "anchorId",
+              "status",
+              "checkedAt",
+              "priceDeviationBps",
+              "priceCorridor"
+            ]
+          },
+          "thresholds": {
+            "type": "object",
+            "properties": {
+              "maxStalenessSeconds": {
+                "type": "number"
+              },
+              "maxDeviationBps": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "maxStalenessSeconds",
+              "maxDeviationBps"
+            ]
+          },
+          "evaluatedAt": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "offchain"
+            ],
+            "description": "The verdict is computed off chain"
+          }
+        },
+        "required": [
+          "anchorId",
+          "passes",
+          "reasons",
+          "checks",
+          "record",
+          "thresholds",
+          "evaluatedAt",
+          "source"
+        ]
+      },
+      "CorridorAllowance": {
+        "type": "object",
+        "properties": {
+          "corridor": {
+            "type": "string"
+          },
+          "evaluatedAt": {
+            "type": "string"
+          },
+          "thresholds": {
+            "type": "object",
+            "properties": {
+              "maxStalenessSeconds": {
+                "type": "number"
+              },
+              "maxDeviationBps": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "maxStalenessSeconds",
+              "maxDeviationBps"
+            ]
+          },
+          "passing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllowanceVerdict"
+            }
+          },
+          "failing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllowanceVerdict"
+            }
+          }
+        },
+        "required": [
+          "corridor",
+          "evaluatedAt",
+          "thresholds",
+          "passing",
+          "failing"
+        ]
+      },
       "RecurringControl": {
         "type": "object",
         "properties": {
@@ -7191,6 +7373,85 @@
           },
           "400": {
             "description": "Invalid `tier`, `fiat` or `network` value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/anchors/passing": {
+      "get": {
+        "summary": "List the anchors on a corridor that pass the allowance check",
+        "description": "Which anchors on a corridor the cash-out allowance would let an agent pay now, best priced first, and why the others are refused. Required scope: quotes:read.",
+        "tags": [
+          "Anchors"
+        ],
+        "security": [
+          {},
+          {
+            "callerKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Corridor id, e.g. usdc-brl"
+            },
+            "required": true,
+            "description": "Corridor id, e.g. usdc-brl",
+            "name": "corridor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 604800
+            },
+            "required": false,
+            "name": "maxStalenessSeconds",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "required": false,
+            "name": "maxDeviationBps",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Passing and failing anchors with reasons",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorridorAllowance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or unknown corridor, or a threshold out of range",
             "content": {
               "application/json": {
                 "schema": {

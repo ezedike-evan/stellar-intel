@@ -382,6 +382,35 @@ export interface AdjudicationLogResponse {
   hashFormat: string;
 }
 
+export interface AllowanceVerdict {
+  anchorId: string;
+  passes: boolean;
+  reasons: {
+    code:
+      'ANCHOR_UNKNOWN' | 'ANCHOR_UNHEALTHY' | 'RECORD_STALE' | 'PRICE_OFF_MARKET' | 'PRICE_UNKNOWN';
+    detail: string;
+  }[];
+  checks: { clean: boolean; fresh: boolean; fairlyPriced: boolean };
+  record: {
+    anchorId: string;
+    status: 'ok' | 'degraded' | 'down' | 'unknown';
+    checkedAt: string | null;
+    priceDeviationBps: number | null;
+    priceCorridor: string | null;
+  } | null;
+  thresholds: { maxStalenessSeconds: number; maxDeviationBps: number };
+  evaluatedAt: string;
+  source: 'offchain';
+}
+
+export interface CorridorAllowance {
+  corridor: string;
+  evaluatedAt: string;
+  thresholds: { maxStalenessSeconds: number; maxDeviationBps: number };
+  passing: AllowanceVerdict[];
+  failing: AllowanceVerdict[];
+}
+
 /**
  * Every endpoint this SDK calls, as `METHOD path`.
  *
@@ -389,6 +418,7 @@ export interface AdjudicationLogResponse {
  * a route rename fails CI here rather than at a consumer's runtime.
  */
 export const OPERATIONS = {
+  getPassingAnchors: 'GET /api/v1/anchors/passing',
   getRates: 'GET /api/rates/{corridor}',
   submitOfframpIntent: 'POST /api/v1/intent/offramp',
   submitOnrampIntent: 'POST /api/v1/intent/onramp',
