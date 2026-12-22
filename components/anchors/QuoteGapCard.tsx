@@ -1,13 +1,7 @@
 import { clsx } from 'clsx';
 import { Card } from '@/components/ui/Card';
+import type { MarketDeviationSummary } from '@/lib/fx/deviation';
 import type { QuoteGapStats } from '@/lib/reputation/quote-gap';
-
-export interface MarketDeviationSummary {
-  sampleCount: number;
-  medianBps: number | null;
-  latestBps: number | null;
-  latestObservedAt: string | null;
-}
 
 export type QuoteGapCardProps = QuoteGapStats & {
   marketDeviation?: MarketDeviationSummary | null;
