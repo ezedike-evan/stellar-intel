@@ -1173,13 +1173,14 @@ Publishes the nightly anchor health ledger as a dated artifact. Without `date`, 
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `date` | `query` | `string` | No | Ledger date to retrieve, YYYY-MM-DD. Omit for the latest. |
+| `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
 
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor health ledger for the requested date | `application/json` | `AnchorHealthLedgerArtifact` |
-| `400` | Malformed date | `application/json` | `ApiError` |
+| `400` | Malformed date or invalid `network` value | `application/json` | `ApiError` |
 | `404` | No ledger exists on or before the requested date | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 | `502` | The ledger history could not be read | `application/json` | `ApiError` |
@@ -1190,20 +1191,21 @@ Publishes the nightly anchor health ledger as a dated artifact. Without `date`, 
 
 **Summary:** Get the anchor census  
 
-Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed anchor — routable, health-only, or merely listed — not only the anchors registered for routing. Optionally filtered to a single tier. Required scope: quotes:read.
+Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed anchor — routable, health-only, or merely listed — not only the anchors registered for routing. Optionally filtered to a single tier. The survey only covers mainnet, so `network=testnet` returns no rows. Required scope: quotes:read.
 
 #### Parameters
 
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `tier` | `query` | `"routable" | "health-only" | "listed"` | No | Restrict the response to one tier. Omit for every row. |
+| `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
 
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor census, optionally filtered by tier | `application/json` | `AnchorCensusResponse` |
-| `400` | Invalid `tier` value | `application/json` | `ApiError` |
+| `400` | Invalid `tier` or `network` value | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 
 ---
@@ -1241,14 +1243,15 @@ Returns the anchor's current health status, last-probe timestamp, and score brea
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | `path` | `string` | **Yes** | Anchor identifier (e.g. moneygram, cowrie, anclap) |
+| `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
 
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | Anchor health status | `application/json` | `AnchorHealthResponse` |
-| `400` | Invalid anchor ID | `application/json` | `ApiError` |
-| `404` | Anchor not found | `application/json` | `ApiError` |
+| `400` | Invalid anchor ID or `network` value | `application/json` | `ApiError` |
+| `404` | Anchor not found on the requested network | `application/json` | `ApiError` |
 | `429` | Rate limit exceeded | `application/json` | `object` |
 
 ---
@@ -6179,7 +6182,7 @@ SECTION: ANCHORS
 
 # Anchor Onboarding
 
-**Last reviewed:** 2026-08-29
+**Last reviewed:** 2026-11-30
 
 Listing on Stellar Intel is **carrot, not stick**: we aggregate your quotes,
 publish your track record to a public reputation oracle, and never custody user
@@ -6450,7 +6453,7 @@ Not all operators on Stellar operate fiat ramps. Many reputable operators issue 
 
 ### File layout
 
-Each listed operator has a consistent four-file layout:
+Each listed operator has a consistent four-file layout, plus its issuer accounts in a shared snapshot (see [Issuer accounts must point back](#issuer-accounts-must-point-back)):
 
 1. **`constants/listed-anchors/<id>.json`**: The metadata definition for the operator, matching the `<id>` of the file.
 2. **`constants/listed-anchors/index.ts`**: The import and registration in the `RAW` array, sorted in alphabetical order.
@@ -6493,6 +6496,20 @@ Each listed operator has a consistent four-file layout:
 | `withdrawAssets` | `string[]`          |    ✅    | Enabled withdraw asset codes from the `/info` endpoint.      |
 | `withdrawTypes`  | `string[]`          |    ✅    | Sorted union of `types` keys across enabled withdraw assets. |
 
+### Issuer accounts must point back
+
+A `stellar.toml` can name any account, so on its own it does not show that the domain issued the asset. Every listed asset, in `issuer` and `crypto-rails` listings alike, must therefore have an issuer account that points back: its on-chain `home_domain` must be one of the listing's `domains`.
+
+- **There are no exceptions.** An asset whose issuer account points elsewhere, or has no `home_domain`, is not listed.
+- **Matching is exact.** `www.example.com`, `example.com` and `assets.example.com` are three different domains, and case counts. Put the domain the account actually names in `domains`.
+- **The values are a dated snapshot.** CI makes no network calls: it reads [`tests/fixtures/listed/issuer-home-domains.json`](../tests/fixtures/listed/issuer-home-domains.json), recorded from Horizon mainnet on its `recordedAt` date. It does not notice later on-chain changes.
+
+When you add, change or remove a listing, record the values again and commit the result:
+
+```bash
+node scripts/record-listed-home-domains.mjs
+```
+
 ### Guard rules
 
 The listed registry is protected by automated tests in CI:
@@ -6506,6 +6523,9 @@ The listed registry is protected by automated tests in CI:
 2. **`fixtureMismatches`** ([`lib/stellar/listed-anchors.ts`](../lib/stellar/listed-anchors.ts), enforced in each `tests/listed.<id>.spec.ts`):
    - Compares the `assets` declared in `<id>.json` against the parsed `[[CURRENCIES]]` in `tests/fixtures/listed/<id>.toml`.
    - Rejects any missing assets, unexpected extra assets, or mismatched `anchorAssetType` / `anchorAsset` values.
+3. **`homeDomainViolations`** ([`lib/stellar/listed-anchors.ts`](../lib/stellar/listed-anchors.ts), enforced by `tests/listed-anchors.home-domain.spec.ts`):
+   - Fails any listed asset whose issuer account has no recorded `home_domain`, or one that is not in the listing's `domains`.
+   - The spec also fails if the snapshot holds an account that no listing uses.
 
 ### What is never listed
 

@@ -1,81 +1,81 @@
 {
   "thresholdNights": 3,
-  "updatedAt": "2026-12-16T00:23:36.376Z",
+  "updatedAt": "2026-12-21T11:51:06.298Z",
   "anchors": {
     "moneygram": {
-      "consecutiveFailures": 13,
+      "consecutiveFailures": 18,
       "degraded": true,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "fail",
       "lastError": "missing TRANSFER_SERVER_SEP0024 (SEP-24)"
     },
     "cowrie": {
-      "consecutiveFailures": 4,
+      "consecutiveFailures": 9,
       "degraded": true,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "fail",
-      "lastError": "TypeError:UND_ERR_CONNECT_TIMEOUT"
+      "lastError": "TypeError:ECONNRESET"
     },
     "anclap": {
-      "consecutiveFailures": 19,
+      "consecutiveFailures": 24,
       "degraded": true,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "fail",
       "lastError": "TypeError:CERT_HAS_EXPIRED"
     },
     "latamex": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "ngnc": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "ntokens": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "zeam": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "aps": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "perahub": {
-      "consecutiveFailures": 42,
+      "consecutiveFailures": 46,
       "degraded": true,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "fail",
       "lastError": "TypeError:ECONNRESET"
     },
     "clpx": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "sofizpay": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-16T00:23:36.376Z",
+      "lastCheckedAt": "2026-12-21T11:51:06.298Z",
       "lastStatus": "ok",
       "lastError": null
     }

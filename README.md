@@ -96,7 +96,7 @@ flow and the Soroban oracle wiring live in
 
 ## Getting Started
 
-**Prerequisites:** Node.js 20+, npm
+**Prerequisites:** Node.js 22+, npm
 
 ```bash
 # Clone the repository

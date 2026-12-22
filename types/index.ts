@@ -3,6 +3,9 @@
 /** Asset codes whose rate path is guarded by an opt-in deployment flag. */
 export type FeatureGatedAnchorAssetCode = 'USDT';
 
+/** The Stellar network an anchor operates on. */
+export type AnchorNetwork = 'mainnet' | 'testnet';
+
 /** A Stellar anchor that supports SEP-24 withdrawals and/or deposits. */
 export interface Anchor {
   id: string;
@@ -44,6 +47,8 @@ export interface Anchor {
   retiredNotice?: string;
   /** The public page retiredNotice is attributed to. */
   retiredSourceUrl?: string;
+  /** Network the anchor operates on. Absent means mainnet. Only constants/testnet-anchors.ts may set 'testnet'. */
+  network?: AnchorNetwork;
   /**
    * false when the anchor's own /info deposit map is empty/disabled for its asset;
    * default (undefined) means enabled.

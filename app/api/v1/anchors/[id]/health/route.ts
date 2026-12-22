@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { checkRateLimit, getClientIp } from '@/lib/api/rate-limit';
+import { parseNetworkParam } from '@/lib/api/network-param';
 import { withRequestLogger } from '@/lib/logger';
-import { getAnchorById, getAnchorHealth } from '@/lib/stellar/anchors';
+import { anchorNetwork, findAnchorAnyNetwork } from '@/constants/testnet-anchors';
+import { getAnchorHealth } from '@/lib/stellar/anchors';
 import type { AnchorHealth } from '@/lib/stellar/anchors';
+import type { AnchorNetwork } from '@/types';
 
 const STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 
 interface AnchorHealthResponse {
   anchorId: string;
+  network: AnchorNetwork;
   status: AnchorHealth['lastStatus'] | 'stale';
   consecutiveFailures: number;
   degraded: boolean;
@@ -54,11 +58,29 @@ export async function GET(
 
     const { id } = parsed.data as { id: string };
 
-    try {
-      getAnchorById(id);
-    } catch {
+    const parsedNetwork = parseNetworkParam(request.nextUrl.searchParams.get('network'));
+    if (!parsedNetwork.ok) {
+      return NextResponse.json(
+        { code: 'VALIDATION_ERROR', message: parsedNetwork.message },
+        { status: 400 }
+      );
+    }
+
+    const anchor = findAnchorAnyNetwork(id);
+    if (!anchor) {
       return NextResponse.json(
         { code: 'NOT_FOUND', message: `Unknown anchor: "${id}"` },
+        { status: 404 }
+      );
+    }
+
+    const network = anchorNetwork(anchor);
+    if (network !== parsedNetwork.network) {
+      return NextResponse.json(
+        {
+          code: 'NOT_FOUND',
+          message: `Anchor "${id}" is a ${network} anchor; pass network=${network}.`,
+        },
         { status: 404 }
       );
     }
@@ -68,6 +90,7 @@ export async function GET(
     if (!health) {
       const response: AnchorHealthResponse = {
         anchorId: id,
+        network,
         status: 'unknown',
         consecutiveFailures: 0,
         degraded: false,
@@ -92,6 +115,7 @@ export async function GET(
 
     const response: AnchorHealthResponse = {
       anchorId: id,
+      network,
       status,
       consecutiveFailures: health.consecutiveFailures,
       degraded: health.degraded,
