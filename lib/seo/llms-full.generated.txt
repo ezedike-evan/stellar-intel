@@ -1198,6 +1198,7 @@ Serves the committed anchor census (constants/anchor-census-rows.json), covering
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `tier` | `query` | `"routable" | "health-only" | "listed"` | No | Restrict the response to one tier. Omit for every row. |
+| `fiat` | `query` | `"fiat" | "crypto-only" | "unknown"` | No | Restrict to anchors by what backs their currencies. Omit for every row. |
 | `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
@@ -1205,7 +1206,7 @@ Serves the committed anchor census (constants/anchor-census-rows.json), covering
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor census, optionally filtered by tier | `application/json` | `AnchorCensusResponse` |
-| `400` | Invalid `tier` or `network` value | `application/json` | `ApiError` |
+| `400` | Invalid `tier`, `fiat` or `network` value | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 
 ---
@@ -5212,7 +5213,7 @@ through.
 | -------- | -------------------------------------------------------- | ------------------------------------ |
 | Measures | What we observed by probing                              | What happened when someone settled   |
 | Signals  | uptime, quote availability, issuer match, TOML integrity | fill rate, settlement time, slippage |
-| Source   | `probe_samples`, written every five minutes              | `outcome_log`, written on settlement |
+| Source   | `probe_samples`, written on each probe sweep             | `outcome_log`, written on settlement |
 | Needs    | nothing from the anchor or the user                      | real completed transactions          |
 | Method   | `lib/reputation/health.ts`                               | `lib/reputation/composite.ts`        |
 
@@ -5227,7 +5228,8 @@ the leaderboard response carries an explicit
 ## Probe-derived health
 
 Defined in [`lib/reputation/health.ts`](../lib/reputation/health.ts). Every
-registered anchor is probed on a five-minute clock across four signals, each
+registered anchor is probed on each sweep (target every fifteen minutes; the measured
+cadence is shown on this page) across four signals, each
 stored as a `ProbeKind` row in `probe_samples`, keyed by the anchor's probe
 domain (`serviceDomain ?? homeDomain`):
 

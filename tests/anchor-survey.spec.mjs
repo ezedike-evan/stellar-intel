@@ -923,6 +923,30 @@ describe('anchor-survey: buildCensus', () => {
     expect(census.counts).toEqual({ routable: 1, healthOnly: 1, listed: 2, excluded: 1 });
   });
 
+  it('carries capabilities and fiat into a row, with defaults when absent', () => {
+    const base = { reachable: true, sep6: false, sep24: false, sep31: false, rails: {} };
+    const { rows } = buildCensus(
+      [
+        {
+          ...base,
+          domain: 'a.example',
+          capabilities: { sep45: true },
+          fiat: 'fiat',
+          fiatAssets: ['EUR'],
+        },
+        { ...base, domain: 'b.example' },
+      ],
+      [],
+      GENERATED_AT
+    );
+    expect(rows[0]).toMatchObject({
+      capabilities: { sep45: true },
+      fiat: 'fiat',
+      fiatAssets: ['EUR'],
+    });
+    expect(rows[1]).toMatchObject({ capabilities: null, fiat: 'unknown', fiatAssets: [] });
+  });
+
   it('sorts rows by tier then domain', () => {
     const census = buildCensus(RESULTS, REGISTRY, GENERATED_AT);
     expect(census.rows.map((r) => r.tier)).toEqual(['routable', 'health-only', 'listed', 'listed']);
