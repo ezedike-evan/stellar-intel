@@ -61,6 +61,8 @@ describe('StaleLedgerBanner', () => {
 
     const banner = screen.getByTestId('stale-ledger-banner');
     expect(banner.className).toContain('border-status-unknown/40');
-    expect(screen.getByText('Health data may be out of date').className).toContain('text-status-unknown');
+    expect(screen.getByText('Health data may be out of date').className).toContain(
+      'text-status-unknown'
+    );
   });
 });
