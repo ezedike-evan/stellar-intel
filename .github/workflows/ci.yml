@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['20', '22']
+        node: ['22', '24']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -70,6 +70,11 @@ jobs:
           git diff --exit-code -- lib/seo/llms-full.generated.txt \
             || { echo "::error::lib/seo/llms-full.generated.txt is stale — run 'npm run emit-llms-full' and commit the result"; exit 1; }
 
+      # The README's fleet sentence is rendered from constants/anchors.ts between
+      # <!-- fleet:start --> and <!-- fleet:end -->, so the count cannot drift (#2519).
+      - name: README fleet numbers are in sync
+        run: npm run emit-readme-fleet -- --check
+
       - name: Unit tests (vitest)
         run: npm run test -- --reporter=default --coverage
 
@@ -91,19 +96,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '20'
+          node-version: '22'
       - name: Anchor registry ⊆ transfer-capable set
         run: npm run check:registry
 
   build:
-    name: build (node 20)
+    name: build (node 22)
     needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
       - run: npm ci
       - run: npm run build

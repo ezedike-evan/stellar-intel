@@ -1,0 +1,30 @@
+{
+  "_source": {
+    "html-toml": "A stellar.toml URL that serves an HTML page. The probeError is the SDK resolver's parse message for it; NGNC's TOML was filed under this failure (see the classifyFailure comment in lib/reputation/probe.ts). The nightly validator does not parse TOML, so it sees this as a 200.",
+    "expired-cert": "anclap, recorded in constants/anchor-health.json history as TypeError:CERT_HAS_EXPIRED. The probeError is the message Node's TLS layer gives for an expired certificate; the nightly stub reproduces fetch's TypeError with cause.code CERT_HAS_EXPIRED.",
+    "timeout": "An anchor that does not answer. The probeError is the client timeout message used by the SDK resolver; the nightly validator aborts the request and records AbortError.",
+    "http-403": "An anchor that refuses the probe, recorded in constants/anchor-health.json history as HTTP 403. The probeError is the SDK resolver's message for a 403 response."
+  },
+  "failures": [
+    {
+      "name": "html-toml",
+      "probeError": "stellar.toml is invalid - Parsing error on line 1, column 1: Unexpected character: \"<\"",
+      "fetch": { "kind": "body", "file": "html-toml.html" }
+    },
+    {
+      "name": "expired-cert",
+      "probeError": "certificate has expired",
+      "fetch": { "kind": "throw", "name": "TypeError", "causeCode": "CERT_HAS_EXPIRED" }
+    },
+    {
+      "name": "timeout",
+      "probeError": "timeout of 30000ms exceeded",
+      "fetch": { "kind": "throw", "name": "AbortError" }
+    },
+    {
+      "name": "http-403",
+      "probeError": "Request failed with status code 403",
+      "fetch": { "kind": "status", "status": 403 }
+    }
+  ]
+}

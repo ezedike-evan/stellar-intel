@@ -202,6 +202,22 @@ describe('StellarIntelClient — requests', () => {
     expect(fetchMock.mock.calls[0]![0]).toBe('https://api.test/api/v1/anchors/a%2Fb/health');
   });
 
+  it('builds the badge URL without making a request', () => {
+    const fetchMock = vi.fn();
+    const client = new StellarIntelClient({
+      baseUrl: 'https://example.test',
+      fetch: fetchMock as never,
+    });
+
+    expect(client.anchorBadgeUrl('cowrie')).toBe(
+      'https://example.test/api/v1/anchors/cowrie/badge.svg'
+    );
+    expect(client.anchorBadgeUrl('a/b')).toBe(
+      'https://example.test/api/v1/anchors/a%2Fb/badge.svg'
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('builds the price-history path with its optional corridor and days', async () => {
     const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
       jsonResponse(200, { anchorId: 'a/b', corridor: 'usdc-ngn', points: [] })
@@ -216,6 +232,29 @@ describe('StellarIntelClient — requests', () => {
     expect(fetchMock.mock.calls[0]![0]).toBe(
       'https://api.test/api/v1/anchors/a%2Fb/price-history?corridor=usdc-ngn&days=30'
     );
+  });
+
+  it('reads a corridor reference rate from its own path', async () => {
+    const reference = {
+      corridor: 'usdc-brl',
+      sellAsset: 'stellar:USDC:G',
+      fiat: 'BRL',
+      price: 5.4,
+      source: 'fx',
+      detail: 'USDC treated as 1 USD × open.er-api USD→BRL',
+      fetchedAt: '2026-12-17T10:00:00.000Z',
+    };
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+      jsonResponse(200, reference)
+    );
+
+    const out = await makeClient(fetchMock as never).getCorridorReference('usdc-brl');
+
+    expect(out).toEqual(reference);
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      'https://api.test/api/v1/corridors/usdc-brl/reference'
+    );
+    expect((fetchMock.mock.calls[0]![1] as RequestInit).method).toBe('GET');
   });
 
   it('strips a trailing slash from baseUrl', async () => {

@@ -1,31 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img"
-  aria-label="Stellar Intel icon">
-  <defs>
-    <linearGradient id="fi-accent" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0"   stop-color="#7c5cff"/>
-      <stop offset="1"   stop-color="#3ad29f"/>
-    </linearGradient>
-    <style>
-      .fi-bg { fill: #ffffff; }
-      @media (prefers-color-scheme: dark) {
-        .fi-bg { fill: #000000; }
-      }
-      :root.dark .fi-bg, .dark .fi-bg { fill: #000000; }
-    </style>
-  </defs>
-
-  <!-- Rounded background square -->
-  <rect width="32" height="32" rx="6" class="fi-bg"/>
-
-  <!--
-    Brand mark: three squares in a vertical column.
-    Each square: 10×10 px, 2 px gap between them.
-    Total column height: 10 + 2 + 10 + 2 + 10 = 34 — centred in 32 px
-    vertically: y_start = (32 - 34) / 2 = -1 → clip, so use 8 px squares:
-    8 + 2 + 8 + 2 + 8 = 28. y_start = (32 - 28) / 2 = 2.
-    Horizontally centred: x = (32 - 8) / 2 = 12.
-  -->
-  <rect x="12" y="2"  width="8" height="8" rx="2"   fill="url(#fi-accent)"/>
-  <rect x="12" y="12" width="8" height="8" rx="2"   fill="url(#fi-accent)" opacity="0.75"/>
-  <rect x="12" y="22" width="8" height="8" rx="2"   fill="url(#fi-accent)" opacity="0.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -10 540 540" role="img" aria-label="Stellar Intel icon">
+  <!-- Stellar Intel favicon: the anchor whose lifted ring makes an "i". The chain S is left out because it turns to noise below 48px; the full mark is public/brand/mark.svg.
+       Regenerate the raster icons with `npm run emit-icons` after editing. -->
+  <rect x="-14" y="-10" width="540" height="540" rx="110" fill="#0b1020"/>
+  <g fill="#eef1ff" stroke="#eef1ff"><circle cx="256" cy="72" r="34" fill="none" stroke="#eef1ff" stroke-width="22"/><path d="M156 352 A104 104 0 0 0 356 352" fill="none" stroke-width="40" stroke-linecap="butt"/><g stroke="none"><rect x="231" y="140" width="50" height="292" rx="25"/><path d="M132 292 L192 356 L120 372 Z"/><path d="M380 292 L320 356 L392 372 Z"/></g></g>
 </svg>

@@ -7,6 +7,13 @@ import type { OnrampIntent } from '@/lib/intent/onramp-schema';
 import type { DepositRate, DepositRateComparison } from '@/types';
 import type { DepositPreflight } from '@/lib/stellar/horizon';
 
+// Route through real anchors without depending on last night's health ledger.
+vi.mock('@/constants/anchor-health.json', async (importOriginal) => ({
+  default: (await import('@/tests/fixtures/healthy-anchor-ledger')).healthyLedger(
+    ((await importOriginal()) as { default: unknown }).default
+  ),
+}));
+
 const DESTINATION = Keypair.random().publicKey();
 const ISSUER = Keypair.random().publicKey();
 const ASSET = `stellar:USDC:${ISSUER}`;

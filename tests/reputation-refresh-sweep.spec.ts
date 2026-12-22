@@ -14,8 +14,8 @@ import { NextRequest, NextResponse } from 'next/server';
 const mocks = vi.hoisted(() => ({
   checkCronAuth: vi.fn(),
   checkDurableStore: vi.fn(),
-  acquireLock: vi.fn(),
-  releaseLock: vi.fn(),
+  acquireLease: vi.fn(),
+  releaseLease: vi.fn(),
   getReputationStore: vi.fn(),
   probeAllAnchors: vi.fn(),
   probeAllAnchorQuotes: vi.fn(),
@@ -29,8 +29,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/api/cron-auth', () => ({ checkCronAuth: mocks.checkCronAuth }));
 vi.mock('@/lib/api/store-guard', () => ({ checkDurableStore: mocks.checkDurableStore }));
 vi.mock('@/lib/reputation/lock', () => ({
-  acquireLock: mocks.acquireLock,
-  releaseLock: mocks.releaseLock,
+  acquireLease: mocks.acquireLease,
+  releaseLease: mocks.releaseLease,
 }));
 vi.mock('@/lib/reputation/store', () => ({ getReputationStore: mocks.getReputationStore }));
 vi.mock('@/lib/reputation/probe', async (importOriginal) => {
@@ -47,7 +47,7 @@ vi.mock('@/lib/reputation/probe', async (importOriginal) => {
   };
 });
 
-import { POST } from '@/app/api/reputation/refresh/route';
+import { POST, maxDuration } from '@/app/api/reputation/refresh/route';
 import { DurableProbeStore } from '@/lib/reputation/probe';
 import { ANCHORS } from '@/constants/anchors';
 
@@ -64,8 +64,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.checkCronAuth.mockReturnValue(null);
   mocks.checkDurableStore.mockReturnValue(null);
-  mocks.acquireLock.mockResolvedValue(true);
-  mocks.releaseLock.mockResolvedValue(undefined);
+  mocks.acquireLease.mockResolvedValue({ ok: true, lease: { key: 'k', token: 't', expiresAt: 0 } });
+  mocks.releaseLease.mockResolvedValue(undefined);
   mocks.getReputationStore.mockReturnValue({
     recordProbeSample: vi.fn().mockResolvedValue(undefined),
   });
@@ -164,7 +164,7 @@ describe('POST /api/reputation/refresh probe sweep', () => {
 
     expect(res.status).toBe(401);
     expect(mocks.probeAllAnchorSep31).not.toHaveBeenCalled();
-    expect(mocks.acquireLock).not.toHaveBeenCalled();
+    expect(mocks.acquireLease).not.toHaveBeenCalled();
   });
 
   it('short-circuits when no durable store is configured', async () => {
@@ -179,17 +179,51 @@ describe('POST /api/reputation/refresh probe sweep', () => {
   });
 
   it('returns 409 without probing when the lock is held', async () => {
-    mocks.acquireLock.mockResolvedValue(false);
+    mocks.acquireLease.mockResolvedValue({ ok: false, reason: 'held' });
 
     const res = await POST(makeRequest());
 
     expect(res.status).toBe(409);
     expect(mocks.probeAllAnchorSep31).not.toHaveBeenCalled();
-    expect(mocks.releaseLock).not.toHaveBeenCalled();
+    expect(mocks.releaseLease).not.toHaveBeenCalled();
   });
 
-  it('releases the lock after a successful sweep', async () => {
+  it('refuses with 503 LOCK_UNAVAILABLE, without probing, when the lock backend errors', async () => {
+    mocks.acquireLease.mockResolvedValue({ ok: false, reason: 'backend-error' });
+
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({
+      error: 'Lock backend unavailable',
+      code: 'LOCK_UNAVAILABLE',
+    });
+    expect(mocks.probeAllAnchorSep31).not.toHaveBeenCalled();
+    expect(mocks.releaseLease).not.toHaveBeenCalled();
+  });
+
+  it('asks for a lease that outlives the function', async () => {
     await POST(makeRequest());
-    expect(mocks.releaseLock).toHaveBeenCalledWith('reputation-refresh');
+
+    const [key, ttlMs] = mocks.acquireLease.mock.calls[0] as [string, number];
+    expect(key).toBe('reputation-refresh');
+    expect(ttlMs).toBe((maxDuration + 60) * 1000);
+  });
+
+  it('releases its own lease after a successful sweep', async () => {
+    const lease = { key: 'reputation-refresh', token: 'mine', expiresAt: 1 };
+    mocks.acquireLease.mockResolvedValue({ ok: true, lease });
+
+    await POST(makeRequest());
+
+    expect(mocks.releaseLease).toHaveBeenCalledWith(lease);
+  });
+
+  it('releases its lease when the sweep throws', async () => {
+    mocks.probeAllAnchors.mockRejectedValue(new Error('boom'));
+
+    await POST(makeRequest()).catch(() => undefined);
+
+    expect(mocks.releaseLease).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { WifiOff, X } from 'lucide-react';
 
 export function OfflineBar() {
-  const [offline, setOffline] = useState(() =>
-    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  // Node 21+ has a `navigator` without `onLine`, so only an explicit false means offline.
+  const [offline, setOffline] = useState(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false
   );
   const [dismissed, setDismissed] = useState(false);
 
