@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
 import census from '@/constants/anchor-census-rows.json';
+import { ANCHORS } from '@/constants/anchors';
+import { LISTED_ANCHORS } from '@/constants/listed-anchors';
+import type { AnchorCensus } from '@/types';
 
 // #1322 (ANC054) — the committed census file must always satisfy the
 // `AnchorCensus` shape from types/index.ts, even before the re-crawl workflow
@@ -46,9 +49,51 @@ describe('constants/anchor-census-rows.json', () => {
     expect(() => AnchorCensusSchema.parse(census)).not.toThrow();
   });
 
-  it('is committed empty, pending the first re-crawl', () => {
-    expect(census.generatedAt).toBeNull();
-    expect(census.rows).toEqual([]);
-    expect(census.counts).toEqual({ routable: 0, healthOnly: 0, listed: 0, excluded: 0 });
+  // These hold for the empty file and for a surveyed one, so a hand edit or a
+  // partial regeneration cannot ship inconsistent counts or dangling ids.
+  const data = census as AnchorCensus;
+
+  it('dates every row no later than the census', () => {
+    if (data.rows.length === 0) return;
+    expect(Number.isNaN(Date.parse(data.generatedAt ?? ''))).toBe(false);
+    for (const row of data.rows) {
+      expect(Date.parse(row.checkedAt)).toBeLessThanOrEqual(Date.parse(data.generatedAt!));
+    }
+  });
+
+  it('counts its rows by tier', () => {
+    const count = (tier: string) => data.rows.filter((row) => row.tier === tier).length;
+    expect(data.counts.routable).toBe(count('routable'));
+    expect(data.counts.healthOnly).toBe(count('health-only'));
+    expect(data.counts.listed).toBe(count('listed'));
+    expect(Number.isInteger(data.counts.excluded) && data.counts.excluded >= 0).toBe(true);
+  });
+
+  it('lists each domain once, in lower case', () => {
+    const domains = data.rows.map((row) => row.domain);
+    expect(domains).toEqual(domains.map((d) => d.toLowerCase()));
+    expect(new Set(domains).size).toBe(domains.length);
+  });
+
+  it('points only at anchors that exist', () => {
+    const registered = data.rows.flatMap((row) => row.registeredAnchorId ?? []);
+    expect(new Set(registered).size).toBe(registered.length);
+    for (const row of data.rows) {
+      if (row.registeredAnchorId) {
+        const anchor = ANCHORS.find((a) => a.id === row.registeredAnchorId);
+        expect([anchor?.homeDomain, anchor?.serviceDomain]).toContain(row.domain);
+      }
+      if (row.listedAnchorId) {
+        expect(LISTED_ANCHORS.map((l) => l.id)).toContain(row.listedAnchorId);
+      }
+      expect(Boolean(row.listedKind)).toBe(Boolean(row.listedAnchorId));
+    }
+  });
+
+  it('calls a row routable only with a registered anchor and a withdraw rail', () => {
+    for (const row of data.rows.filter((r) => r.tier === 'routable')) {
+      expect(row.registeredAnchorId).toBeTruthy();
+      expect(row.seps.sep6 || row.seps.sep24).toBe(true);
+    }
   });
 });
