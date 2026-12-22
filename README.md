@@ -53,7 +53,7 @@ Nobody publishes the answers. An anchor's `stellar.toml` says what it supports;
 it does not say whether that was true this morning. Stellar Intel answers the
 third question directly and the first two as the data allows.
 
-1. **The record.** <!-- fleet:start -->**11 registered anchors** across 16 corridors in 11 countries, probed every five minutes across four signals — uptime, quote availability, issuer mismatch, TOML integrity.<!-- fleet:end --> Samples accumulate; the scoring method is published in
+1. **The record.** <!-- fleet:start -->**11 registered anchors** across 14 corridors in 10 countries, probed every five minutes across four signals — uptime, quote availability, issuer mismatch, TOML integrity.<!-- fleet:end --> Samples accumulate; the scoring method is published in
    [`docs/ANCHOR_REPUTATION.md`](docs/ANCHOR_REPUTATION.md), and small samples
    are labelled as small rather than averaged into confidence they have not
    earned.
