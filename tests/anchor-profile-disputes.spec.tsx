@@ -8,6 +8,7 @@ function profile(disputes: PublicDisputeItem[]): AnchorProfileData {
     id: 'moneygram',
     name: 'MoneyGram',
     homeDomain: 'stellar.moneygram.com',
+    role: 'routable',
     score: null,
     sampleSize: 0,
     corridors: [],

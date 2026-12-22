@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { STELLAR_EXPERT_URL } from '@/constants';
+import { STELLAR_EXPERT_URL, ANCHOR_ROLE_DESCRIPTIONS } from '@/constants';
+import type { AnchorRole } from '@/constants/anchors';
+import { AnchorRoleBadge } from '@/components/anchors/AnchorRoleBadge';
 import type { Bucket } from '@/lib/reputation/buckets';
 import type { PublicDisputeItem } from '@/lib/reputation/disputes';
 import type { AnchorRefundStats } from '@/lib/refunds/anchor-stats';
@@ -16,6 +18,7 @@ export interface AnchorProfileData {
   id: string;
   name: string;
   homeDomain: string;
+  role: AnchorRole;
   score: number | null;
   sampleSize: number;
   corridors: CorridorItem[];
@@ -64,6 +67,12 @@ export function AnchorProfile({
         <p className="text-xs uppercase tracking-[0.2em] text-fg-muted">Anchor Profile</p>
         <h1 className="mt-2 text-3xl font-semibold text-primary-text">{data.name}</h1>
         <p className="mt-1 text-sm text-fg-muted">{data.homeDomain}</p>
+        {data.role && (
+          <>
+            <AnchorRoleBadge role={data.role} className="mt-2" />
+            <p className="mt-2 text-sm text-fg-muted">{ANCHOR_ROLE_DESCRIPTIONS[data.role]}</p>
+          </>
+        )}
       </header>
 
       {notice}

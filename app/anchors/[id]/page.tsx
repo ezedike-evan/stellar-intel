@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { ANCHORS, CORRIDORS } from '@/constants';
+import { ANCHORS, CORRIDORS, anchorRole } from '@/constants';
 import { buildScorecards, mapOutcomeRows } from '@/lib/reputation/aggregate';
 import { getHistoryBuckets } from '@/lib/reputation/buckets';
 import { computeQuoteGapStats } from '@/lib/reputation/quote-gap';
@@ -8,11 +8,13 @@ import { getDisputeStore, toPublicDisputeItems } from '@/lib/reputation/disputes
 import { getRefundStore } from '@/lib/refunds/store';
 import { computeAnchorRefundStats, type AnchorRefundStats } from '@/lib/refunds/anchor-stats';
 import { getReputationStore, ReputationStoreUnavailableError } from '@/lib/reputation/store';
+import { loadStatusTimeline } from '@/lib/reputation/status-timeline';
 import { AnchorProfile, type AnchorProfileData } from '@/components/offramp/AnchorProfile';
 import { ScorecardCard } from '@/components/offramp/ScorecardCard';
 import { QuoteGapCard } from '@/components/anchors/QuoteGapCard';
 import { RetiredWithdrawalNotice } from '@/components/anchors/RetiredWithdrawalNotice';
 import { ExecutionSlaCard } from '@/components/anchors/ExecutionSlaCard';
+import { StatusTimeline } from '@/components/anchors/StatusTimeline';
 import { buildExecutionSlaReport } from '@/lib/reputation/execution-sla';
 import { flags } from '@/lib/flags';
 
@@ -79,6 +81,18 @@ async function loadAnchorRows(anchorId: string) {
   }
 }
 
+async function loadAnchorTimeline(domain: string) {
+  try {
+    return await loadStatusTimeline(getReputationStore(), domain);
+  } catch (error) {
+    if (error instanceof ReputationStoreUnavailableError) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
 export const revalidate = 300;
 
 export function generateStaticParams(): Array<{ id: string }> {
@@ -95,6 +109,7 @@ export default async function AnchorDetailPage({
   if (!anchor) notFound();
 
   const rows = await loadAnchorRows(anchor.id);
+  const timeline = await loadAnchorTimeline(anchor.serviceDomain ?? anchor.homeDomain);
   const outcomeRows = mapOutcomeRows(rows);
   const history = getHistoryBuckets(anchor.id, '30d', outcomeRows);
 
@@ -138,6 +153,7 @@ export default async function AnchorDetailPage({
     id: anchor.id,
     name: anchor.name,
     homeDomain: anchor.homeDomain,
+    role: anchorRole(anchor),
     score,
     sampleSize: scorecards[30].state === 'ok' ? scorecards[30].sampleSize : rows.length,
     corridors: anchor.corridors
@@ -165,6 +181,7 @@ export default async function AnchorDetailPage({
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8">
       <AnchorProfile data={profileData} notice={<RetiredWithdrawalNotice anchor={anchor} />} />
+      <StatusTimeline days={timeline} />
       <ScorecardCard
         anchorId={anchor.id}
         window="30d"
