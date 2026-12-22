@@ -129,7 +129,6 @@ function latestTimestamp(a: string | null, b: string | null): string | null {
 
 /**
  * Loads health, freshness, and worst-absolute market deviation for a registered anchor.
- * Reads `AnchorRate.marketDeviationBps` once #2463 adds it to `resolveCorridorRates`.
  */
 export async function loadAllowanceRecord(
   anchorId: string,
@@ -188,9 +187,7 @@ export async function loadAllowanceRecord(
   for (const corridorId of corridors) {
     try {
       const comparison = await resolveRates(corridorId, ALLOWANCE_QUOTE_AMOUNT);
-      const quote = comparison.rates.find((r) => r.anchorId === anchor.id) as
-        (RateComparison['rates'][number] & { marketDeviationBps?: number | null }) | undefined;
-      const bps = quote?.marketDeviationBps;
+      const bps = comparison.rates.find((r) => r.anchorId === anchor.id)?.marketDeviationBps;
       if (typeof bps === 'number' && Number.isFinite(bps)) {
         if (worstDeviationBps === null || Math.abs(bps) > Math.abs(worstDeviationBps)) {
           worstDeviationBps = bps;
