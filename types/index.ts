@@ -38,6 +38,11 @@ export interface Anchor {
    */
   sep31Corridors?: string[];
   /**
+   * Watch-only (health-only tier): probed, scored and shown, never quoted or routed.
+   * Requires `corridors: []` and no `unverifiedCorridors`.
+   */
+  watchOnly?: true;
+  /**
    * corridors this anchor served and is now switched off on. Never quoted, routed or
    * started; kept so records already made on them still resolve. Must NOT also appear
    * in corridors, and needs retiredNotice and retiredSourceUrl.

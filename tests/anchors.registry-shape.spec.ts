@@ -105,3 +105,30 @@ describe('Anchor registry shape', () => {
     });
   });
 });
+
+describe('watch-only shape rules (#2416)', () => {
+  const corridors: Corridor[] = [CORRIDORS[0]!];
+  const base: Anchor = {
+    id: 'watched',
+    name: 'Watched',
+    homeDomain: 'watched.example',
+    corridors: [],
+    assetCode: 'USDC',
+    assetIssuer: 'G'.padEnd(56, 'A'),
+    watchOnly: true,
+  };
+
+  it('accepts a watched anchor with no corridors', () => {
+    expect(registryShapeViolations([base], corridors)).toEqual([]);
+  });
+
+  it('rejects corridors and unverifiedCorridors on a watched anchor', () => {
+    const id = corridors[0]!.id;
+    const violations = registryShapeViolations(
+      [{ ...base, corridors: [id], unverifiedCorridors: [id] }],
+      corridors
+    );
+    expect(violations).toContain('watched: watchOnly anchor must have no corridors');
+    expect(violations).toContain('watched: watchOnly anchor must have no unverifiedCorridors');
+  });
+});
