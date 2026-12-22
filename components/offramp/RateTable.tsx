@@ -103,7 +103,7 @@ export function RateTable({
   // meaningful (and only shown) when there are at least two comparable rates.
   const savingsVsWorst = useMemo(() => {
     const available = (rates?.rates ?? []).filter(
-      (r) => r.source !== 'unavailable' && r.totalReceived !== null
+      (r) => r.source !== 'unavailable' && r.totalReceived !== null && r.offMarket !== true
     );
     if (available.length < 2) return null;
 
@@ -341,6 +341,22 @@ export function RateTable({
                             }
                           >
                             <Badge variant="warning">Unverified payout</Badge>
+                          </Tooltip>
+                        )}
+                        {rate.offMarket && (
+                          <Tooltip
+                            content={
+                              <span>
+                                This quote is{' '}
+                                {Math.abs((rate.marketDeviationBps ?? 0) / 100).toFixed(1)}%{' '}
+                                {(rate.marketDeviationBps ?? 0) < 0 ? 'below' : 'above'} the market
+                                rate. It is probably a pricing error at the anchor, so it is not
+                                ranked as the best rate. Confirm the amount in the anchor&apos;s own
+                                flow before sending.
+                              </span>
+                            }
+                          >
+                            <Badge variant="danger">Off market</Badge>
                           </Tooltip>
                         )}
                         {isBest && (

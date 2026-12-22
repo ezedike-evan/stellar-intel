@@ -187,6 +187,12 @@ export interface AnchorRate {
    * live /info; see Anchor.unverifiedCorridors.
    */
   unverifiedPayout?: boolean;
+  /** Signed bps of `exchangeRate` against the reference mid; absent when none was available. */
+  marketDeviationBps?: number;
+  /** Fiat per unit of the sold asset used as that reference. */
+  marketReferenceRate?: number;
+  /** True when the quote is too far from the reference to be trusted; see `isOffMarket`. */
+  offMarket?: boolean;
   /** Reference source for indicative estimates ('fx' for fiat peg, 'sdex+fx' for SDEX mid converted via FX). */
   referenceSource?: 'fx' | 'sdex+fx';
   /** Human-readable explanation of how the reference price was derived. */
