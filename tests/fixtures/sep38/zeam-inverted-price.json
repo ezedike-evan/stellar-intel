@@ -1,0 +1,17 @@
+{
+  "_source": "Zeam GET /price, sell 100 USDC for BRL, captured 2026-11-30",
+  "request": {
+    "sell_asset": "stellar:USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+    "buy_asset": "iso4217:BRL",
+    "sell_amount": "100",
+    "context": "sep6"
+  },
+  "response": {
+    "total_price": "0.18",
+    "price": "0.17",
+    "sell_amount": "100",
+    "buy_amount": "17",
+    "fee": { "total": "1.00", "asset": "iso4217:BRL" }
+  },
+  "referenceMid": 5.8
+}
