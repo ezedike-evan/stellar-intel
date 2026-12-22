@@ -13,16 +13,29 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback } from 'react';
 import Link from 'next/link';
-import { ANCHORS, CORRIDORS } from '@/constants';
+import { ANCHORS, CORRIDORS, roleCounts } from '@/constants';
+import { getLiveCorridors } from '@/lib/stellar/anchors';
 import { AnchorCard } from '@/components/anchors/AnchorCard';
 import { Leaderboard } from '@/components/offramp/Leaderboard';
+
+// Only corridors a working anchor serves today, so the default view is never
+// an empty table. The health ledger is bundled at build time, so this is fixed
+// per deploy. A shared link to any other corridor still opens it.
+const LIVE_CORRIDORS = getLiveCorridors();
 
 function AnchorsContentInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const liveCorridors = LIVE_CORRIDORS;
   const corridorParam = searchParams.get('corridor');
-  const activeCorridor = CORRIDORS.find((c) => c.id === corridorParam) ?? CORRIDORS[0];
+  const activeCorridor =
+    CORRIDORS.find((c) => c.id === corridorParam) ??
+    liveCorridors.find((c) => c.id === 'usdc-brl') ??
+    liveCorridors[0];
+  const filterCorridors = liveCorridors.some((c) => c.id === activeCorridor?.id)
+    ? liveCorridors
+    : [...(activeCorridor ? [activeCorridor] : []), ...liveCorridors];
 
   const selectCorridor = useCallback(
     (id: string) => {
@@ -33,9 +46,11 @@ function AnchorsContentInner() {
     [router, searchParams]
   );
 
-  // CORRIDORS is a non-empty constant, so this never triggers — it narrows
+  // getLiveCorridors() is never empty, so this never triggers — it narrows
   // `activeCorridor` from `Corridor | undefined` to `Corridor` for the type checker.
   if (!activeCorridor) return null;
+
+  const { watched, routable } = roleCounts(ANCHORS);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
@@ -46,13 +61,11 @@ function AnchorsContentInner() {
           performed on the corridors it is registered for.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-          {/* Was a green "N live anchors" pill. Nothing on this page establishes
-              that an anchor is live — that is what the probe record decides, and
-              a registered anchor with no successful probe is exactly the case
-              this product exists to surface. "Registered" is the claim the
-              registry can actually support. */}
+          {/* The registry can support watched/routable counts: watched anchors are
+              probed and recorded; routable anchors also serve at least one corridor
+              over SEP-6 or SEP-24. */}
           <p className="text-fg-muted font-mono text-xs tracking-wide">
-            {ANCHORS.length} registered
+            {watched} watched · {routable} routable
           </p>
           <Link
             href="/anchors/standings"
@@ -88,8 +101,9 @@ function AnchorsContentInner() {
           Corridor leaderboard
         </h2>
         <p className="text-secondary-text measure mt-4 text-base">
-          Ranked on a $100 USDC reference amount, refreshed every 30 seconds. An anchor that does
-          not answer is listed as unavailable rather than dropped.
+          Ranked on a $100 USDC reference amount, refreshed every 30 seconds. Only anchors that
+          answer with a quote are ranked; one that does not answer is left out of the table, and
+          corridors with no working anchor are not listed.
         </p>
 
         {/* Corridor filter. Square controls, not pills — and the selected one is
@@ -100,7 +114,7 @@ function AnchorsContentInner() {
           role="group"
           aria-label="Filter leaderboard by corridor"
         >
-          {CORRIDORS.map((corridor) => {
+          {filterCorridors.map((corridor) => {
             const selected = corridor.id === activeCorridor.id;
             return (
               <button

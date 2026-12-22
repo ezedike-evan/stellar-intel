@@ -276,6 +276,14 @@
             "type": "string",
             "description": "Unique anchor identifier"
           },
+          "network": {
+            "type": "string",
+            "enum": [
+              "mainnet",
+              "testnet"
+            ],
+            "description": "Network the anchor operates on. Records about mainnet anchors and testnet anchors are never mixed."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -319,6 +327,7 @@
         },
         "required": [
           "anchorId",
+          "network",
           "status",
           "consecutiveFailures",
           "degraded",
@@ -1817,12 +1826,66 @@
           "unsignedChangeTrustXdr"
         ]
       },
+      "CorridorReference": {
+        "type": "object",
+        "properties": {
+          "corridor": {
+            "type": "string",
+            "description": "Corridor identifier (e.g. usdc-brl)"
+          },
+          "sellAsset": {
+            "type": "string",
+            "description": "SEP-38 identifier of the corridor's sold asset"
+          },
+          "fiat": {
+            "type": "string",
+            "description": "ISO 4217 code of the payout currency"
+          },
+          "price": {
+            "type": "number",
+            "description": "Fiat units per 1 unit of the corridor's sold asset"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "fx",
+              "sdex+fx"
+            ],
+            "description": "fx = a fiat reference rate; sdex+fx = a Stellar order-book mid converted with it"
+          },
+          "detail": {
+            "type": "string",
+            "description": "How the price was derived, in words"
+          },
+          "fetchedAt": {
+            "type": "string",
+            "description": "When the reference was read (ISO 8601)"
+          }
+        },
+        "required": [
+          "corridor",
+          "sellAsset",
+          "fiat",
+          "price",
+          "source",
+          "detail",
+          "fetchedAt"
+        ]
+      },
       "AnchorHealthLedgerArtifact": {
         "type": "object",
         "properties": {
+          "network": {
+            "type": "string",
+            "enum": [
+              "mainnet",
+              "testnet"
+            ],
+            "description": "Network the anchor operates on. Records about mainnet anchors and testnet anchors are never mixed."
+          },
           "version": {
             "type": "string",
-            "description": "The YYYY-MM-DD this ledger describes, taken from its own updatedAt. Two responses with the same version carry the same ledger."
+            "description": "The YYYY-MM-DD this ledger describes, taken from its own updatedAt. Two responses with the same version and network carry the same ledger."
           },
           "requestedDate": {
             "type": [
@@ -1907,10 +1970,11 @@
               "updatedAt",
               "anchors"
             ],
-            "description": "The ledger itself, verbatim from constants/anchor-health.json"
+            "description": "The ledger from constants/anchor-health.json, with anchors limited to the requested network"
           }
         },
         "required": [
+          "network",
           "version",
           "requestedDate",
           "source",
@@ -1923,6 +1987,14 @@
         "properties": {
           "domain": {
             "type": "string"
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "mainnet",
+              "testnet"
+            ],
+            "description": "Network the anchor operates on. Records about mainnet anchors and testnet anchors are never mixed."
           },
           "tier": {
             "type": "string",
@@ -1996,6 +2068,7 @@
         },
         "required": [
           "domain",
+          "network",
           "tier",
           "seps",
           "withdrawAssets",
@@ -2014,6 +2087,14 @@
               "string",
               "null"
             ]
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "mainnet",
+              "testnet"
+            ],
+            "description": "Network the anchor operates on. Records about mainnet anchors and testnet anchors are never mixed."
           },
           "counts": {
             "type": "object",
@@ -2047,6 +2128,7 @@
         },
         "required": [
           "generatedAt",
+          "network",
           "counts",
           "rows"
         ]
@@ -3535,6 +3617,20 @@
             "description": "Anchor identifier (e.g. moneygram, cowrie, anclap)",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mainnet",
+                "testnet"
+              ],
+              "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it."
+            },
+            "required": false,
+            "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it.",
+            "name": "network",
+            "in": "query"
           }
         ],
         "responses": {
@@ -3549,7 +3645,7 @@
             }
           },
           "400": {
-            "description": "Invalid anchor ID",
+            "description": "Invalid anchor ID or `network` value",
             "content": {
               "application/json": {
                 "schema": {
@@ -3559,7 +3655,7 @@
             }
           },
           "404": {
-            "description": "Anchor not found",
+            "description": "Anchor not found on the requested network",
             "content": {
               "application/json": {
                 "schema": {
@@ -3586,6 +3682,63 @@
                     "error",
                     "retryAfter"
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/anchors/{id}/badge.svg": {
+      "get": {
+        "summary": "Embeddable anchor status badge (SVG)",
+        "description": "A small SVG badge with the anchor name, its status and the date of the last check, for an anchor or wallet to show on its own page or README. Status is `working` (last nightly check passed and is under 48 hours old), `degraded` (last check failed), `down` (the anchor is flagged degraded after repeated failures) or `unknown` (no entry, or the last check is missing or older than 48 hours). It reads the nightly health ledger, the same source as `/api/v1/anchors/{id}/health`, and is not the on-chain record status. Served as `image/svg+xml` with `nosniff` and a restrictive Content-Security-Policy, so it is safe as an `<img src>`. Embed: `![status](https://stellar-intel.vercel.app/api/v1/anchors/cowrie/badge.svg)`. An unknown id returns a 404 badge reading \"unknown anchor\". No authentication.",
+        "tags": [
+          "Anchors"
+        ],
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Anchor identifier (e.g. moneygram, cowrie, anclap)"
+            },
+            "required": true,
+            "description": "Anchor identifier (e.g. moneygram, cowrie, anclap)",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The status badge",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown anchor: a badge reading \"unknown anchor\"",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -6706,6 +6859,76 @@
         }
       }
     },
+    "/api/v1/corridors/{corridor}/reference": {
+      "get": {
+        "summary": "Get a corridor's market reference rate",
+        "description": "The reference rate our \"off market\" and \"fairly priced\" verdicts compare anchors with, for one corridor: fiat per unit of the sold asset, where it came from, and when it was read. Published so a verdict can be checked against an independent source. Returns 502 when no reference is available. Required scope: quotes:read.",
+        "tags": [
+          "Rates"
+        ],
+        "security": [
+          {},
+          {
+            "callerKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Corridor identifier (e.g. usdc-brl)"
+            },
+            "required": true,
+            "description": "Corridor identifier (e.g. usdc-brl)",
+            "name": "corridor",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The corridor reference rate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorridorReference"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid corridor ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "No reference rate is available right now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/anchor-health/ledger": {
       "get": {
         "summary": "Get the anchor health ledger for a date",
@@ -6730,6 +6953,20 @@
             "description": "Ledger date to retrieve, YYYY-MM-DD. Omit for the latest.",
             "name": "date",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mainnet",
+                "testnet"
+              ],
+              "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it."
+            },
+            "required": false,
+            "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it.",
+            "name": "network",
+            "in": "query"
           }
         ],
         "responses": {
@@ -6744,7 +6981,7 @@
             }
           },
           "400": {
-            "description": "Malformed date",
+            "description": "Malformed date or invalid `network` value",
             "content": {
               "application/json": {
                 "schema": {
@@ -6789,7 +7026,7 @@
     "/api/v1/anchors/census": {
       "get": {
         "summary": "Get the anchor census",
-        "description": "Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed anchor — routable, health-only, or merely listed — not only the anchors registered for routing. Optionally filtered to a single tier. Required scope: quotes:read.",
+        "description": "Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed anchor — routable, health-only, or merely listed — not only the anchors registered for routing. Optionally filtered to a single tier. The survey only covers mainnet, so `network=testnet` returns no rows. Required scope: quotes:read.",
         "tags": [
           "Anchors"
         ],
@@ -6814,6 +7051,20 @@
             "description": "Restrict the response to one tier. Omit for every row.",
             "name": "tier",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mainnet",
+                "testnet"
+              ],
+              "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it."
+            },
+            "required": false,
+            "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it.",
+            "name": "network",
+            "in": "query"
           }
         ],
         "responses": {
@@ -6828,7 +7079,7 @@
             }
           },
           "400": {
-            "description": "Invalid `tier` value",
+            "description": "Invalid `tier` or `network` value",
             "content": {
               "application/json": {
                 "schema": {

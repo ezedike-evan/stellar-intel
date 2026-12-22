@@ -777,15 +777,57 @@ describe('ExecuteDrawer', () => {
     expect(mockSignAndSubmitPayment).toHaveBeenCalled();
   });
 
-  it('skips the minReceive check when a firm SEP-38 quote was locked', async () => {
+  // The real quote parser, fed the answer a live quote server gave for 100 USDC.
+  it('stops before initiateWithdraw when the firm quote is rejected', async () => {
+    const actual = await vi.importActual<typeof sep38>('@/lib/stellar/sep38');
     mockGetResolvedAnchorById.mockResolvedValue(SEP38_ANCHOR);
-    mockPostSep38Quote.mockResolvedValue(FIRM_QUOTE);
-    mockGetWithdrawTransactionRecord.mockResolvedValue({
-      withdrawAnchorAccount: 'GANCHOR123',
-      memo: 'TEST_MEMO',
-      memoType: 'text',
-      amountOut: '100', // Below the floor if it were checked
-    });
+    mockPostSep38Quote.mockImplementation(actual.postSep38Quote);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              id: 'quote-bad',
+              expires_at: new Date(Date.now() + 60_000).toISOString(),
+              total_price: '0.18',
+              price: '0.17',
+              sell_asset: `stellar:${ANCHOR.assetCode}:${ANCHOR.assetIssuer}`,
+              sell_amount: '100',
+              buy_asset: 'iso4217:NGN',
+              buy_amount: '17',
+              fee: { total: '1.00', asset: 'iso4217:NGN' },
+            }),
+            { status: 200 }
+          )
+      )
+    );
+
+    render(
+      <ExecuteDrawer
+        rate={RATE}
+        amount="100"
+        publicKey={PUBLIC_KEY}
+        onClose={vi.fn()}
+        onExecuteStarted={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Start Off-ramp'));
+
+    await waitFor(() =>
+      expect(screen.getByText(/contradicts itself.*Nothing has been sent/)).toBeInTheDocument()
+    );
+    expect(mockInitiateWithdraw).not.toHaveBeenCalled();
+    expect(mockSignAndSubmitPayment).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  // A firm quote binds the anchor to its own number, not to the one the user was
+  // shown, so it is held to the same floor.
+  it('stops before the anchor flow when the firm quote is below the minReceive floor', async () => {
+    mockGetResolvedAnchorById.mockResolvedValue(SEP38_ANCHOR);
+    mockPostSep38Quote.mockResolvedValue({ ...FIRM_QUOTE, buy_amount: '17' });
 
     render(
       <ExecuteDrawer
@@ -800,8 +842,92 @@ describe('ExecuteDrawer', () => {
 
     fireEvent.click(screen.getByText('Start Off-ramp'));
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "Cowrie's firm quote is 17 NGN, below your minimum of 151743.20 NGN. Nothing has been sent. Choose another anchor or try again later."
+        )
+      ).toBeInTheDocument()
+    );
 
+    expect(mockInitiateWithdraw).not.toHaveBeenCalled();
+    expect(mockSignAndSubmitPayment).not.toHaveBeenCalled();
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+    expect(mockTrackFunnelEvent).toHaveBeenCalledWith('execution_failed', {
+      error_class: 'below_min_receive',
+    });
+  });
+
+  it.each([
+    ['below', '100', false],
+    ['above', '157800', true],
+  ])(
+    'after a firm quote, an anchor estimate %s the floor decides whether to sign',
+    async (_where, amountOut, signs) => {
+      mockGetResolvedAnchorById.mockResolvedValue(SEP38_ANCHOR);
+      mockPostSep38Quote.mockResolvedValue(FIRM_QUOTE);
+      mockGetWithdrawTransactionRecord.mockResolvedValue({
+        withdrawAnchorAccount: 'GANCHOR123',
+        memo: 'TEST_MEMO',
+        memoType: 'text',
+        amountOut,
+      });
+
+      render(
+        <ExecuteDrawer
+          rate={RATE}
+          amount="100"
+          publicKey={PUBLIC_KEY}
+          minReceive="151743.20"
+          onClose={vi.fn()}
+          onExecuteStarted={vi.fn()}
+        />
+      );
+
+      fireEvent.click(screen.getByText('Start Off-ramp'));
+      await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: { type: 'stellar_transaction_created', transaction_id: 'txn-123' },
+            origin: 'https://anchor.example',
+          })
+        );
+      });
+
+      if (signs) {
+        await waitFor(() => expect(mockSignAndSubmitPayment).toHaveBeenCalled());
+      } else {
+        await waitFor(() =>
+          expect(screen.getByText(/below your minimum of 151743.20 NGN/)).toBeInTheDocument()
+        );
+        expect(mockSignAndSubmitPayment).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it('does not claim a missing estimate when a firm quote was locked', async () => {
+    mockGetResolvedAnchorById.mockResolvedValue(SEP38_ANCHOR);
+    mockPostSep38Quote.mockResolvedValue(FIRM_QUOTE);
+    mockGetWithdrawTransactionRecord.mockResolvedValue({
+      withdrawAnchorAccount: 'GANCHOR123',
+      memo: 'TEST_MEMO',
+      memoType: 'text',
+    });
+
+    render(
+      <ExecuteDrawer
+        rate={RATE}
+        amount="100"
+        publicKey={PUBLIC_KEY}
+        minReceive="151743.20"
+        onClose={vi.fn()}
+        onExecuteStarted={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByText('Start Off-ramp'));
+    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
     act(() => {
       window.dispatchEvent(
         new MessageEvent('message', {
@@ -811,12 +937,8 @@ describe('ExecuteDrawer', () => {
       );
     });
 
-    await waitFor(() => expect(screen.getByText('Transaction submitted')).toBeInTheDocument());
-
-    expect(mockPostSep38Quote).toHaveBeenCalled();
-    expect(mockSignAndSubmitPayment).toHaveBeenCalled();
-    expect(screen.queryByText(/below your minimum of/)).not.toBeInTheDocument();
-    expect(mockTrackFunnelEvent).not.toHaveBeenCalledWith('execution_failed', expect.anything());
+    await waitFor(() => expect(mockSignAndSubmitPayment).toHaveBeenCalled());
+    expect(screen.queryByText(/didn't share an estimate/)).not.toBeInTheDocument();
   });
 });
 

@@ -42,7 +42,11 @@ describe('getFxRate cross-currency reference FX helper', () => {
   it('returns direct USD rate when from is USD', async () => {
     const rate = await getFxRate('USD', 'NGN');
     expect(rate).toBe(1600);
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    // the primary table is fetched once; the second source is also asked for (see fx-consensus.spec.ts)
+    const primaryCalls = vi
+      .mocked(global.fetch)
+      .mock.calls.filter(([url]) => String(url) === 'https://open.er-api.com/v6/latest/USD');
+    expect(primaryCalls).toHaveLength(1);
 
     const rateLower = await getFxRate('usd', 'ars');
     expect(rateLower).toBe(1000);

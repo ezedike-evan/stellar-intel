@@ -5,7 +5,7 @@
 // canonical export below so the two can never drift.
 export * from '@/constants/anchors';
 
-import { ANCHORS, CORRIDORS } from '@/constants/anchors';
+import { ANCHORS, CORRIDORS, VISIBLE_CORRIDORS } from '@/constants/anchors';
 import anchorHealthData from '@/constants/anchor-health.json';
 import type { Anchor, Corridor, ResolvedAnchor, Sep1TomlData } from '@/types';
 
@@ -243,6 +243,18 @@ export function getAnchorsByCorridorId(corridorId: string): Anchor[] {
   return ANCHORS.filter((a) => a.corridors.includes(corridorId) && !isAnchorDegraded(a.id)).filter(
     transferCapable
   );
+}
+
+/**
+ * Visible corridors that at least one working anchor serves today, in registry
+ * order. A corridor whose every anchor the nightly ledger flagged `degraded`
+ * drops out until one recovers, so a selector never defaults to a corridor
+ * that can only show an empty table. Falls back to every visible corridor if
+ * none has a working anchor.
+ */
+export function getLiveCorridors(): Corridor[] {
+  const live = VISIBLE_CORRIDORS.filter((c) => getAnchorsByCorridorId(c.id).length > 0);
+  return live.length > 0 ? live : VISIBLE_CORRIDORS;
 }
 
 /**

@@ -1,10 +1,16 @@
-# Source: https://centre.io/.well-known/stellar.toml (fetched )
+# Source: https://circle.com/.well-known/stellar.toml (fetched 2026-11-30)
 [DOCUMENTATION]
-ORG_NAME = "Centre Consortium LLC"
-ORG_URL = "https://www.centre.io"
+ORG_NAME = "Circle Internet Financial, LLC"
+ORG_URL = "https://www.circle.com"
 
 [[CURRENCIES]]
 code = "USDC"
 issuer = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
 anchor_asset_type = "fiat"
 anchor_asset = "USD"
+
+[[CURRENCIES]]
+code = "EURC"
+issuer = "GDHU6WRG4IEQXM5NZ4BMPKOXHW76MZM4Y2IEMFDVXBSDP6SJY4ITNPP2"
+anchor_asset_type = "fiat"
+anchor_asset = "EUR"

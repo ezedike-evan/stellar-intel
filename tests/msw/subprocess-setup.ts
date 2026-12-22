@@ -1,6 +1,13 @@
 import { setupServer } from 'msw/node';
 import { cowrieHandlers } from './handlers';
 import { http, HttpResponse, passthrough } from 'msw';
+import anchorHealth from '@/constants/anchor-health.json';
+import { healthyLedger } from '@/tests/fixtures/healthy-anchor-ledger';
+
+// The server routes through cowrie, so this subprocess must not depend on last
+// night's health ledger. The JSON module is shared with the server's own import,
+// so overwrite its entries in place before the server loads.
+Object.assign(anchorHealth.anchors, healthyLedger(anchorHealth).anchors);
 
 const start = Date.now();
 const logReq = (label: string) => console.log(`[${Date.now() - start}ms] MSW: ${label}`);
@@ -62,13 +69,18 @@ ANCHOR_QUOTE_SERVER="https://cowrie.exchange/sep38"
     });
   }),
   // Cowrie SEP-38 /price
-  http.get('https://cowrie.exchange/sep38/price', () => {
+  http.get('https://cowrie.exchange/sep38/price', ({ request }) => {
     logReq('SEP-38 /price');
+    // A conforming server answers for the amount it was asked about, and prices
+    // in sell units per buy unit (SEP-38), at 1600 NGN to the dollar.
+    const query = new URL(request.url).searchParams;
+    const sellAmount = query.get('sell_amount') ?? '0';
     return HttpResponse.json({
-      price: '1600',
-      sell_amount: '100',
-      buy_amount: '160000',
-      fee_total: '0',
+      price: '0.000625',
+      total_price: '0.000625',
+      sell_amount: sellAmount,
+      buy_amount: String(Number(sellAmount) * 1600),
+      fee: { total: '0', asset: query.get('sell_asset') },
     });
   }),
   // Catch-all for other cowrie endpoints to prevent real network hangs
