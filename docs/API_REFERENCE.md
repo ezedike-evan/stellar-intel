@@ -289,6 +289,7 @@ Serves the committed anchor census (constants/anchor-census-rows.json), covering
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `tier` | `query` | `"routable" | "health-only" | "listed"` | No | Restrict the response to one tier. Omit for every row. |
+| `fiat` | `query` | `"fiat" | "crypto-only" | "unknown"` | No | Restrict to anchors by what backs their currencies. Omit for every row. |
 | `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
@@ -296,7 +297,7 @@ Serves the committed anchor census (constants/anchor-census-rows.json), covering
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor census, optionally filtered by tier | `application/json` | `AnchorCensusResponse` |
-| `400` | Invalid `tier` or `network` value | `application/json` | `ApiError` |
+| `400` | Invalid `tier`, `fiat` or `network` value | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 
 ---

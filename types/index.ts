@@ -82,6 +82,16 @@ export interface Anchor {
  * routable, health-only, or merely listed — not just the ones registered in
  * constants/anchors.ts.
  */
+export interface CensusCapabilities {
+  sep6: boolean;
+  sep10: boolean;
+  sep12: boolean;
+  sep24: boolean;
+  sep31: boolean;
+  sep38: boolean;
+  sep45: boolean;
+}
+
 export interface AnchorCensusRow {
   domain: string;
   tier: 'routable' | 'health-only' | 'listed';
@@ -92,6 +102,10 @@ export interface AnchorCensusRow {
     sep38: boolean;
     sep10: boolean;
   };
+  /** Optional: a census committed before the survey recorded these lacks them. */
+  capabilities?: CensusCapabilities | null;
+  fiat?: 'fiat' | 'crypto-only' | 'unknown';
+  fiatAssets?: string[];
   withdrawAssets: string[];
   depositAssets: string[];
   receiveAssets: string[];
