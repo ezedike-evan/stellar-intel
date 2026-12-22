@@ -240,9 +240,14 @@ export function getTrackedAnchors(): Anchor[] {
  * Returns an empty array if no anchors support the corridor.
  */
 export function getAnchorsByCorridorId(corridorId: string): Anchor[] {
-  return ANCHORS.filter((a) => a.corridors.includes(corridorId) && !isAnchorDegraded(a.id)).filter(
-    transferCapable
-  );
+  return ANCHORS.filter(
+    (a) => a.corridors.includes(corridorId) && !isWatchOnly(a) && !isAnchorDegraded(a.id)
+  ).filter(transferCapable);
+}
+
+/** True for an anchor we watch but never quote or route. */
+export function isWatchOnly(anchor: Anchor): boolean {
+  return anchor.watchOnly === true;
 }
 
 /**
@@ -406,6 +411,15 @@ export function registryShapeViolations(anchors: Anchor[], corridors: Corridor[]
             `${anchor.id}: unverifiedCorridors contains '${id}' but it is not in corridors`
           );
         }
+      }
+    }
+
+    if (anchor.watchOnly) {
+      if (anchor.corridors.length > 0) {
+        violations.push(`${anchor.id}: watchOnly anchor must have no corridors`);
+      }
+      if (anchor.unverifiedCorridors && anchor.unverifiedCorridors.length > 0) {
+        violations.push(`${anchor.id}: watchOnly anchor must have no unverifiedCorridors`);
       }
     }
 

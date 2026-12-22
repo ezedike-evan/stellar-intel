@@ -18,6 +18,9 @@ export interface AnchorRate {
   source: string;
   expiresAt?: string;
   quoteId?: string;
+  marketDeviationBps?: number;
+  marketReferenceRate?: number;
+  offMarket?: boolean;
 }
 
 export interface RateComparison {

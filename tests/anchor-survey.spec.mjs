@@ -22,6 +22,7 @@ import {
   failureKindOf,
   parseTomlEndpoints,
   fiatClassOf,
+  capabilitiesOf,
   summarizeSep31Info,
   summarizeSep38Info,
   summarizeTransferInfo,
@@ -216,7 +217,42 @@ describe('fiatClassOf', () => {
   });
 });
 
+describe('capabilitiesOf', () => {
+  const none = {
+    sep6: false,
+    sep10: false,
+    sep12: false,
+    sep24: false,
+    sep31: false,
+    sep38: false,
+    sep45: false,
+  };
+
+  it('does not read the SEP-24 key as SEP-6', () => {
+    expect(capabilitiesOf('TRANSFER_SERVER_SEP0024 = "https://a.example"')).toEqual({
+      ...none,
+      sep24: true,
+    });
+  });
+
+  it('finds SEP-45 and SEP-12', () => {
+    const toml =
+      'WEB_AUTH_FOR_CONTRACTS_ENDPOINT = "https://a.example"\nKYC_SERVER = "https://b.example"';
+    expect(capabilitiesOf(toml)).toEqual({ ...none, sep12: true, sep45: true });
+  });
+
+  it('is all false for an empty toml', () => {
+    expect(capabilitiesOf('')).toEqual(none);
+  });
+});
+
 describe('parseTomlEndpoints', () => {
+  it('returns sep45 for https only', () => {
+    const key = 'WEB_AUTH_FOR_CONTRACTS_ENDPOINT';
+    expect(parseTomlEndpoints(`${key} = "https://c.example"`).sep45).toBe('https://c.example');
+    expect(parseTomlEndpoints(`${key} = "http://c.example"`).sep45).toBeNull();
+  });
+
   it('extracts https URLs from quoted values', () => {
     const toml = `
 TRANSFER_SERVER = "https://sep6.example.com"
@@ -233,6 +269,7 @@ KYC_SERVER = "https://kyc.example.com"
       sep38: 'https://quotes.example.com',
       sep10: 'https://auth.example.com',
       sep12: 'https://kyc.example.com',
+      sep45: null,
     });
   });
 
@@ -356,6 +393,15 @@ issuer = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
     expect(result.sep38).toBe(true);
     expect(result.fiat).toBe('fiat');
     expect(result.fiatAssets).toEqual(['ARS']);
+    expect(result.capabilities).toEqual({
+      sep6: true,
+      sep10: false,
+      sep12: false,
+      sep24: true,
+      sep31: true,
+      sep38: true,
+      sep45: false,
+    });
     expect(result.currencies).toEqual([
       {
         code: 'USDC',

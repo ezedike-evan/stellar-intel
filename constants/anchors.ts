@@ -222,6 +222,7 @@ export const ANCHORS: Anchor[] = [
   // canonical issuer, so the registered assetIssuer is USDC_ISSUER — no look-alike.
   {
     id: 'perahub',
+    watchOnly: true,
     name: 'PeraHub',
     homeDomain: 'stellar.perahub.com.ph',
     corridors: [],
@@ -274,6 +275,7 @@ export const ANCHORS: Anchor[] = [
   // is status=test, so they are deliberately not registered here.
   {
     id: 'clpx',
+    watchOnly: true,
     name: 'KB Trading (CLPX)',
     homeDomain: 'kbtrading.org',
     corridors: [],

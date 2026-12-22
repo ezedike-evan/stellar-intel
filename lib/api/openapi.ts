@@ -248,6 +248,21 @@ const AnchorRateSchema = registry.register(
     expiresAt: z.string().optional(),
     quoteId: z.string().optional(),
     unverifiedPayout: z.boolean().optional(),
+    marketDeviationBps: z
+      .number()
+      .int()
+      .optional()
+      .describe('Signed basis points of exchangeRate against the reference mid'),
+    marketReferenceRate: z
+      .number()
+      .optional()
+      .describe('Fiat per unit of the sold asset used as the reference mid'),
+    offMarket: z
+      .boolean()
+      .optional()
+      .describe(
+        'True when the quote is more than 20% from the reference mid; such a rate is never bestRateId'
+      ),
     settleP95Ms: z.number().optional(),
     settleSampleSize: z.number().int().optional(),
   })

@@ -376,6 +376,18 @@
           "unverifiedPayout": {
             "type": "boolean"
           },
+          "marketDeviationBps": {
+            "type": "integer",
+            "description": "Signed basis points of exchangeRate against the reference mid"
+          },
+          "marketReferenceRate": {
+            "type": "number",
+            "description": "Fiat per unit of the sold asset used as the reference mid"
+          },
+          "offMarket": {
+            "type": "boolean",
+            "description": "True when the quote is more than 20% from the reference mid; such a rate is never bestRateId"
+          },
           "settleP95Ms": {
             "type": "number"
           },
