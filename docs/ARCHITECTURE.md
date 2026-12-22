@@ -368,7 +368,7 @@ sequenceDiagram
   Route->>Store: Insert row into outcome_log (attested = TRUE)
   Route-->>Client: 201 Created { ok: true, intentHash, attested: true }
 
-  loop Every 5 minutes
+  loop On each scheduled tick (see /methodology for the measured cadence)
     Cron->>Pub: Trigger tick
     Pub->>Store: Select reconciled, unpublished outcomes
     Pub->>Pub: Canonicalize outcome batch & sign with publisher key
