@@ -33,11 +33,17 @@ const REQUEST_TIMEOUT_MS = 6_000;
 
 let cache: FxCacheEntry | null = null;
 let secondaryCache: FxCacheEntry | null = null;
+// A request already on its way, shared by every caller that arrives while the
+// cache is cold. Cleared when it settles, so a failure is never kept.
+let inflight: Promise<Record<string, number>> | null = null;
+let secondaryInflight: Promise<Record<string, number>> | null = null;
 
 /** Clears both in-memory FX caches. Exposed for tests only. */
 export function _clearFxCache(): void {
   cache = null;
   secondaryCache = null;
+  inflight = null;
+  secondaryInflight = null;
 }
 
 export type FxSourceName = 'open.er-api' | 'currency-api';
@@ -79,7 +85,13 @@ async function loadRates(): Promise<Record<string, number>> {
   if (cache && cache.expiresAt > Date.now()) {
     return cache.rates;
   }
+  inflight ??= fetchRates().finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
 
+async function fetchRates(): Promise<Record<string, number>> {
   let res: Response;
   try {
     res = await fetchWithTimeout(FX_ENDPOINT, REQUEST_TIMEOUT_MS);
@@ -108,7 +120,13 @@ async function loadSecondaryRates(): Promise<Record<string, number>> {
   if (secondaryCache && secondaryCache.expiresAt > Date.now()) {
     return secondaryCache.rates;
   }
+  secondaryInflight ??= fetchSecondaryRates().finally(() => {
+    secondaryInflight = null;
+  });
+  return secondaryInflight;
+}
 
+async function fetchSecondaryRates(): Promise<Record<string, number>> {
   let lastError: unknown = new Error('No secondary FX endpoint configured');
   for (const endpoint of SECONDARY_FX_ENDPOINTS) {
     try {

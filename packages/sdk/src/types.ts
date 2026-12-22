@@ -208,6 +208,8 @@ export interface CorridorReference {
   detail: string;
   /** When the reference was read (ISO 8601). */
   fetchedAt: string;
+  /** Start of the UTC minute the reference was looked up in (ISO 8601). */
+  asOfMinute: string;
 }
 
 export interface CorridorVolumeSavings {
