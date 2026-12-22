@@ -49,7 +49,7 @@ import { fetchTopAssetDomains } from './lib/asset-seeds.mjs';
 import { fetchSdfAnchorDirectoryDomains } from './lib/sdf-directory.mjs';
 import { HOSTNAME_RE, parseAnchors, parseCurrencies } from './validate-anchors.mjs';
 import { misconfiguredEndpointReason } from './lib/endpoint-sanity.mjs';
-import { isImpersonation } from './lib/impersonation.mjs';
+import { isImpersonation, lookalikeOf } from './lib/impersonation.mjs';
 import {
   extractAnchorsArray,
   parseAnchors as parseRegistryAnchors,
@@ -339,8 +339,8 @@ export function renderRecheck(dead, date) {
 /**
  * Classify a single survey result into one of four fleet tiers (#1319):
  *
- *   - `excluded`    — flagged as impersonation (`result.excluded` set); never a
- *                     candidate for anything.
+ *   - `excluded`    — flagged as `'impersonation'` or `'lookalike'`
+ *                     (`result.excluded` set); never a candidate for anything.
  *   - `routable`    — a live withdraw rail: SEP-6 or SEP-24 whose `/info` probe
  *                     returned `ok` with at least one asset code in `withdraw`
  *                     or `withdrawExchange`. Whether that rail is fiat or crypto
@@ -788,9 +788,13 @@ export function summarizeRailFailures(results) {
  * [[CURRENCIES]]. Placeholder endpoints (scripts/lib/endpoint-sanity.mjs) are
  * recorded as misconfigured and never requested.
  *
- * A reachable toml whose rails point at another institution's hosts (see
- * scripts/lib/impersonation.mjs) is flagged `excluded: 'impersonation'` and
- * never counts as transfer-capable.
+ * A domain whose registrable name copies a known financial brand on a
+ * look-alike suffix (see `lookalikeOf` in scripts/lib/impersonation.mjs) is
+ * flagged `excluded: 'lookalike'` before any request is made, with an
+ * `excludedReason`. A reachable toml whose rails point at another institution's
+ * hosts (see `isImpersonation` in scripts/lib/impersonation.mjs) is flagged
+ * `excluded: 'impersonation'` with an `excludedReason` and never counts as
+ * transfer-capable.
  *
  * NOTE: Node's `fetch` (undici) verifies TLS and uses the runtime CA store, so a
  * domain with an expired/mismatched cert — or a runtime missing CA certs — fails
@@ -800,6 +804,17 @@ export function summarizeRailFailures(results) {
  * strict cert-verifying client legitimately sees fewer.
  */
 export async function classify(domain) {
+  const lookalike = lookalikeOf(domain);
+  if (lookalike) {
+    const { brand, suffix, registrable } = lookalike;
+    return {
+      domain,
+      reachable: false,
+      excluded: 'lookalike',
+      excludedReason: `${registrable} copies the ${brand} name on the ${suffix} look-alike suffix`,
+    };
+  }
+
   const url = `https://${domain}/.well-known/stellar.toml`;
   let last;
   for (let i = 0; i < 2; i++) {
@@ -820,6 +835,7 @@ export async function classify(domain) {
       };
       if (isImpersonation(domain, Object.values(endpoints))) {
         result.excluded = 'impersonation';
+        result.excludedReason = "SEP endpoints point at another institution's host";
       }
       const railJobs = Object.entries(RAIL_SUMMARIES)
         .filter(([rail]) => endpoints[rail])
@@ -879,7 +895,7 @@ async function main() {
   if (censusPath) await writeCensus(censusPath, domains);
 
   const live = results.filter((r) => r.reachable);
-  const dead = results.filter((r) => !r.reachable);
+  const dead = results.filter((r) => !r.reachable && !r.excluded);
   const any6 = live.filter((r) => r.sep6);
   const any24 = live.filter((r) => r.sep24);
   const both = live.filter((r) => r.sep6 && r.sep24);
@@ -923,6 +939,9 @@ async function main() {
   }
 
   if (asJson) {
+    const excludedReasons = Object.fromEntries(
+      results.filter((r) => r.excluded).map((r) => [r.domain, r.excludedReason ?? r.excluded])
+    );
     console.log(
       JSON.stringify(
         {
@@ -953,6 +972,7 @@ async function main() {
             },
           },
           tiers,
+          excludedReasons,
           transferCapableDomains: transferCapable.map((r) => r.domain),
           issuerOnlyDomains: issuerOnly.map((r) => r.domain),
           unreachableDomains: dead.map((r) => r.domain),

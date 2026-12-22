@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { StrKey } from '@stellar/stellar-sdk';
+import { parseAnchors } from '../scripts/validate-anchors.mjs';
+import { lookalikeOf } from '../scripts/lib/impersonation.mjs';
 
 // Wrap the real reader so one test can substitute the listed domains and the rest
 // keep reading constants/listed-anchors.
@@ -916,5 +920,48 @@ describe('anchor-survey: buildCensus', () => {
     expect(ultra.listedKind).toBe('crypto-rails');
     expect(other.listedAnchorId).toBeNull();
     expect(other.listedKind).toBeNull();
+  });
+});
+
+describe('anchor-survey: look-alike exclusion', () => {
+  it('excludes look-alike domains before fetching, with a reason, and drops them from census rows', async () => {
+    const fetchStub = vi.fn(() => {
+      throw new Error('fetch must not be called for look-alike domains');
+    });
+    vi.stubGlobal('fetch', fetchStub);
+
+    const res = await classify('etfs.grayscale.co.com');
+
+    expect(fetchStub).not.toHaveBeenCalled();
+    expect(res.reachable).toBe(false);
+    expect(res.excluded).toBe('lookalike');
+    expect(res.excludedReason).toContain('grayscale');
+    expect(res.excludedReason).toContain('co.com');
+    expect(tierOf(res)).toBe('excluded');
+
+    const census = buildCensus([res], [], null);
+    expect(census.rows).toHaveLength(0);
+    expect(census.counts.excluded).toBe(1);
+  });
+
+  it('never flags any registered anchor or listed operator domain as a look-alike', () => {
+    const source = readFileSync(join(process.cwd(), 'constants/anchors.ts'), 'utf8');
+    const registryAnchors = parseAnchors(source);
+    expect(registryAnchors.length).toBeGreaterThan(0);
+
+    for (const anchor of registryAnchors) {
+      if (anchor.homeDomain) {
+        expect(lookalikeOf(anchor.homeDomain), anchor.homeDomain).toBeNull();
+      }
+      if (anchor.serviceDomain) {
+        expect(lookalikeOf(anchor.serviceDomain), anchor.serviceDomain).toBeNull();
+      }
+    }
+
+    const listedDomains = readListedDomains();
+    expect(listedDomains.length).toBeGreaterThan(0);
+    for (const domain of listedDomains) {
+      expect(lookalikeOf(domain), domain).toBeNull();
+    }
   });
 });
