@@ -25,7 +25,7 @@ describe('/llms.txt probe cadence (#2460)', () => {
       kind: 'uptime',
       probedAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
     });
-    vi.mocked(tryGetReputationStore).mockReturnValueOnce(storeWith(async () => [at(30), at(0)]));
+    vi.mocked(tryGetReputationStore).mockReturnValueOnce(storeWith(async () => [at(31), at(1)]));
 
     expect(await text()).toContain('a median of every 30 minutes');
   });
