@@ -355,20 +355,22 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                     role="row"
                     className="border-border hover:bg-bg-subtle border-b transition-colors duration-100 ease-out max-sm:block max-sm:border-b max-sm:py-3"
                   >
-                    <td
-                      role="cell"
+                    <th
+                      scope="row"
+                      role="rowheader"
                       data-label="Domain"
-                      className={`py-4 pr-4 ${MOBILE_CELL_CLASSES}`}
+                      className={`py-4 pr-4 text-left font-normal ${MOBILE_CELL_CLASSES}`}
                     >
                       <a
                         href={`https://${row.domain}/.well-known/stellar.toml`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-primary-text hover:text-accent min-w-0 break-words font-medium underline underline-offset-4"
+                        className="text-primary-text hover:text-accent min-w-0 break-words font-medium underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                       >
                         {row.domain}
+                        <span className="sr-only">(opens in a new tab)</span>
                       </a>
-                    </td>
+                    </th>
                     <td
                       role="cell"
                       data-label="Tier"
@@ -440,7 +442,7 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                       {row.registeredAnchorId ? (
                         <Link
                           href={`/anchors/${row.registeredAnchorId}`}
-                          className="text-secondary-text hover:text-primary-text font-mono text-xs underline underline-offset-4"
+                          className="text-secondary-text hover:text-primary-text font-mono text-xs underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                         >
                           view &rarr;
                         </Link>
@@ -539,26 +541,28 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                       role="row"
                       className="border-border hover:bg-bg-subtle border-b align-top transition-colors duration-100 ease-out max-sm:block max-sm:border-b max-sm:py-3"
                     >
-                      <td
-                        role="cell"
+                      <th
+                        scope="row"
+                        role="rowheader"
                         data-label="Operator"
-                        className={`py-4 pr-4 ${MOBILE_CELL_CLASSES}`}
+                        className={`py-4 pr-4 text-left font-normal ${MOBILE_CELL_CLASSES}`}
                       >
                         {entry.orgUrl ? (
                           <a
                             href={entry.orgUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-primary-text hover:text-accent min-w-0 break-words font-medium underline underline-offset-4"
+                            className="text-primary-text hover:text-accent min-w-0 break-words font-medium underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                           >
                             {entry.name}
+                            <span className="sr-only">(opens in a new tab)</span>
                           </a>
                         ) : (
                           <span className="text-primary-text min-w-0 break-words font-medium">
                             {entry.name}
                           </span>
                         )}
-                      </td>
+                      </th>
                       <td
                         role="cell"
                         data-label="Kind"
@@ -580,9 +584,10 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                                 href={`https://${domain}/.well-known/stellar.toml`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-secondary-text hover:text-accent font-mono text-xs underline underline-offset-4"
+                                className="text-secondary-text hover:text-accent font-mono text-xs underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                               >
                                 {domain}
+                                <span className="sr-only">(opens in a new tab)</span>
                               </a>
                             </li>
                           ))}
@@ -627,7 +632,7 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                         {entry.registeredAnchorId ? (
                           <Link
                             href={`/anchors/${entry.registeredAnchorId}`}
-                            className="text-secondary-text hover:text-primary-text font-mono text-xs underline underline-offset-4"
+                            className="text-secondary-text hover:text-primary-text font-mono text-xs underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                           >
                             view &rarr;
                           </Link>
