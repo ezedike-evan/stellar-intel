@@ -8,12 +8,15 @@ import { describe, expect, it } from 'vitest';
 import { ANCHORS } from '@/constants/anchors';
 import {
   TESTNET_ANCHORS,
+  KNOWN_BAD_DOMAIN_SUFFIX,
+  isKnownBad,
   TESTNET_ANCHOR_ID_PREFIX,
   anchorNetwork,
   anchorsForNetwork,
   findAnchorAnyNetwork,
   networkOfAnchorId,
 } from '@/constants/testnet-anchors';
+import { InMemoryProbeStore, probeAllAnchors } from '@/lib/reputation/probe';
 import { parseAnchors } from '../scripts/validate-anchors.mjs';
 
 describe('testnet anchor registry', () => {
@@ -49,5 +52,38 @@ describe('testnet anchor registry', () => {
     const parsed = parseAnchors(readFileSync('constants/anchors.ts', 'utf8')) as { id: string }[];
     expect(parsed.length).toBeGreaterThan(0);
     expect(parsed.filter((a) => a.id.startsWith(TESTNET_ANCHOR_ID_PREFIX))).toEqual([]);
+  });
+});
+
+describe('known-bad reference anchor', () => {
+  it('exists only on testnet, under .invalid, with no corridors', () => {
+    expect(ANCHORS.filter(isKnownBad)).toEqual([]);
+    const bad = TESTNET_ANCHORS.filter(isKnownBad);
+    expect(bad.map((a) => a.id)).toEqual(['testnet-broken-anchor']);
+    for (const anchor of bad) {
+      expect(anchor.network).toBe('testnet');
+      expect(anchor.corridors).toEqual([]);
+      expect(anchor.homeDomain.endsWith(KNOWN_BAD_DOMAIN_SUFFIX)).toBe(true);
+    }
+    for (const anchor of TESTNET_ANCHORS.filter((a) => !isKnownBad(a))) {
+      expect(anchor.homeDomain.endsWith(KNOWN_BAD_DOMAIN_SUFFIX)).toBe(false);
+    }
+  });
+
+  it('is recorded as a DNS failure by a real probe run', async () => {
+    const samples = await probeAllAnchors(
+      new InMemoryProbeStore(),
+      {
+        fetchToml: async (domain) =>
+          domain === 'broken-anchor.invalid'
+            ? { ok: false, error: 'getaddrinfo ENOTFOUND broken-anchor.invalid' }
+            : { ok: true },
+      },
+      TESTNET_ANCHORS
+    );
+
+    const all = [...samples.values()];
+    expect(all.find((s) => !s.reachable)?.failureType).toBe('dns');
+    expect(all.filter((s) => s.reachable)).toHaveLength(1);
   });
 });
