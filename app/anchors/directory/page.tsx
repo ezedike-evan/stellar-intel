@@ -9,7 +9,7 @@ import type { AnchorCensus, ListedAnchor, ListedAnchorKind, ListedCryptoRail } f
 export const metadata: Metadata = {
   title: 'Anchor directory',
   description:
-    'Filterable directory of every surveyed anchor on the Stellar network, classified by tier, capabilities, and status, plus listed issuers and crypto-only operators.',
+    'Filterable directory of every surveyed anchor on the Stellar network, by tier, capabilities and status, plus the operators that issue assets on Stellar or run crypto-only rails.',
 };
 
 type CapFilter = 'sep6' | 'sep24' | 'sep31' | 'sep38' | 'sep10';
