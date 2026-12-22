@@ -4,6 +4,12 @@ import { createReputationStore } from '@/lib/reputation/store';
 import type { Anchor, Sep1TomlData, Sep38IndicativePrice } from '@/types';
 import type { QuoteHistoryRow } from '@/types/reputation';
 
+const { warn } = vi.hoisted(() => ({ warn: vi.fn() }));
+vi.mock('@/lib/logger', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/logger')>()),
+  getLogger: () => ({ warn, info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+}));
+
 // A minimal anchor serving the real registry corridors usdc-ngn (NGN) and
 // usdc-kes (KES), so corridor→payout-currency resolution uses the real table.
 const anchor = (over: Partial<Anchor> = {}): Anchor =>
@@ -41,6 +47,9 @@ function collectingSink(): { sink: QuoteHistorySink; rows: QuoteHistoryRow[] } {
 
 const NOW = Date.parse('2026-10-20T12:00:00.000Z');
 
+/** Keeps the probe off the live FX provider in tests that are not about the reference. */
+const stubReference = vi.fn().mockResolvedValue({ price: 1600, source: 'fx' });
+
 describe('probeSep38Prices (Q38013 / #1509)', () => {
   it('writes rows only for buy assets matching the anchor corridors', async () => {
     const { sink, rows } = collectingSink();
@@ -60,6 +69,7 @@ describe('probeSep38Prices (Q38013 / #1509)', () => {
         }),
         getPrices,
         now: () => NOW,
+        referenceMid: stubReference,
       },
       '100'
     );
@@ -93,6 +103,7 @@ describe('probeSep38Prices (Q38013 / #1509)', () => {
         .mockResolvedValue({ ok: true, data: tomlWithQuoteServer('zeam.example', undefined) }),
       getPrices,
       now: () => NOW,
+      referenceMid: stubReference,
     });
 
     expect(returned).toEqual([]);
@@ -118,6 +129,7 @@ describe('probeSep38Prices (Q38013 / #1509)', () => {
         resolveToml: vi.fn((domain: string) => Promise.resolve(toml(domain))),
         getPrices,
         now: () => NOW,
+        referenceMid: stubReference,
       }
     );
 
@@ -131,6 +143,7 @@ describe('probeSep38Prices (Q38013 / #1509)', () => {
       resolveToml: vi.fn().mockResolvedValue({ ok: false, error: 'timeout (simulated)' }),
       getPrices: vi.fn(),
       now: () => NOW,
+      referenceMid: stubReference,
     });
     expect(returned).toEqual([]);
     expect(rows).toEqual([]);
@@ -150,6 +163,7 @@ describe('probeSep38Prices (Q38013 / #1509)', () => {
           price('iso4217:KES', '129', '12900'),
         ]),
       now: () => NOW,
+      referenceMid: stubReference,
     });
     expect(returned).toHaveLength(2);
     expect(rows).toHaveLength(2);
@@ -163,6 +177,7 @@ describe('probeSep38Prices (Q38013 / #1509)', () => {
       }),
       getPrices: vi.fn().mockResolvedValue([price('iso4217:NGN', '1600', '160000')]),
       now: () => NOW,
+      referenceMid: stubReference,
     });
 
     expect(await store.queryQuotes({ anchorId: 'zeam', corridor: 'usdc-ngn' })).toHaveLength(1);
@@ -180,8 +195,130 @@ describe('probeSep38Prices (Q38013 / #1509)', () => {
       }),
       getPrices: vi.fn().mockResolvedValue([price('iso4217:NGN', '1600', '160000')]),
       now: () => NOW,
+      referenceMid: stubReference,
     });
 
     expect(returned).toEqual([]);
+  });
+
+  describe('reference mid stored with each sample', () => {
+    const deps = (referenceMid: unknown) => ({
+      resolveToml: vi.fn().mockResolvedValue({
+        ok: true,
+        data: tomlWithQuoteServer('zeam.example', 'https://quotes.zeam.example'),
+      }),
+      getPrices: vi
+        .fn()
+        .mockResolvedValue([
+          price('iso4217:NGN', '1601.5', '160150'),
+          price('iso4217:NGN', '1590', '159000'),
+          price('iso4217:KES', '129.4', '12940'),
+        ]),
+      now: () => NOW,
+      referenceMid: referenceMid as never,
+    });
+
+    it('carries the reference mid and its source on every row', async () => {
+      const { sink, rows } = collectingSink();
+      const referenceMid = vi.fn().mockResolvedValue({ price: 5.4, source: 'fx' });
+
+      await probeSep38Prices([anchor()], sink, deps(referenceMid));
+
+      expect(rows).toHaveLength(3);
+      for (const r of rows) {
+        expect(r).toMatchObject({ referenceMid: '5.4', referenceSource: 'fx' });
+      }
+    });
+
+    it('asks once per anchor and corridor, not once per price', async () => {
+      const { sink } = collectingSink();
+      const referenceMid = vi.fn().mockResolvedValue({ price: 1500, source: 'sdex+fx' });
+
+      await probeSep38Prices([anchor()], sink, deps(referenceMid));
+
+      // two NGN prices and one KES price: still one call per corridor
+      expect(referenceMid).toHaveBeenCalledTimes(2);
+      const fiat = referenceMid.mock.calls.map((c) => c[1]).sort();
+      expect(fiat).toEqual(['KES', 'NGN']);
+      expect(referenceMid).toHaveBeenCalledWith(
+        { code: 'USDC', issuer: anchor().assetIssuer, peg: null },
+        'NGN'
+      );
+    });
+
+    it('passes the corridor peg for a non-USD sell asset', async () => {
+      const { sink } = collectingSink();
+      const referenceMid = vi.fn().mockResolvedValue({ price: 1, source: 'fx' });
+
+      await probeSep38Prices([anchor({ assetCode: 'NGNT', corridors: ['ngnt-ngn'] })], sink, {
+        ...deps(referenceMid),
+        getPrices: vi.fn().mockResolvedValue([price('iso4217:NGN', '1', '100')]),
+      });
+
+      expect(referenceMid).toHaveBeenCalledTimes(1);
+      expect(referenceMid.mock.calls[0]?.[0]).toMatchObject({ code: 'NGNT', peg: 'NGN' });
+      expect(referenceMid.mock.calls[0]?.[1]).toBe('NGN');
+    });
+
+    it('does not ask for a reference when no price matches the corridor', async () => {
+      const { sink, rows } = collectingSink();
+      const referenceMid = vi.fn().mockResolvedValue({ price: 1, source: 'fx' });
+
+      await probeSep38Prices([anchor()], sink, {
+        ...deps(referenceMid),
+        getPrices: vi.fn().mockResolvedValue([price('iso4217:EUR', '0.9', '90')]),
+      });
+
+      expect(rows).toEqual([]);
+      expect(referenceMid).not.toHaveBeenCalled();
+    });
+
+    it('still records the rows with null when the reference fails, and logs the warning', async () => {
+      const { sink, rows } = collectingSink();
+      const referenceMid = vi.fn().mockRejectedValue(new Error('FX sources disagree'));
+      warn.mockClear();
+
+      await probeSep38Prices([anchor()], sink, deps(referenceMid));
+
+      expect(rows).toHaveLength(3);
+      for (const r of rows) {
+        expect(r.referenceMid).toBeNull();
+        expect(r.referenceSource).toBeNull();
+      }
+      const reasons = warn.mock.calls
+        .map(
+          ([fields]) =>
+            fields as { event?: string; anchorId?: string; corridor?: string; error?: string }
+        )
+        .filter((f) => f.event === 'probe.sep38prices.reference_unavailable');
+      expect(reasons.map((f) => f.corridor).sort()).toEqual(['usdc-kes', 'usdc-ngn']);
+      expect(reasons[0]).toMatchObject({ anchorId: 'zeam', error: 'FX sources disagree' });
+    });
+
+    it('treats a reference that is not a positive number as unavailable', async () => {
+      for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+        const { sink, rows } = collectingSink();
+        await probeSep38Prices(
+          [anchor()],
+          sink,
+          deps(vi.fn().mockResolvedValue({ price: bad, source: 'fx' }))
+        );
+        expect(rows).toHaveLength(3);
+        expect(rows.every((r) => r.referenceMid === null && r.referenceSource === null)).toBe(true);
+      }
+    });
+
+    it('writes a tiny reference as a plain decimal the store accepts', async () => {
+      const store = createReputationStore({ backend: 'memory' });
+      await probeSep38Prices(
+        [anchor()],
+        store,
+        deps(vi.fn().mockResolvedValue({ price: 1e-7, source: 'fx' }))
+      );
+
+      const [first] = await store.queryQuotes({ corridor: 'usdc-ngn' });
+      expect(first?.referenceMid).toBe('0.0000001');
+      await store.close();
+    });
   });
 });

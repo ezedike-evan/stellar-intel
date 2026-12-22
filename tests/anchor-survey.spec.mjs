@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { StrKey } from '@stellar/stellar-sdk';
+import { parseAnchors } from '../scripts/validate-anchors.mjs';
+import { lookalikeOf } from '../scripts/lib/impersonation.mjs';
 
 // Wrap the real reader so one test can substitute the listed domains and the rest
 // keep reading constants/listed-anchors.
@@ -9,16 +13,19 @@ vi.mock('../scripts/lib/listed-seeds.mjs', async (importOriginal) => {
 });
 import { readListedDomains } from '../scripts/lib/listed-seeds.mjs';
 import {
+  FAILURE_KINDS,
   PROBE_ACCOUNT,
   SURVEY_SOURCES,
   checkSep10Liveness,
   classify,
   collectCandidates,
+  failureKindOf,
   parseTomlEndpoints,
   summarizeSep31Info,
   summarizeSep38Info,
   summarizeTransferInfo,
   buildCensus,
+  summarizeRailFailures,
   tierOf,
 } from '../scripts/anchor-survey.mjs';
 
@@ -107,6 +114,58 @@ describe('anchor-survey: tierOf', () => {
       sep24: true,
     };
     expect(tierOf(advertisedOnly)).toBe('health-only');
+  });
+});
+
+describe('anchor-survey: tierOf with misconfigured rails (#2527)', () => {
+  const misconfigured = { ok: false, failureKind: 'misconfigured' };
+
+  it('stays health-only while one advertised rail failed for another reason', () => {
+    const result = {
+      reachable: true,
+      sep6: true,
+      sep24: true,
+      rails: { sep6: misconfigured, sep24: { ok: false, failureKind: 'timeout' } },
+    };
+    expect(tierOf(result)).toBe('health-only');
+  });
+
+  it('stays health-only while one advertised rail was never probed', () => {
+    const result = { reachable: true, sep6: true, sep24: true, rails: { sep6: misconfigured } };
+    expect(tierOf(result)).toBe('health-only');
+  });
+});
+
+describe('failureKindOf', () => {
+  it.each([
+    ['HTTP 403', 'http-403'],
+    ['HTTP 404', 'http-404'],
+    ['HTTP 500', 'http-5xx'],
+    ['HTTP 521', 'http-5xx'],
+    ['HTTP 400', 'http-other'],
+    ['HTML instead of TOML', 'html-not-toml'],
+    ['TypeError:CERT_HAS_EXPIRED', 'cert-expired'],
+    ['TypeError:ERR_TLS_CERT_ALTNAME_INVALID', 'cert-invalid'],
+    ['TypeError:UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'cert-invalid'],
+    ['TypeError:UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'cert-invalid'],
+    ['TypeError:DEPTH_ZERO_SELF_SIGNED_CERT', 'cert-invalid'],
+    ['TypeError:SELF_SIGNED_CERT_IN_CHAIN', 'cert-invalid'],
+    ['TypeError:ENOTFOUND', 'dns'],
+    ['TypeError:EAI_AGAIN', 'dns'],
+    ['AbortError', 'timeout'],
+    ['TypeError:UND_ERR_CONNECT_TIMEOUT', 'timeout'],
+    ['TypeError:UND_ERR_HEADERS_TIMEOUT', 'timeout'],
+    ['TypeError:ETIMEDOUT', 'timeout'],
+    ['TypeError:ECONNREFUSED', 'refused'],
+    ['TypeError:ECONNRESET', 'refused'],
+    ['TypeError', 'other'],
+    ['HTML instead of JSON', 'misconfigured'],
+    ['invalid JSON', 'misconfigured'],
+    ['placeholder endpoint: placeholder host api.domain.com', 'misconfigured'],
+    [undefined, 'other'],
+  ])('sorts %s as %s', (reason, kind) => {
+    expect(failureKindOf(reason)).toBe(kind);
+    expect(FAILURE_KINDS).toContain(kind);
   });
 });
 
@@ -303,6 +362,100 @@ issuer = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
     expect(result.reachable).toBe(true);
     expect(result.rails.sep6.ok).toBe(false);
     expect(typeof result.rails.sep6.error).toBe('string');
+    expect(result.rails.sep6.failureKind).toBe('http-5xx');
+  });
+});
+
+describe('classify with misconfigured endpoints (#2527)', () => {
+  /** Serves the toml, plus `others` by URL; any other request throws. */
+  function stubFetch(toml, others = {}) {
+    const fetchMock = vi.fn(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/.well-known/stellar.toml')) return tomlResponse(toml);
+      if (others[url]) return others[url];
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it('never requests a placeholder transfer server, and lists the toml', async () => {
+    const fetchMock = stubFetch('TRANSFER_SERVER = "https://api.domain.com"\n');
+
+    const result = await classify('dcboboame.com');
+
+    expect(result.rails.sep6).toEqual({
+      url: 'https://api.domain.com',
+      ok: false,
+      error: 'placeholder endpoint: placeholder host api.domain.com',
+      failureKind: 'misconfigured',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(tierOf(result)).toBe('listed');
+  });
+
+  it('flags a Stellar network host and keeps the impersonation exclusion', async () => {
+    const fetchMock = stubFetch('TRANSFER_SERVER = "https://api.stellar.org/auth"\n');
+
+    const result = await classify('metaversestudios.pages.dev');
+
+    expect(result.rails.sep6.failureKind).toBe('misconfigured');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(tierOf(result)).toBe('excluded');
+  });
+
+  it.each([
+    ['by content type', { headers: new Headers({ 'content-type': 'text/html' }) }, '<p>hi</p>'],
+    ['by body, without headers', {}, '<!DOCTYPE html><html></html>'],
+  ])('records an HTML /info as misconfigured, %s', async (_name, extra, body) => {
+    stubFetch('TRANSFER_SERVER_SEP0024 = "https://unitoken.web.app/sep24"\n', {
+      'https://unitoken.web.app/sep24/info': {
+        ok: true,
+        status: 200,
+        text: async () => body,
+        ...extra,
+      },
+    });
+
+    const result = await classify('unitoken.web.app');
+
+    expect(result.rails.sep24).toMatchObject({
+      ok: false,
+      error: 'HTML instead of JSON',
+      failureKind: 'misconfigured',
+    });
+    expect(tierOf(result)).toBe('listed');
+  });
+
+  it('never requests a placeholder WEB_AUTH_ENDPOINT', async () => {
+    const fetchMock = stubFetch('WEB_AUTH_ENDPOINT = "https://api.domain.com/auth"\n');
+
+    const result = await classify('placeholder-auth.example');
+
+    expect(result.sep10).toEqual({
+      url: 'https://api.domain.com/auth',
+      status: null,
+      alive: false,
+      error: 'placeholder endpoint: placeholder host api.domain.com',
+      failureKind: 'misconfigured',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('summarizeRailFailures', () => {
+  it('counts every kind, zeros included, and lists misconfigured domains once', () => {
+    const misconfigured = { ok: false, failureKind: 'misconfigured' };
+    const { railFailureKinds, misconfiguredDomains } = summarizeRailFailures([
+      { domain: 'z.example', rails: { sep6: misconfigured, sep24: misconfigured } },
+      { domain: 'a.example', rails: { sep6: { ok: true } }, sep10: misconfigured },
+      { domain: 'slow.example', rails: { sep31: { ok: false, failureKind: 'timeout' } } },
+      { domain: 'dead.example', reachable: false },
+    ]);
+
+    expect(Object.keys(railFailureKinds)).toEqual(FAILURE_KINDS);
+    expect(railFailureKinds).toMatchObject({ misconfigured: 2, timeout: 1, dns: 0 });
+    expect(misconfiguredDomains).toEqual(['a.example', 'z.example']);
   });
 });
 
@@ -767,5 +920,48 @@ describe('anchor-survey: buildCensus', () => {
     expect(ultra.listedKind).toBe('crypto-rails');
     expect(other.listedAnchorId).toBeNull();
     expect(other.listedKind).toBeNull();
+  });
+});
+
+describe('anchor-survey: look-alike exclusion', () => {
+  it('excludes look-alike domains before fetching, with a reason, and drops them from census rows', async () => {
+    const fetchStub = vi.fn(() => {
+      throw new Error('fetch must not be called for look-alike domains');
+    });
+    vi.stubGlobal('fetch', fetchStub);
+
+    const res = await classify('etfs.grayscale.co.com');
+
+    expect(fetchStub).not.toHaveBeenCalled();
+    expect(res.reachable).toBe(false);
+    expect(res.excluded).toBe('lookalike');
+    expect(res.excludedReason).toContain('grayscale');
+    expect(res.excludedReason).toContain('co.com');
+    expect(tierOf(res)).toBe('excluded');
+
+    const census = buildCensus([res], [], null);
+    expect(census.rows).toHaveLength(0);
+    expect(census.counts.excluded).toBe(1);
+  });
+
+  it('never flags any registered anchor or listed operator domain as a look-alike', () => {
+    const source = readFileSync(join(process.cwd(), 'constants/anchors.ts'), 'utf8');
+    const registryAnchors = parseAnchors(source);
+    expect(registryAnchors.length).toBeGreaterThan(0);
+
+    for (const anchor of registryAnchors) {
+      if (anchor.homeDomain) {
+        expect(lookalikeOf(anchor.homeDomain), anchor.homeDomain).toBeNull();
+      }
+      if (anchor.serviceDomain) {
+        expect(lookalikeOf(anchor.serviceDomain), anchor.serviceDomain).toBeNull();
+      }
+    }
+
+    const listedDomains = readListedDomains();
+    expect(listedDomains.length).toBeGreaterThan(0);
+    for (const domain of listedDomains) {
+      expect(lookalikeOf(domain), domain).toBeNull();
+    }
   });
 });

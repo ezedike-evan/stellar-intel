@@ -72,6 +72,8 @@ export const QuoteHistoryRowSchema = z.object({
   totalPrice: unsignedDecimalString,
   source: z.enum(QUOTE_SOURCES),
   observedAt: z.string().datetime({ offset: true }),
+  referenceMid: unsignedDecimalString.nullish(),
+  referenceSource: z.enum(['fx', 'sdex+fx']).nullish(),
 }) satisfies z.ZodType<QuoteHistoryRow>;
 
 // ─── Append input (POST /api/reputation/append) ───────────────────────────────

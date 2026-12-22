@@ -23,10 +23,11 @@ test.describe('Landing page smoke test', () => {
     await expect(hero).toContainText('What anchors say.');
     await expect(hero).toContainText('What anchors did.');
 
-    // Scoped to the coverage <section>: these three terms are ordinary words
-    // that also occur in the body copy further down the page.
+    // Scoped to the coverage <section>: these terms are ordinary words that also
+    // occur in the body copy further down the page.
     const coverage = page.getByRole('region', { name: 'Registry coverage' });
-    await expect(coverage.getByText('anchors', { exact: true })).toBeVisible();
+    await expect(coverage.getByText('watched', { exact: true })).toBeVisible();
+    await expect(coverage.getByText('working today', { exact: true })).toBeVisible();
     await expect(coverage.getByText('corridors', { exact: true })).toBeVisible();
     await expect(coverage.getByText('countries', { exact: true })).toBeVisible();
   });

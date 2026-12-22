@@ -2,6 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { AmountInput } from '@/components/ui/AmountInput';
 
+// Route through real anchors without depending on last night's health ledger.
+vi.mock('@/constants/anchor-health.json', async (importOriginal) => ({
+  default: (await import('@/tests/fixtures/healthy-anchor-ledger')).healthyLedger(
+    ((await importOriginal()) as { default: unknown }).default
+  ),
+}));
+
 describe('AmountInput', () => {
   it('calls onChange with the typed value', async () => {
     vi.useFakeTimers();

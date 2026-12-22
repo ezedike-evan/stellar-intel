@@ -231,4 +231,23 @@ describe('listed kind filter (#1585)', () => {
     expect(screen.getByText('No listed operators yet.')).toBeTruthy();
     expect(screen.queryByRole('table', { name: 'Listed operators' })).toBeNull();
   });
+
+  it('gives every listed operator cell a data-label matching the column headers in order', async () => {
+    const table = await renderPage();
+    expect(screen.getAllByRole('table', { name: 'Listed operators' })).toHaveLength(1);
+
+    const headers = Array.from(table.querySelectorAll('thead th')).map((th) =>
+      th.textContent?.trim()
+    );
+    const allCells = Array.from(table.querySelectorAll('tbody td'));
+    expect(allCells.length).toBeGreaterThan(0);
+    for (const cell of allCells) {
+      expect(cell.getAttribute('data-label')?.trim()).toBeTruthy();
+    }
+
+    const firstRowLabels = Array.from(
+      table.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')
+    ).map((td) => td.getAttribute('data-label'));
+    expect(firstRowLabels).toEqual(headers);
+  });
 });
