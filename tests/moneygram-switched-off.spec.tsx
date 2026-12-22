@@ -155,9 +155,9 @@ describe('the rates APIs say MoneyGram is switched off', () => {
   it.each(ONLY_MONEYGRAM)('GraphQL rates(corridor: "%s") carries the reason', async (corridor) => {
     const comparison = await resolvers.Query.rates(null, { corridor, amount: '100' });
     expect(comparison.rates).toEqual([]);
-    expect(comparison.errors).toHaveLength(1);
-    expect(comparison.errors[0]).toMatchObject({ anchorId: 'moneygram' });
-    expect(comparison.errors[0]?.reason).toMatch(/^Switched off: /);
+    expect(comparison.errors!).toHaveLength(1);
+    expect(comparison.errors![0]).toMatchObject({ anchorId: 'moneygram' });
+    expect(comparison.errors![0]?.reason).toMatch(/^Switched off: /);
   });
 
   it.each(ONLY_MONEYGRAM)(
