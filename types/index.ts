@@ -50,6 +50,19 @@ export interface Anchor {
   /** Network the anchor operates on. Absent means mainnet. Only constants/testnet-anchors.ts may set 'testnet'. */
   network?: AnchorNetwork;
   /**
+   * What the link to retiredSourceUrl is called. Default "Read <name>' notice", which is
+   * right only when the page is the operator's own; set it when the page is our own record.
+   */
+  retiredSourceLabel?: string;
+  /**
+   * true when the anchor is switched off AND its health checks are too: the nightly
+   * integrity probe, the hourly data-health probe and the live anchor tests skip it and say
+   * so, and its ledger entry keeps the last real observation. Only for an anchor whose own
+   * endpoints cannot be probed (unreachable, or refusing us). An anchor whose endpoints still
+   * answer, like nTokens, keeps being probed. Needs retiredCorridors. Delete it to resume.
+   */
+  healthChecksOff?: boolean;
+  /**
    * false when the anchor's own /info deposit map is empty/disabled for its asset;
    * default (undefined) means enabled.
    */

@@ -21,7 +21,8 @@
       "degraded": true,
       "lastCheckedAt": "2026-12-22T11:39:06.362Z",
       "lastStatus": "fail",
-      "lastError": "TypeError:CERT_HAS_EXPIRED"
+      "lastError": "TypeError:CERT_HAS_EXPIRED",
+      "switchedOff": true
     },
     "latamex": {
       "consecutiveFailures": 0,
@@ -63,7 +64,8 @@
       "degraded": true,
       "lastCheckedAt": "2026-12-22T11:39:06.362Z",
       "lastStatus": "fail",
-      "lastError": "TypeError:ECONNRESET"
+      "lastError": "TypeError:ECONNRESET",
+      "switchedOff": true
     },
     "clpx": {
       "consecutiveFailures": 0,
