@@ -36,6 +36,7 @@ the hardening contract (see `lib/api/v1.ts`):
 - **Anchors**
   - [`GET /api/v1/anchor-health/ledger`](#get-apiv1anchor-healthledger)
   - [`GET /api/v1/anchors/census`](#get-apiv1anchorscensus)
+  - [`GET /api/v1/anchors/{id}/badge.svg`](#get-apiv1anchorsidbadgesvg)
   - [`GET /api/v1/anchors/{id}/health`](#get-apiv1anchorsidhealth)
   - [`GET /api/v1/anchors/{id}/price-history`](#get-apiv1anchorsidprice-history)
   - [`GET /api/v1/anchors/{id}/quote-gap`](#get-apiv1anchorsidquote-gap)
@@ -59,6 +60,7 @@ the hardening contract (see `lib/api/v1.ts`):
   - [`GET /api/deposit-rates/{corridor}`](#get-apideposit-ratescorridor)
   - [`GET /api/rates/{corridor}`](#get-apiratescorridor)
   - [`GET /api/snapshot`](#get-apisnapshot)
+  - [`GET /api/v1/corridors/{corridor}/reference`](#get-apiv1corridorscorridorreference)
   - [`GET /api/v1/corridors/{corridor}/volume-savings`](#get-apiv1corridorscorridorvolume-savings)
 - **Refunds**
   - [`POST /api/refunds/ack`](#post-apirefundsack)
@@ -262,13 +264,14 @@ Publishes the nightly anchor health ledger as a dated artifact. Without `date`, 
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `date` | `query` | `string` | No | Ledger date to retrieve, YYYY-MM-DD. Omit for the latest. |
+| `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
 
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor health ledger for the requested date | `application/json` | `AnchorHealthLedgerArtifact` |
-| `400` | Malformed date | `application/json` | `ApiError` |
+| `400` | Malformed date or invalid `network` value | `application/json` | `ApiError` |
 | `404` | No ledger exists on or before the requested date | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 | `502` | The ledger history could not be read | `application/json` | `ApiError` |
@@ -279,21 +282,44 @@ Publishes the nightly anchor health ledger as a dated artifact. Without `date`, 
 
 **Summary:** Get the anchor census  
 
-Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed anchor — routable, health-only, or merely listed — not only the anchors registered for routing. Optionally filtered to a single tier. Required scope: quotes:read.
+Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed anchor — routable, health-only, or merely listed — not only the anchors registered for routing. Optionally filtered to a single tier. The survey only covers mainnet, so `network=testnet` returns no rows. Required scope: quotes:read.
 
 #### Parameters
 
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `tier` | `query` | `"routable" | "health-only" | "listed"` | No | Restrict the response to one tier. Omit for every row. |
+| `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
 
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor census, optionally filtered by tier | `application/json` | `AnchorCensusResponse` |
-| `400` | Invalid `tier` value | `application/json` | `ApiError` |
+| `400` | Invalid `tier` or `network` value | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
+
+---
+
+### `GET /api/v1/anchors/{id}/badge.svg`
+
+**Summary:** Embeddable anchor status badge (SVG)  
+
+A small SVG badge with the anchor name, its status and the date of the last check, for an anchor or wallet to show on its own page or README. Status is `working` (last nightly check passed and is under 48 hours old), `degraded` (last check failed), `down` (the anchor is flagged degraded after repeated failures) or `unknown` (no entry, or the last check is missing or older than 48 hours). It reads the nightly health ledger, the same source as `/api/v1/anchors/{id}/health`, and is not the on-chain record status. Served as `image/svg+xml` with `nosniff` and a restrictive Content-Security-Policy, so it is safe as an `<img src>`. Embed: `![status](https://stellar-intel.vercel.app/api/v1/anchors/cowrie/badge.svg)`. An unknown id returns a 404 badge reading "unknown anchor". No authentication.
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `path` | `string` | **Yes** | Anchor identifier (e.g. moneygram, cowrie, anclap) |
+
+#### Responses
+
+| Status | Description | Content-Type | Schema |
+| :--- | :--- | :--- | :--- |
+| `200` | The status badge | `image/svg+xml` | `string` |
+| `404` | Unknown anchor: a badge reading "unknown anchor" | `image/svg+xml` | `string` |
+| `429` | Rate limit exceeded | `text/plain` | `string` |
 
 ---
 
@@ -308,14 +334,15 @@ Returns the anchor's current health status, last-probe timestamp, and score brea
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | `path` | `string` | **Yes** | Anchor identifier (e.g. moneygram, cowrie, anclap) |
+| `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
 
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | Anchor health status | `application/json` | `AnchorHealthResponse` |
-| `400` | Invalid anchor ID | `application/json` | `ApiError` |
-| `404` | Anchor not found | `application/json` | `ApiError` |
+| `400` | Invalid anchor ID or `network` value | `application/json` | `ApiError` |
+| `404` | Anchor not found on the requested network | `application/json` | `ApiError` |
 | `429` | Rate limit exceeded | `application/json` | `object` |
 
 ---
@@ -819,6 +846,29 @@ Returns the best anchor per corridor for a given USDC amount. Used for the landi
 | :--- | :--- | :--- | :--- |
 | `200` | Best anchor snapshot | `application/json` | `object` |
 | `400` | Invalid amount | `application/json` | `ApiError` |
+
+---
+
+### `GET /api/v1/corridors/{corridor}/reference`
+
+**Summary:** Get a corridor's market reference rate  
+
+The reference rate our "off market" and "fairly priced" verdicts compare anchors with, for one corridor: fiat per unit of the sold asset, where it came from, and when it was read. Published so a verdict can be checked against an independent source. Returns 502 when no reference is available. Required scope: quotes:read.
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `corridor` | `path` | `string` | **Yes** | Corridor identifier (e.g. usdc-brl) |
+
+#### Responses
+
+| Status | Description | Content-Type | Schema |
+| :--- | :--- | :--- | :--- |
+| `200` | The corridor reference rate | `application/json` | `CorridorReference` |
+| `400` | Invalid corridor ID | `application/json` | `ApiError` |
+| `429` | Rate limited | `application/json` | `ApiError` |
+| `502` | No reference rate is available right now | `application/json` | `ApiError` |
 
 ---
 
