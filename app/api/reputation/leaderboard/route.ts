@@ -1,3 +1,5 @@
+import { networkOfAnchorId } from '@/constants/testnet-anchors';
+import type { AnchorNetwork } from '@/types';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ANCHORS, CORRIDORS } from '@/constants';
@@ -22,6 +24,7 @@ const LeaderboardQuerySchema = z.object({
 
 export interface LeaderboardEntry {
   anchor_id: string;
+  network: AnchorNetwork;
   composite: number;
   fill_rate: number;
   settle_p50: number;
@@ -122,6 +125,7 @@ async function buildLeaderboard(corridorFilter: string | undefined): Promise<Lea
 
       return {
         anchor_id: anchor.id,
+        network: networkOfAnchorId(anchor.id) ?? 'mainnet',
         composite,
         fill_rate,
         settle_p50,

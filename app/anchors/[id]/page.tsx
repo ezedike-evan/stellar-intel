@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ANCHORS, CORRIDORS, anchorRole } from '@/constants';
+import { recordedCorridorIds } from '@/constants/anchors';
+import { quoteDeviationBps, summarizeMarketDeviation } from '@/lib/fx/deviation';
 import { buildScorecards, mapOutcomeRows } from '@/lib/reputation/aggregate';
 import { getHistoryBuckets } from '@/lib/reputation/buckets';
 import { computeQuoteGapStats } from '@/lib/reputation/quote-gap';
@@ -12,6 +14,7 @@ import { loadStatusTimeline } from '@/lib/reputation/status-timeline';
 import { AnchorProfile, type AnchorProfileData } from '@/components/offramp/AnchorProfile';
 import { ScorecardCard } from '@/components/offramp/ScorecardCard';
 import { QuoteGapCard } from '@/components/anchors/QuoteGapCard';
+import { PriceDeviationChart } from '@/components/anchors/PriceDeviationChart';
 import { RetiredWithdrawalNotice } from '@/components/anchors/RetiredWithdrawalNotice';
 import { ExecutionSlaCard } from '@/components/anchors/ExecutionSlaCard';
 import { StatusTimeline } from '@/components/anchors/StatusTimeline';
@@ -81,6 +84,18 @@ async function loadAnchorRows(anchorId: string) {
   }
 }
 
+/** The last 30 days of recorded prices on the anchor's first corridor. */
+async function loadAnchorQuotes(anchorId: string, corridor: string | undefined) {
+  if (!corridor) return [];
+  try {
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    return await getReputationStore().queryQuotes({ anchorId, corridor, since });
+  } catch {
+    // The market comparison is extra: the page renders without it.
+    return [];
+  }
+}
+
 async function loadAnchorTimeline(domain: string) {
   try {
     return await loadStatusTimeline(getReputationStore(), domain);
@@ -109,6 +124,13 @@ export default async function AnchorDetailPage({
   if (!anchor) notFound();
 
   const rows = await loadAnchorRows(anchor.id);
+  const quotes = await loadAnchorQuotes(anchor.id, recordedCorridorIds(anchor)[0]);
+  const marketDeviation = summarizeMarketDeviation(quotes);
+  const priceCorridor = recordedCorridorIds(anchor)[0];
+  const deviationPoints = quotes.flatMap((quote) => {
+    const deviationBps = quoteDeviationBps(quote.totalPrice, quote.referenceMid);
+    return deviationBps === null ? [] : [{ observedAt: quote.observedAt, deviationBps }];
+  });
   const timeline = await loadAnchorTimeline(anchor.serviceDomain ?? anchor.homeDomain);
   const outcomeRows = mapOutcomeRows(rows);
   const history = getHistoryBuckets(anchor.id, '30d', outcomeRows);
@@ -188,7 +210,8 @@ export default async function AnchorDetailPage({
         latestOracleTxHash={lastPublished?.oracleTxHash ?? undefined}
       />
       {slaReport && <ExecutionSlaCard report={slaReport} />}
-      <QuoteGapCard {...quoteGap} />
+      <QuoteGapCard {...quoteGap} marketDeviation={marketDeviation} />
+      {priceCorridor && <PriceDeviationChart corridor={priceCorridor} points={deviationPoints} />}
     </div>
   );
 }
