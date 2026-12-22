@@ -12,6 +12,7 @@ import {
   isSep31Only,
   getTrackedAnchors,
   ROUTABLE_SEPS,
+  isWatchOnly,
 } from '@/lib/stellar/anchors';
 
 // These specs pin registry behaviour, not tonight's outages: the nightly ledger
@@ -290,5 +291,20 @@ describe('getAnchorsByCorridorId excludes non-routable anchors', () => {
       .filter(transferCapable);
 
     expect(filtered.map((a) => a.id)).not.toContain('fake-sep31');
+  });
+});
+
+describe('isWatchOnly (#2416)', () => {
+  it('is true for the SEP-31-only entries and false for a routed one', () => {
+    const flag = (id: string) => isWatchOnly(ANCHORS.find((a) => a.id === id)!);
+    expect(flag('perahub')).toBe(true);
+    expect(flag('clpx')).toBe(true);
+    expect(flag('moneygram')).toBe(false);
+  });
+
+  it('never routes a watched anchor on any corridor', () => {
+    for (const corridor of CORRIDORS) {
+      expect(getAnchorsByCorridorId(corridor.id).filter(isWatchOnly)).toEqual([]);
+    }
   });
 });
