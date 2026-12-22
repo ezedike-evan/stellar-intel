@@ -25,6 +25,8 @@
  * The other three kinds accumulated unread.
  */
 
+import { networkOfAnchorId } from '@/constants/testnet-anchors';
+import type { AnchorNetwork } from '@/types';
 import type { ProbeFailureType, ProbeKind, ProbeLedgerRow } from '@/types/reputation';
 import { ANCHORS } from '@/constants/anchors';
 import { computeLatencyPercentiles, type ReputationStore } from './store';
@@ -129,7 +131,7 @@ export interface HealthSignal {
 export interface AnchorHealth {
   anchorId: string;
   domain: string;
-  network: 'mainnet' | 'testnet';
+  network: AnchorNetwork;
   windowDays: number;
   /** This record's own state. Independent of `Scorecard.state`. */
   state: 'ok' | 'insufficient_data';
@@ -232,7 +234,7 @@ export function probeHealthScore(signals: Record<HealthSignalKey, HealthSignal>)
 export interface ComputeAnchorHealthInput {
   anchorId: string;
   domain: string;
-  network?: 'mainnet' | 'testnet';
+  network?: AnchorNetwork;
   windowDays?: number;
   now?: Date;
 }
@@ -413,6 +415,7 @@ export async function loadAnchorHealth(
   for (const { anchorId, domain } of domains) {
     const health = computeAnchorHealth(byDomain.get(domain) ?? [], {
       anchorId,
+      network: networkOfAnchorId(anchorId) ?? 'mainnet',
       domain,
       windowDays,
       now,
