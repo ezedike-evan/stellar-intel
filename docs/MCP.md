@@ -22,6 +22,7 @@ The entry points expose the full tool set:
 | `intel.probe.coverage`    | ✓                   | ✓              | ✓                             |
 | `intel.leaderboard`       | ✓                   | ✓              | ✓                             |
 | `intel.corridors`         | ✓                   | ✓              | ✓                             |
+| `intel.record.contract`   | ✓                   | ✓              | ✓                             |
 | `intel.onramp.quote`      | ✓                   | ✓              | ✓                             |
 | `intel.onramp.prepare`    | ✓                   | ✓              | ✓                             |
 
@@ -108,6 +109,7 @@ Every tool call on the hosted endpoint requires a specific scope. Keys and short
 | `intel.anchor.health`     | `quotes:read`   | Live health and probe outcomes for an anchor                          |
 | `intel.leaderboard`       | `quotes:read`   | Reputation leaderboard across anchors                                 |
 | `intel.corridors`         | `quotes:read`   | Supported corridors, assets, and active anchors                       |
+| `intel.record.contract`   | `quotes:read`   | Where the on-chain health record lives and how to read it             |
 | `intel.onramp.quote`      | `quotes:read`   | Indicative quotes and fees for fiat-to-crypto deposits                |
 | `intel.onramp.prepare`    | `intents:write` | Build an unsigned on-ramp deposit intent                              |
 
