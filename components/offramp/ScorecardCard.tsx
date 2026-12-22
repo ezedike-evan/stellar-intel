@@ -237,9 +237,9 @@ function HealthPanel({ health, anchorName }: { health: HealthView; anchorName: s
         <Link href="/methodology#probe-cadence-heading" className="underline underline-offset-4">
           how often sweeps run
         </Link>
-        ). Reputation — fill
-        rate, settlement time, slippage — is measured from settled transactions, and this anchor has
-        none yet. It has not performed badly; it has not been observed performing.
+        ). Reputation — fill rate, settlement time, slippage — is measured from settled
+        transactions, and this anchor has none yet. It has not performed badly; it has not been
+        observed performing.
       </p>
     </div>
   );

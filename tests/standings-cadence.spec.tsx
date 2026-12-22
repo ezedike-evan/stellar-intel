@@ -1,49 +1,59 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ReactNode } from 'react';
 import { render } from '@testing-library/react';
+import StandingsPage from '@/app/anchors/standings/page';
+import { describeCadence, tryLoadProbeCadence } from '@/lib/reputation/cadence';
 
 vi.mock('@/lib/reputation/store', () => ({
-  getReputationStore: () => { throw new Error('no store'); },
+  getReputationStore: () => {
+    throw new Error('no store');
+  },
   tryGetReputationStore: () => null,
 }));
 
-vi.mock('@/lib/reputation/cadence', () => ({
+vi.mock('@/lib/reputation/cadence', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/reputation/cadence')>()),
   tryLoadProbeCadence: vi.fn(),
-  describeCadence: vi.fn(),
 }));
 
 vi.mock('next/link', () => ({
-  default: ({ href, children }: { href: string; children: any }) => (
+  default: ({ href, children }: { href: string; children: ReactNode }) => (
     <a href={href}>{children}</a>
   ),
 }));
 
-import StandingsPage from '@/app/anchors/standings/page';
+const EVERY_EIGHT_HOURS = {
+  windowDays: 7,
+  sweeps: 20,
+  medianIntervalMs: 28_800_000,
+  p95IntervalMs: 36_000_000,
+  lastSweepAt: '2025-12-31T20:00:00.000Z',
+};
 
-describe('standings cadence', () => {
-  let tryLoadProbeCadenceMock: ReturnType<typeof vi.fn>;
+async function pageText() {
+  return render(await StandingsPage()).container.textContent ?? '';
+}
 
-  beforeEach(() => {
-    tryLoadProbeCadenceMock.mockReset();
+describe('Standings page probe cadence (#2524)', () => {
+  beforeEach(() => vi.mocked(tryLoadProbeCadence).mockReset());
+
+  it('states the measured cadence', async () => {
+    vi.mocked(tryLoadProbeCadence).mockResolvedValue(EVERY_EIGHT_HOURS);
+
+    const text = await pageText();
+
+    expect(text).toContain(describeCadence(EVERY_EIGHT_HOURS));
+    expect(text).not.toMatch(/every (5|five) minutes/i);
   });
 
-  it('shows measured cadence sentence when store has cadence', async () => {
-    tryLoadProbeCadenceMock.mockReturnValue({
-      sweeps: 20,
-      medianIntervalMs: 28800000,
-      p95IntervalMs: 36000000,
-      windowDays: 7,
-      lastSweepAt: '2026-12-10T00:00:00Z',
-    });
-    const { container } = render(await StandingsPage());
-    expect(container.textContent).toContain('mock cadence');
-    expect(container.textContent).not.toMatch(/every (5|five) minutes/i);
-  });
+  it('says where to find it when there is nothing to measure', async () => {
+    vi.mocked(tryLoadProbeCadence).mockResolvedValue(null);
 
-  it('shows fallback when cadence is null', async () => {
-    tryLoadProbeCadenceMock.mockReturnValue(null);
-    const { container } = render(await StandingsPage());
-    expect(container.textContent).toContain('How often anchors are actually probed is measured on the methodology page.');
-    expect(container.textContent).not.toMatch(/every (5|five) minutes/i);
+    const text = await pageText();
+
+    expect(text).toContain(
+      'How often anchors are actually probed is measured on the methodology page.'
+    );
+    expect(text).not.toMatch(/every (5|five) minutes/i);
   });
 });

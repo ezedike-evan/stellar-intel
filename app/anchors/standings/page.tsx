@@ -192,7 +192,9 @@ export default async function StandingsPage() {
             Top-ranked anchors receive order-flow priority in the routing engine.
           </p>
           <p className="text-fg-muted measure mt-2 text-sm">
-            {cadence ? describeCadence(cadence) : 'How often anchors are actually probed is measured on the methodology page.'}
+            {cadence
+              ? describeCadence(cadence)
+              : 'How often anchors are actually probed is measured on the methodology page.'}
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
             <p className="text-fg-muted font-mono text-xs tracking-wide">
@@ -216,15 +218,15 @@ export default async function StandingsPage() {
             how the two columns differ
           </h2>
           <p className="text-secondary-text mt-3 text-sm">
-            <strong className="text-primary-text">Health</strong> is what we observed
-            on each probe sweep: uptime, quote availability, issuer match and TOML integrity,
-            weighted 40/20/20/20 over the signals that were actually sampled. It needs nothing from
-            the anchor or from a user. <strong className="text-primary-text">Score</strong> is
-            reputation, and it is a different measurement: 40% fill rate + 30% slippage against a 5%
-            ceiling + 30% settlement speed against a 5-minute reference, computed from settled
-            transactions. Health never feeds the score. An anchor with no confirmed transactions is
-            listed as not yet measured rather than scored — it has not performed badly, it has not
-            been observed performing.{' '}
+            <strong className="text-primary-text">Health</strong> is what we observed on each probe
+            sweep: uptime, quote availability, issuer match and TOML integrity, weighted 40/20/20/20
+            over the signals that were actually sampled. It needs nothing from the anchor or from a
+            user. <strong className="text-primary-text">Score</strong> is reputation, and it is a
+            different measurement: 40% fill rate + 30% slippage against a 5% ceiling + 30%
+            settlement speed against a 5-minute reference, computed from settled transactions.
+            Health never feeds the score. An anchor with no confirmed transactions is listed as not
+            yet measured rather than scored — it has not performed badly, it has not been observed
+            performing.{' '}
             <Link
               href="/methodology"
               className="text-primary-text hover:text-accent underline underline-offset-4"
