@@ -7,6 +7,7 @@ import {
   formatLedgerDigest,
   parseAnchors,
   parseCurrencies,
+  parseCurrencyDetails,
   parseTransferServers,
   probeDomain,
   resolveExpectedIssuer,
@@ -683,5 +684,24 @@ describe('nightly anchor-domains probe: anchors switched off', () => {
     expect(live).toContain('ANCHORS.filter((anchor) => !anchor.healthChecksOff)');
     expect(live).toContain('it.skip.each(SWITCHED_OFF)');
     expect(live).toContain('it.each(PROBED)');
+  });
+});
+
+describe('parseCurrencyDetails (#2414)', () => {
+  it('reads the backing fields, lower-casing the type and nulling what is omitted', () => {
+    const toml = `
+[[CURRENCIES]]
+code = "EURC"
+anchor_asset_type = "FIAT"
+anchor_asset = "EUR"
+status = "live"
+
+[[CURRENCIES]]
+code = "ABC"
+`;
+    expect(parseCurrencyDetails(toml)).toEqual([
+      { code: 'EURC', issuer: null, status: 'live', anchorAssetType: 'fiat', anchorAsset: 'EUR' },
+      { code: 'ABC', issuer: null, status: null, anchorAssetType: null, anchorAsset: null },
+    ]);
   });
 });
