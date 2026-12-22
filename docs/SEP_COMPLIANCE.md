@@ -1,6 +1,6 @@
 # SEP Compliance Matrix
 
-**Last reviewed:** 2026-11-30
+**Last reviewed:** 2026-12-01
 
 Stellar Intel integrates with Stellar anchors that implement various Stellar Ecosystem Proposals (SEPs). SEP-6 enables programmatic deposit/withdraw — the anchor exposes a machine-readable API rather than hosting an iframe — allowing Stellar Intel to collect KYC fields natively and surface indicative rates for SEP-6-only anchors. Anchors that advertise SEP-6 but not SEP-24 receive an **Indicative** badge in the comparison UI, since their rates are derived from the SEP-6 `/info` fee schedule rather than a live quote.
 
@@ -74,6 +74,36 @@ Before the wallet is asked to sign a SEP-24 withdrawal, Stellar Intel compares t
 `amount_out` estimate with the minimum-receive floor: the selected rate's expected net amount less
 `MIN_RECEIVE_TOLERANCE` (2%). If the anchor now estimates less than the floor, the payment is
 blocked and the user sees both figures. If the anchor gives no estimate, the flow continues.
+
+A firm SEP-38 quote is held to the same floor: its `buy_amount` is compared before the anchor's
+withdrawal window opens, and the anchor's later `amount_out` is still checked.
+
+### Which SEP-38 answers are used
+
+A `GET /price` or `POST /quote` answer is used only when it passes the checks below. A rejected
+price is not shown or ranked; the anchor can still appear with an indicative estimate and be
+chosen. A rejected firm quote stops the withdrawal before the anchor's window opens. `GET /prices`
+carries no amounts, so none of this applies to it.
+
+**Required fields.** `price`, `total_price`, `sell_amount`, `buy_amount` and `fee` (with `total`
+and `asset`) must all be present, and the fee must be in the sold or the bought asset. A
+`POST /quote` answer must also name the requested `sell_asset` and `buy_asset`.
+
+**Echoed sell amount.** `sell_amount` must equal the requested amount in value (`100`, `100.00`
+and `100.0000000` are the same). SEP-38 lets an anchor answer with a different `sell_amount`;
+Stellar Intel does not use such an answer, because it sends exactly the requested amount.
+
+**Price formulas.** The answer must satisfy the formulas in the SEP-38 "Price Formulas" section:
+
+- `sell_amount = total_price × buy_amount`
+- `sell_amount − fee = price × buy_amount`, when the fee is in the sold asset
+- `sell_amount = price × (buy_amount + fee)`, when the fee is in the bought asset
+
+Each side may differ by one unit in the last decimal place of every rounded figure (trailing zeros
+are padding, so `0.1800000` counts as two decimals), and never by more than 5% of `sell_amount`.
+Recorded answers from SDF's reference deployments (`testanchor.stellar.org`,
+`anchor-sep-server-dev.stellar.org`) stay within 0.000001%. These checks show that an answer is
+consistent with itself, not that its rate is a good one.
 
 ### SEP-38 readiness
 
