@@ -26,7 +26,7 @@ describe('StaleLedgerBanner', () => {
     const banner = screen.getByTestId('stale-ledger-banner');
     expect(banner).toHaveAttribute('role', 'status');
     expect(banner.textContent).toContain('2 days ago');
-    expect(screen.getByRole('heading', { name: 'Health data may be out of date' })).toBeVisible();
+    expect(screen.getByText('Health data may be out of date')).toBeVisible();
   });
 
   it('names the age in days and the UTC date for a 17-day-old ledger', () => {
@@ -61,6 +61,6 @@ describe('StaleLedgerBanner', () => {
 
     const banner = screen.getByTestId('stale-ledger-banner');
     expect(banner.className).toContain('border-status-unknown/40');
-    expect(screen.getByRole('heading').className).toContain('text-status-unknown');
+    expect(screen.getByText('Health data may be out of date').className).toContain('text-status-unknown');
   });
 });

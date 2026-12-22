@@ -35,9 +35,9 @@ export function StaleLedgerBanner({ updatedAt, now }: { updatedAt: string | null
       aria-labelledby="stale-ledger-heading"
       className="border-status-unknown/40 bg-bg-subtle rounded-2xl border p-6"
     >
-      <h2 id="stale-ledger-heading" className="text-status-unknown text-lg font-semibold">
+      <p id="stale-ledger-heading" className="text-status-unknown text-lg font-semibold">
         Health data may be out of date
-      </h2>
+      </p>
       <p className="text-secondary-text mt-2 max-w-prose text-sm text-pretty">{body}</p>
     </aside>
   );

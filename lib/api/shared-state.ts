@@ -28,6 +28,9 @@ const SCHEMA_SQL = `
     lock_key   TEXT   PRIMARY KEY,
     expires_at BIGINT NOT NULL
   );
+  -- The lease's owner, so a run can only release a lease it still holds (#2528).
+  -- DEFAULT '' keeps rows written before this column existed valid.
+  ALTER TABLE advisory_locks ADD COLUMN IF NOT EXISTS owner TEXT NOT NULL DEFAULT '';
 
   CREATE TABLE IF NOT EXISTS idempotency_keys (
     idempotency_key TEXT   PRIMARY KEY,
@@ -151,37 +154,47 @@ export async function pruneRateLimitBuckets(cutoff: number): Promise<void> {
 // ─── Locking ───────────────────────────────────────────────────────────────────
 
 /**
- * Takes `key` until `expiresAt`, returning false when someone else holds it.
+ * Takes `key` until `expiresAt` on behalf of `owner`, returning false when
+ * someone else holds it.
  *
  * The `WHERE` clause on the conflict path is what makes this a lock rather than
  * a last-writer-wins upsert: an existing row is only overwritten once it has
- * expired, so a live holder is never displaced.
+ * expired, so a live holder is never displaced. `owner` is recorded so that
+ * `releaseSharedLock` can tell the holder's release from a stale run's (#2528).
  */
 export async function acquireSharedLock(
   key: string,
   expiresAt: number,
-  now: number
+  now: number,
+  owner: string
 ): Promise<boolean | null> {
   if (!hasSharedBackend()) return null;
 
   await ensureSchema();
   const { rows } = await getSqlExecutor().query(
-    `INSERT INTO advisory_locks (lock_key, expires_at)
-          VALUES ($1, $2)
+    `INSERT INTO advisory_locks (lock_key, expires_at, owner)
+          VALUES ($1, $2, $4)
      ON CONFLICT (lock_key)
-     DO UPDATE SET expires_at = $2
+     DO UPDATE SET expires_at = $2, owner = $4
            WHERE advisory_locks.expires_at <= $3
        RETURNING lock_key`,
-    [key, expiresAt, now]
+    [key, expiresAt, now, owner]
   );
 
   return rows.length > 0;
 }
 
-export async function releaseSharedLock(key: string): Promise<void> {
+/**
+ * Frees `key` only if `owner` still holds it. A run whose lease expired and was
+ * taken over must not delete the new holder's row.
+ */
+export async function releaseSharedLock(key: string, owner: string): Promise<void> {
   if (!hasSharedBackend()) return;
   await ensureSchema();
-  await getSqlExecutor().query(`DELETE FROM advisory_locks WHERE lock_key = $1`, [key]);
+  await getSqlExecutor().query(`DELETE FROM advisory_locks WHERE lock_key = $1 AND owner = $2`, [
+    key,
+    owner,
+  ]);
 }
 
 export async function isSharedLockHeld(key: string, now: number): Promise<boolean | null> {
