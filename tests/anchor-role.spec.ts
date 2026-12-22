@@ -1,24 +1,25 @@
 import { describe, expect, it } from 'vitest';
+import type { Anchor } from '@/types';
 import { anchorRole, roleCounts, ANCHORS } from '@/constants/anchors';
 
 describe('anchorRole', () => {
   it('returns routable when anchor has corridors and sep6 or sep24', () => {
-    const anchor = { corridors: ['usdc-ngn'], seps: ['sep24'] } as const;
+    const anchor = { corridors: ['usdc-ngn'], seps: ['sep24'] } as unknown as Anchor;
     expect(anchorRole(anchor)).toBe('routable');
   });
 
   it('returns watch-only when anchor has corridors but no sep6/sep24', () => {
-    const anchor = { corridors: ['usdc-ngn'], seps: ['sep31'] } as const;
+    const anchor = { corridors: ['usdc-ngn'], seps: ['sep31'] } as unknown as Anchor;
     expect(anchorRole(anchor)).toBe('watch-only');
   });
 
   it('returns watch-only when anchor has empty corridors', () => {
-    const anchor = { corridors: [], seps: ['sep24'] } as const;
+    const anchor = { corridors: [], seps: ['sep24'] } as unknown as Anchor;
     expect(anchorRole(anchor)).toBe('watch-only');
   });
 
   it('returns watch-only when seps is undefined', () => {
-    const anchor = { corridors: ['usdc-ngn'] } as const;
+    const anchor = { corridors: ['usdc-ngn'] } as unknown as Anchor;
     expect(anchorRole(anchor)).toBe('watch-only');
   });
 });

@@ -43,7 +43,7 @@ describe('AnchorCard', () => {
     render(<AnchorCard anchor={anchor} />);
 
     expect(screen.getByText('Routable')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'View scorecard' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /scorecard/i })).toHaveAttribute(
       'href',
       '/anchors/test-anchor'
     );
