@@ -9,6 +9,8 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({
   emitHealthChanges: vi.fn(),
   runBatch: vi.fn(),
+  acquireLease: vi.fn(),
+  releaseLease: vi.fn(),
   order: [] as string[],
 }));
 
@@ -27,8 +29,8 @@ vi.mock('@stellarintel/publisher', () => ({
 vi.mock('@/lib/api/cron-auth', () => ({ checkCronAuth: () => null }));
 vi.mock('@/lib/api/store-guard', () => ({ checkDurableStore: () => null }));
 vi.mock('@/lib/reputation/lock', () => ({
-  acquireLock: vi.fn().mockResolvedValue(true),
-  releaseLock: vi.fn().mockResolvedValue(undefined),
+  acquireLease: mocks.acquireLease,
+  releaseLease: mocks.releaseLease,
 }));
 vi.mock('@/lib/metrics', () => ({ recordPublisherRun: vi.fn(), recordPublisherError: vi.fn() }));
 vi.mock('@/lib/reputation/pool', () => ({ getPool: () => ({ query: vi.fn() }) }));
@@ -39,13 +41,17 @@ vi.mock('@/lib/oracle/deployment', () => ({
   TESTNET_ORACLE_CONTRACT_ID: 'CTEST',
 }));
 
-import { GET } from '@/app/api/publisher/tick/route';
+import { GET, maxDuration } from '@/app/api/publisher/tick/route';
 
 const request = () => new NextRequest('http://localhost/api/publisher/tick');
 
 beforeEach(() => {
   vi.stubEnv('PUBLISHER_SECRET', 'SCTEST');
   mocks.order.length = 0;
+  mocks.acquireLease
+    .mockReset()
+    .mockResolvedValue({ ok: true, lease: { key: 'k', token: 't', expiresAt: 0 } });
+  mocks.releaseLease.mockReset().mockResolvedValue(undefined);
   mocks.emitHealthChanges.mockReset();
   mocks.emitHealthChanges.mockImplementation(async () => {
     mocks.order.push('health');
@@ -89,5 +95,53 @@ describe('publisher tick: anchor health webhooks (#1342)', () => {
 
     expect(res.status).toBe(500);
     expect(mocks.emitHealthChanges).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('publisher tick: owner-checked lease (#2528)', () => {
+  it('answers 409 without publishing when another run holds the lease', async () => {
+    mocks.acquireLease.mockResolvedValue({ ok: false, reason: 'held' });
+
+    const res = await GET(request());
+
+    expect(res.status).toBe(409);
+    expect(mocks.runBatch).not.toHaveBeenCalled();
+    expect(mocks.releaseLease).not.toHaveBeenCalled();
+  });
+
+  it('answers 503 LOCK_UNAVAILABLE without publishing when the lock backend errors', async () => {
+    mocks.acquireLease.mockResolvedValue({ ok: false, reason: 'backend-error' });
+
+    const res = await GET(request());
+
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({
+      error: 'Lock backend unavailable',
+      code: 'LOCK_UNAVAILABLE',
+    });
+    expect(mocks.runBatch).not.toHaveBeenCalled();
+    expect(mocks.emitHealthChanges).not.toHaveBeenCalled();
+    expect(mocks.releaseLease).not.toHaveBeenCalled();
+  });
+
+  it('asks for a lease that outlives the function', async () => {
+    await GET(request());
+
+    const [key, ttlMs] = mocks.acquireLease.mock.calls[0] as [string, number];
+    expect(key).toBe('publisher-tick');
+    expect(ttlMs).toBe((maxDuration + 60) * 1_000);
+  });
+
+  it('releases its own lease after a successful run and after a failed one', async () => {
+    const lease = { key: 'publisher-tick', token: 'mine', expiresAt: 1 };
+    mocks.acquireLease.mockResolvedValue({ ok: true, lease });
+
+    await GET(request());
+    expect(mocks.releaseLease).toHaveBeenLastCalledWith(lease);
+
+    mocks.runBatch.mockRejectedValue(new Error('rpc down'));
+    await GET(request());
+    expect(mocks.releaseLease).toHaveBeenCalledTimes(2);
+    expect(mocks.releaseLease).toHaveBeenLastCalledWith(lease);
   });
 });

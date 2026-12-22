@@ -9,10 +9,11 @@ permissions:
   contents: read
   issues: write
 
-# A tick that overruns its 5-minute slot must not race the next one. The
-# in-process lock in lib/reputation/lock.ts cannot enforce this — it is a
-# module-level Map, so two serverless instances hold two independent locks
-# (#911). Until that is durable, this is the only real mutual exclusion.
+# A tick that overruns its 5-minute slot must not race the next one. Runs are
+# serialised twice: this concurrency group stops two GitHub runs overlapping,
+# and the owner-checked Postgres lease in lib/reputation/lock.ts (table
+# advisory_locks) stops a GitHub run and the Vercel /api/cron/probe schedule
+# from overlapping.
 concurrency:
   group: reputation-cron
   cancel-in-progress: false

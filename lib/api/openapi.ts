@@ -188,10 +188,22 @@ const IntentRequestSchema = registry.register(
   })
 );
 
+const anchorNetworkField = z
+  .enum(['mainnet', 'testnet'])
+  .describe(
+    'Network the anchor operates on. Records about mainnet anchors and testnet anchors are never mixed.'
+  );
+
+const networkQueryParam = z
+  .enum(['mainnet', 'testnet'])
+  .optional()
+  .describe('Network to return. Defaults to mainnet; testnet rows are never returned without it.');
+
 const AnchorHealthResponseSchema = registry.register(
   'AnchorHealthResponse',
   z.object({
     anchorId: z.string().describe('Unique anchor identifier'),
+    network: anchorNetworkField,
     status: z
       .enum(['ok', 'fail', 'unknown', 'stale'])
       .describe(
@@ -689,6 +701,7 @@ registry.registerPath({
     params: z.object({
       id: z.string().min(1).describe('Anchor identifier (e.g. moneygram, cowrie, anclap)'),
     }),
+    query: z.object({ network: networkQueryParam }),
   },
   responses: {
     200: {
@@ -696,11 +709,11 @@ registry.registerPath({
       content: { 'application/json': { schema: AnchorHealthResponseSchema } },
     },
     400: {
-      description: 'Invalid anchor ID',
+      description: 'Invalid anchor ID or `network` value',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     404: {
-      description: 'Anchor not found',
+      description: 'Anchor not found on the requested network',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     429: {
@@ -713,6 +726,35 @@ registry.registerPath({
           }),
         },
       },
+    },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/anchors/{id}/badge.svg',
+  summary: 'Embeddable anchor status badge (SVG)',
+  description:
+    'A small SVG badge with the anchor name, its status and the date of the last check, for an anchor or wallet to show on its own page or README. Status is `working` (last nightly check passed and is under 48 hours old), `degraded` (last check failed), `down` (the anchor is flagged degraded after repeated failures) or `unknown` (no entry, or the last check is missing or older than 48 hours). It reads the nightly health ledger, the same source as `/api/v1/anchors/{id}/health`, and is not the on-chain record status. Served as `image/svg+xml` with `nosniff` and a restrictive Content-Security-Policy, so it is safe as an `<img src>`. Embed: `![status](https://stellar-intel.vercel.app/api/v1/anchors/cowrie/badge.svg)`. An unknown id returns a 404 badge reading "unknown anchor". No authentication.',
+  tags: ['Anchors'],
+  security: [{}],
+  request: {
+    params: z.object({
+      id: z.string().min(1).describe('Anchor identifier (e.g. moneygram, cowrie, anclap)'),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'The status badge',
+      content: { 'image/svg+xml': { schema: z.string() } },
+    },
+    404: {
+      description: 'Unknown anchor: a badge reading "unknown anchor"',
+      content: { 'image/svg+xml': { schema: z.string() } },
+    },
+    429: {
+      description: 'Rate limit exceeded',
+      content: { 'text/plain': { schema: z.string() } },
     },
   },
 });
@@ -2174,13 +2216,62 @@ registry.registerPath({
   },
 });
 
+const CorridorReferenceSchema = registry.register(
+  'CorridorReference',
+  z.object({
+    corridor: z.string().describe('Corridor identifier (e.g. usdc-brl)'),
+    sellAsset: z.string().describe("SEP-38 identifier of the corridor's sold asset"),
+    fiat: z.string().describe('ISO 4217 code of the payout currency'),
+    price: z.number().describe("Fiat units per 1 unit of the corridor's sold asset"),
+    source: z
+      .enum(['fx', 'sdex+fx'])
+      .describe('fx = a fiat reference rate; sdex+fx = a Stellar order-book mid converted with it'),
+    detail: z.string().describe('How the price was derived, in words'),
+    fetchedAt: z.string().describe('When the reference was read (ISO 8601)'),
+  })
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/corridors/{corridor}/reference',
+  summary: "Get a corridor's market reference rate",
+  description:
+    'The reference rate our "off market" and "fairly priced" verdicts compare anchors with, for one ' +
+    'corridor: fiat per unit of the sold asset, where it came from, and when it was read. Published ' +
+    'so a verdict can be checked against an independent source. Returns 502 when no reference is ' +
+    'available. Required scope: quotes:read.',
+  tags: ['Rates'],
+  security: [{}, { callerKey: [] }],
+  request: {
+    params: z.object({
+      corridor: z.string().min(1).describe('Corridor identifier (e.g. usdc-brl)'),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'The corridor reference rate',
+      content: { 'application/json': { schema: CorridorReferenceSchema } },
+    },
+    400: {
+      description: 'Invalid corridor ID',
+      content: { 'application/json': { schema: ApiErrorSchema } },
+    },
+    429: RATE_LIMITED_429,
+    502: {
+      description: 'No reference rate is available right now',
+      content: { 'application/json': { schema: ApiErrorSchema } },
+    },
+  },
+});
+
 const AnchorHealthLedgerArtifactSchema = registry.register(
   'AnchorHealthLedgerArtifact',
   z.object({
+    network: anchorNetworkField,
     version: z
       .string()
       .describe(
-        'The YYYY-MM-DD this ledger describes, taken from its own updatedAt. Two responses with the same version carry the same ledger.'
+        'The YYYY-MM-DD this ledger describes, taken from its own updatedAt. Two responses with the same version and network carry the same ledger.'
       ),
     requestedDate: z
       .string()
@@ -2214,7 +2305,9 @@ const AnchorHealthLedgerArtifactSchema = registry.register(
           )
           .describe('One health record per tracked anchor, keyed by anchor id'),
       })
-      .describe('The ledger itself, verbatim from constants/anchor-health.json'),
+      .describe(
+        'The ledger from constants/anchor-health.json, with anchors limited to the requested network'
+      ),
   })
 );
 
@@ -2237,6 +2330,7 @@ registry.registerPath({
         .regex(/^\d{4}-\d{2}-\d{2}$/)
         .optional()
         .describe('Ledger date to retrieve, YYYY-MM-DD. Omit for the latest.'),
+      network: networkQueryParam,
     }),
   },
   responses: {
@@ -2245,7 +2339,7 @@ registry.registerPath({
       content: { 'application/json': { schema: AnchorHealthLedgerArtifactSchema } },
     },
     400: {
-      description: 'Malformed date',
+      description: 'Malformed date or invalid `network` value',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     404: {
@@ -2264,6 +2358,7 @@ const AnchorCensusRowSchema = registry.register(
   'AnchorCensusRow',
   z.object({
     domain: z.string(),
+    network: anchorNetworkField,
     tier: z.enum(['routable', 'health-only', 'listed']),
     seps: z.object({
       sep6: z.boolean(),
@@ -2288,6 +2383,7 @@ const AnchorCensusResponseSchema = registry.register(
   'AnchorCensusResponse',
   z.object({
     generatedAt: z.string().nullable(),
+    network: anchorNetworkField,
     counts: z.object({
       routable: z.number(),
       healthOnly: z.number(),
@@ -2305,7 +2401,8 @@ registry.registerPath({
   description:
     'Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed ' +
     'anchor — routable, health-only, or merely listed — not only the anchors registered for ' +
-    'routing. Optionally filtered to a single tier. Required scope: quotes:read.',
+    'routing. Optionally filtered to a single tier. The survey only covers mainnet, so ' +
+    '`network=testnet` returns no rows. Required scope: quotes:read.',
   tags: ['Anchors'],
   security: [{}, { callerKey: [] }],
   request: {
@@ -2314,6 +2411,7 @@ registry.registerPath({
         .enum(['routable', 'health-only', 'listed'])
         .optional()
         .describe('Restrict the response to one tier. Omit for every row.'),
+      network: networkQueryParam,
     }),
   },
   responses: {
@@ -2322,7 +2420,7 @@ registry.registerPath({
       content: { 'application/json': { schema: AnchorCensusResponseSchema } },
     },
     400: {
-      description: 'Invalid `tier` value',
+      description: 'Invalid `tier` or `network` value',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     429: RATE_LIMITED_429,

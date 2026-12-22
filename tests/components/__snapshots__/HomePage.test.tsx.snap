@@ -321,18 +321,30 @@ exports[`HomePage > matches snapshot 1`] = `
       class="border-border border-t pt-8"
     >
       <dl
-        class="grid grid-cols-3 gap-6"
+        class="grid grid-cols-2 gap-6 sm:grid-cols-4"
       >
         <div>
           <dt
             class="text-fg-muted font-mono text-xs tracking-wide"
           >
-            anchors
+            watched
           </dt>
           <dd
             class="mt-2 font-mono text-3xl tabular-nums"
           >
             3
+          </dd>
+        </div>
+        <div>
+          <dt
+            class="text-fg-muted font-mono text-xs tracking-wide"
+          >
+            working today
+          </dt>
+          <dd
+            class="mt-2 font-mono text-3xl tabular-nums"
+          >
+            1
           </dd>
         </div>
         <div>
@@ -360,6 +372,11 @@ exports[`HomePage > matches snapshot 1`] = `
           </dd>
         </div>
       </dl>
+      <p
+        class="text-fg-muted mt-4 text-xs"
+      >
+        Working today means the anchor passed its most recent nightly check, within the last 48 hours.
+      </p>
     </section>
   </section>
   <section

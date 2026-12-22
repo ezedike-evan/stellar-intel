@@ -28,9 +28,9 @@ gh api \
   "required_status_checks": {
     "strict": true,
     "contexts": [
-      "check (node 20)",
       "check (node 22)",
-      "build (node 20)",
+      "check (node 24)",
+      "build (node 22)",
       "Analyze (javascript-typescript)",
       "lint-pr-title",
       "commitlint",
