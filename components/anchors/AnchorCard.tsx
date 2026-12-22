@@ -69,7 +69,9 @@ export function AnchorCard({ anchor }: { anchor: Anchor }) {
         <p
           className={`mt-2 font-mono text-xs ${anchor.corridors.length > 0 ? 'text-secondary-text' : 'text-fg-muted'}`}
         >
-          {anchor.corridors.length > 0 ? anchor.corridors.map(corridorLabel).join(' · ') : 'none routed'}
+          {anchor.corridors.length > 0
+            ? anchor.corridors.map(corridorLabel).join(' · ')
+            : 'none routed'}
         </p>
         {switchedOff && (
           <p className="text-status-down font-mono text-xs">{`${switchedOff} withdrawal switched off`}</p>

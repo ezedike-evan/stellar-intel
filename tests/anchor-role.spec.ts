@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { anchorRole, roleCounts, ANCHORS } from '@/constants/anchors';
 
 describe('anchorRole', () => {

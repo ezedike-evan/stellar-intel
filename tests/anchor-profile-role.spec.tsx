@@ -25,7 +25,7 @@ describe('AnchorProfile role', () => {
 
     expect(screen.getByText('Watch-only')).toBeInTheDocument();
     expect(
-      screen.getByText("Probed for the health record. Never quoted or routed.")
+      screen.getByText('Probed for the health record. Never quoted or routed.')
     ).toBeInTheDocument();
     expect(screen.queryByText('Routable')).not.toBeInTheDocument();
   });
@@ -49,7 +49,7 @@ describe('AnchorProfile role', () => {
     expect(screen.queryByText('Routable')).not.toBeInTheDocument();
     expect(screen.queryByText('Watch-only')).not.toBeInTheDocument();
     expect(
-      screen.queryByText("Probed for the health record. Never quoted or routed.")
+      screen.queryByText('Probed for the health record. Never quoted or routed.')
     ).not.toBeInTheDocument();
     expect(
       screen.queryByText('Quoted and routed for cash-outs, and probed for the health record.')

@@ -7,9 +7,11 @@ interface AnchorRoleBadgeProps {
 }
 
 export function AnchorRoleBadge({ role, className }: AnchorRoleBadgeProps) {
-    return (
-        <Badge variant={role === 'routable' ? 'success' : 'default'} className={className}>
-            {role === 'routable' ? 'Routable' : 'Watch-only'}
-        </Badge>
-    );
+  return (
+    <span className={className}>
+      <Badge variant={role === 'routable' ? 'success' : 'default'}>
+        {role === 'routable' ? 'Routable' : 'Watch-only'}
+      </Badge>
+    </span>
+  );
 }
