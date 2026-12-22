@@ -5,6 +5,9 @@ test.describe('Anchor detail page', () => {
     await page.goto('/anchors/cowrie');
 
     await expect(page.getByRole('heading', { name: /Cowrie Exchange/i })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Status, last 90 days' })
+    ).toBeVisible();
     await expect(page.getByTestId('anchor-score')).toBeVisible();
     await expect(page.getByTestId('anchor-history-chart')).toBeVisible();
     await expect(page.getByTestId('anchor-corridors')).toBeVisible();
