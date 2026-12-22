@@ -108,6 +108,35 @@ export function listedRegistryViolations(
   return out;
 }
 
+/**
+ * Every listed asset, whatever the listing's kind, must have an issuer account
+ * whose on-chain `home_domain` is exactly one of the listing's `domains` (no
+ * `www.` or subdomain folding). There are no exceptions.
+ *
+ * `homeDomains` is the recorded value per issuer account; `null` means the account
+ * has none.
+ */
+export function homeDomainViolations(
+  listed: readonly ListedAnchor[],
+  homeDomains: Readonly<Record<string, string | null>>
+): string[] {
+  const out: string[] = [];
+  for (const entry of listed) {
+    for (const asset of entry.assets) {
+      const label = `${entry.id}: ${asset.code} issuer ${asset.issuer}`;
+      const recorded = homeDomains[asset.issuer];
+      if (recorded === undefined) {
+        out.push(`${label} has no recorded home_domain`);
+      } else if (recorded === null || !entry.domains.includes(recorded)) {
+        out.push(
+          `${label} has home_domain ${recorded ?? '(none)'}, not one of ${entry.domains.join(', ')}`
+        );
+      }
+    }
+  }
+  return out;
+}
+
 /** Case-insensitive lookup over every entry of `domains`. */
 export function getListedAnchorByDomain(domain: string): ListedAnchor | undefined {
   const d = domain.toLowerCase();
