@@ -22,7 +22,7 @@ through.
 | -------- | -------------------------------------------------------- | ------------------------------------ |
 | Measures | What we observed by probing                              | What happened when someone settled   |
 | Signals  | uptime, quote availability, issuer match, TOML integrity | fill rate, settlement time, slippage |
-| Source   | `probe_samples`, written every five minutes              | `outcome_log`, written on settlement |
+| Source   | `probe_samples`, written on each probe sweep             | `outcome_log`, written on settlement |
 | Needs    | nothing from the anchor or the user                      | real completed transactions          |
 | Method   | `lib/reputation/health.ts`                               | `lib/reputation/composite.ts`        |
 
@@ -37,7 +37,8 @@ the leaderboard response carries an explicit
 ## Probe-derived health
 
 Defined in [`lib/reputation/health.ts`](../lib/reputation/health.ts). Every
-registered anchor is probed on a five-minute clock across four signals, each
+registered anchor is probed on each sweep (target every fifteen minutes; the measured
+cadence is shown on this page) across four signals, each
 stored as a `ProbeKind` row in `probe_samples`, keyed by the anchor's probe
 domain (`serviceDomain ?? homeDomain`):
 
