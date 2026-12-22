@@ -51,6 +51,7 @@ const EXPECTED_TOOLS: Record<string, { required: string[]; structured: boolean }
   // Nullary tools: they enumerate a fixed registry, so there is nothing to pass.
   'intel.corridors': { required: [], structured: true },
   'intel.anchor.passes': { required: ['anchor'], structured: true },
+  'intel.anchors.passing': { required: ['corridor'], structured: true },
   'intel.leaderboard': { required: [], structured: false },
   'intel.probe.coverage': { required: [], structured: false },
   // The inputs are named after the on-ramp intent (sourceAsset / destinationAsset),
