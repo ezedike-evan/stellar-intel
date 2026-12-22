@@ -82,8 +82,11 @@ describe('known-bad reference anchor', () => {
       TESTNET_ANCHORS
     );
 
-    const all = [...samples.values()];
-    expect(all.find((s) => !s.reachable)?.failureType).toBe('dns');
-    expect(all.filter((s) => s.reachable)).toHaveLength(1);
+    expect([...samples.keys()].sort()).toEqual(['testnet-broken-anchor', 'testnet-testanchor']);
+    expect(samples.get('testnet-broken-anchor')).toMatchObject({
+      reachable: false,
+      failureType: 'dns',
+    });
+    expect(samples.get('testnet-testanchor')?.reachable).toBe(true);
   });
 });

@@ -274,8 +274,8 @@ export async function probeAllAnchors(
   logger.info({ event: 'probe.all.start', anchorCount: anchors.length }, 'probing anchors');
   const samples = await runProbe(domains, store, deps);
   const byAnchor = new Map<string, ProbeSample>();
-  for (let i = 0; i < ANCHORS.length; i++) {
-    const anchor = ANCHORS[i];
+  for (let i = 0; i < anchors.length; i++) {
+    const anchor = anchors[i];
     const sample = samples[i];
     if (anchor && sample) {
       byAnchor.set(anchor.id, sample);
