@@ -366,12 +366,12 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                       </td>
                       <td className="py-4">
                         {entry.registeredAnchorId ? (
-                      <Link
-                        href={`/anchors/${entry.registeredAnchorId}`}
-                        className="text-secondary-text hover:text-primary-text font-mono text-xs underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-                      >
-                        view &rarr;
-                      </Link>
+                          <Link
+                            href={`/anchors/${entry.registeredAnchorId}`}
+                            className="text-secondary-text hover:text-primary-text font-mono text-xs underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                          >
+                            view &rarr;
+                          </Link>
                         ) : (
                           <span className="text-fg-muted font-mono text-xs">—</span>
                         )}

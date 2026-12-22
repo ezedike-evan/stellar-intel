@@ -26,15 +26,15 @@ export function RetiredWithdrawalNotice({ anchor }: { anchor: Anchor }) {
         {anchor.retiredNotice}
       </p>
       {anchor.retiredSourceUrl && (
-          <a
-            href={anchor.retiredSourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary-text focus-visible:ring-accent hover:text-accent mt-3 inline-flex min-h-11 items-center rounded-sm text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-          >
-            {`Read ${anchor.name}' notice`}
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
+        <a
+          href={anchor.retiredSourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary-text focus-visible:ring-accent hover:text-accent mt-3 inline-flex min-h-11 items-center rounded-sm text-sm font-medium underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {`Read ${anchor.name}' notice`}
+          <span className="sr-only">(opens in a new tab)</span>
+        </a>
       )}
     </aside>
   );

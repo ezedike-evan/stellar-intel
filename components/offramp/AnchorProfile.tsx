@@ -121,7 +121,7 @@ export function AnchorProfile({
                 data.history.length === 0
                   ? 'No history yet'
                   : `Score over the last 30 days: ${data.history.length} points, latest ${Math.round(
-                      data.history[data.history.length - 1].avgScore * 100
+                      (data.history.at(-1)?.avgScore ?? 0) * 100
                     )}%`
               }
               className="h-56 w-full text-accent"
