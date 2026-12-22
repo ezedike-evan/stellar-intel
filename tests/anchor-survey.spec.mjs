@@ -21,6 +21,7 @@ import {
   collectCandidates,
   failureKindOf,
   parseTomlEndpoints,
+  fiatClassOf,
   capabilitiesOf,
   summarizeSep31Info,
   summarizeSep38Info,
@@ -197,6 +198,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('fiatClassOf', () => {
+  const c = (anchorAssetType, status = null) => ({ anchorAssetType, status });
+
+  it('lets fiat win over crypto', () => {
+    expect(fiatClassOf([c('crypto'), c('fiat', 'live')])).toBe('fiat');
+  });
+
+  it('says crypto-only when every typed live currency is crypto', () => {
+    expect(fiatClassOf([c('crypto'), c(null)])).toBe('crypto-only');
+    expect(fiatClassOf([c('fiat', 'test'), c('crypto', 'live')])).toBe('crypto-only');
+  });
+
+  it('says unknown without a fiat or crypto type', () => {
+    expect(fiatClassOf([c(null)])).toBe('unknown');
+    expect(fiatClassOf([c('googolplexian token')])).toBe('unknown');
+    expect(fiatClassOf([])).toBe('unknown');
+  });
+});
+
 describe('capabilitiesOf', () => {
   const none = {
     sep6: false,
@@ -340,6 +360,8 @@ DIRECT_PAYMENT_SERVER = "https://sep31.example.com"
 ANCHOR_QUOTE_SERVER = "https://sep38.example.com"
 [[CURRENCIES]]
 code = "USDC"
+anchor_asset_type = "fiat"
+anchor_asset = "ARS"
 issuer = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
 `;
     const sep6Info = {
@@ -369,6 +391,8 @@ issuer = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
     expect(result.sep24).toBe(true);
     expect(result.sep31).toBe(true);
     expect(result.sep38).toBe(true);
+    expect(result.fiat).toBe('fiat');
+    expect(result.fiatAssets).toEqual(['ARS']);
     expect(result.capabilities).toEqual({
       sep6: true,
       sep10: false,

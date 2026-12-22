@@ -237,6 +237,34 @@ export function parseCurrencies(toml) {
 }
 
 /**
+ * Like {@link parseCurrencies}, plus the fields that say what backs each asset.
+ * Omitted fields are null; `anchorAssetType` is lower-cased.
+ *
+ * @param {string} toml
+ * @returns {Array<{ code: string, issuer: string | null, status: string | null,
+ *   anchorAssetType: string | null, anchorAsset: string | null }>}
+ */
+export function parseCurrencyDetails(toml) {
+  const sections = toml.split(/^[ \t]*\[\[[ \t]*CURRENCIES[ \t]*\]\][ \t]*$/im).slice(1);
+  const details = [];
+  for (const section of sections) {
+    const body = section.split(/^[ \t]*\[/m)[0];
+    const read = (key) =>
+      body.match(new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*["']([^"']+)["']`, 'im'))?.[1] ?? null;
+    const code = read('code');
+    if (!code) continue;
+    details.push({
+      code,
+      issuer: read('issuer'),
+      status: read('status'),
+      anchorAssetType: read('anchor_asset_type')?.toLowerCase() ?? null,
+      anchorAsset: read('anchor_asset'),
+    });
+  }
+  return details;
+}
+
+/**
  * Resolve the canonical issuer an anchor is expected to settle. Inline literals
  * are returned as-is; a `USDC_ISSUER` reference is resolved from the environment
  * (the same NEXT_PUBLIC_USDC_ISSUER the app reads). Returns null when the issuer

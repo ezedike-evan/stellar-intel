@@ -47,7 +47,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fetchDirectoryAll } from './lib/directory.mjs';
 import { fetchTopAssetDomains } from './lib/asset-seeds.mjs';
 import { fetchSdfAnchorDirectoryDomains } from './lib/sdf-directory.mjs';
-import { HOSTNAME_RE, parseAnchors, parseCurrencies } from './validate-anchors.mjs';
+import {
+  HOSTNAME_RE,
+  parseAnchors,
+  parseCurrencies,
+  parseCurrencyDetails,
+} from './validate-anchors.mjs';
 import { misconfiguredEndpointReason } from './lib/endpoint-sanity.mjs';
 import { isImpersonation, lookalikeOf } from './lib/impersonation.mjs';
 import {
@@ -660,6 +665,33 @@ export function parseTomlEndpoints(toml) {
   return out;
 }
 
+/** Currencies an anchor offers today: `status` omitted or `live`. */
+function liveCurrencies(details) {
+  return details.filter((c) => c.status === null || c.status.toLowerCase() === 'live');
+}
+
+/**
+ * Label a domain by what backs its live currencies.
+ *
+ * @param {Array<{ status: string | null, anchorAssetType: string | null }>} details
+ * @returns {'fiat' | 'crypto-only' | 'unknown'}
+ */
+export function fiatClassOf(details) {
+  const types = liveCurrencies(details)
+    .map((c) => c.anchorAssetType)
+    .filter(Boolean);
+  if (types.includes('fiat')) return 'fiat';
+  return types.length > 0 && types.every((t) => t === 'crypto') ? 'crypto-only' : 'unknown';
+}
+
+/** What the fiat currencies are pegged to, sorted and unique. */
+function fiatAssetsOf(details) {
+  const assets = liveCurrencies(details)
+    .filter((c) => c.anchorAssetType === 'fiat')
+    .map((c) => c.anchorAsset ?? c.code);
+  return [...new Set(assets)].sort();
+}
+
 /** Codes whose entry has `enabled === true` (SEP-6/SEP-24 `/info` asset maps). */
 function enabledCodes(node) {
   if (!node || typeof node !== 'object' || Array.isArray(node)) return [];
@@ -854,6 +886,7 @@ export async function classify(domain) {
       if (toml == null) return { domain, reachable: false, reason: `HTTP ${status}` };
       const has = (key) => tomlHasKey(toml, key);
       const endpoints = parseTomlEndpoints(toml);
+      const details = parseCurrencyDetails(toml);
       const result = {
         domain,
         reachable: true,
@@ -862,6 +895,8 @@ export async function classify(domain) {
         sep38: has('ANCHOR_QUOTE_SERVER'),
         sep31: has('DIRECT_PAYMENT_SERVER'),
         currencies: parseCurrencies(toml),
+        fiat: fiatClassOf(details),
+        fiatAssets: fiatAssetsOf(details),
         capabilities: capabilitiesOf(toml),
         rails: {},
       };
@@ -994,6 +1029,11 @@ async function main() {
             only24: only24.length,
             sep38: live.filter((r) => r.sep38).length,
             sep31: live.filter((r) => r.sep31).length,
+            fiat: {
+              fiat: live.filter((r) => r.fiat === 'fiat').length,
+              cryptoOnly: live.filter((r) => r.fiat === 'crypto-only').length,
+              unknown: live.filter((r) => r.fiat === 'unknown').length,
+            },
             capabilities: Object.fromEntries(
               CAPABILITY_KEYS.map((sep) => [sep, live.filter((r) => r.capabilities?.[sep]).length])
             ),
