@@ -726,6 +726,9 @@ and read reputation — with zero held keys.
 | `intel.probe.coverage`    | Reports whether probe history is trustworthy yet: fleetThresholdMet, daysUntilFleetThreshold, and per-anchor continuous days.                     | ✓                   |
 | `intel.leaderboard`       | Returns anchors ranked by composite reputation score (fill rate, settlement speed, slippage).                                                     | ✓                   |
 | `intel.corridors`         | Lists every corridor Stellar Intel currently surfaces, with its id, display name, source asset, destination fiat currency, country, and anchors.  | ✓                   |
+| `intel.anchor.passes`     | Whether an anchor passes the cash-out allowance check now, with reasons.                                                                          | ✓                   |
+| `intel.anchors.passing`   | Which anchors on a corridor pass that check, and why the others do not.                                                                           | ✓                   |
+| `intel.record.contract`   | Where the on-chain health record lives and how to read it.                                                                                        | ✓                   |
 
 ### Agent-safety invariants
 
@@ -4723,6 +4726,19 @@ an intent rather than assembling the tool calls itself:
 ```bash
 npm run test -- tests/mcp-offramp.spec.ts tests/mcp-e2e.spec.ts tests/mcp-http-e2e.spec.ts
 ```
+
+## Allowance check
+
+An anchor passes when its record is:
+
+- **clean**: its health status is `ok`;
+- **fresh**: checked within `maxStalenessSeconds` (default 3600);
+- **fairly priced**: its quote is within `maxDeviationBps` of market (default 500).
+
+Reason codes: `ANCHOR_UNKNOWN`, `ANCHOR_UNHEALTHY`, `RECORD_STALE`,
+`PRICE_OFF_MARKET`, `PRICE_UNKNOWN`. The verdict is computed off chain today
+(`source: "offchain"`); `intel.record.contract` says how to read the on-chain
+record.
 
 <!-- source: docs/WEBHOOKS.md -->
 
