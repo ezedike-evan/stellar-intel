@@ -1,3 +1,5 @@
+import { NetworkBadge } from '@/components/anchors/NetworkBadge';
+import type { AnchorNetwork } from '@/types';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { STELLAR_EXPERT_URL, ANCHOR_ROLE_DESCRIPTIONS } from '@/constants';
@@ -26,6 +28,7 @@ export interface AnchorProfileData {
   disputes: PublicDisputeItem[];
   oracleTxId: string | null;
   refunds: AnchorRefundStats | null;
+  network?: AnchorNetwork;
 }
 
 function scoreToPercent(score: number | null): number | null {
@@ -67,6 +70,11 @@ export function AnchorProfile({
         <p className="text-xs uppercase tracking-[0.2em] text-fg-muted">Anchor Profile</p>
         <h1 className="mt-2 text-3xl font-semibold text-primary-text">{data.name}</h1>
         <p className="mt-1 text-sm text-fg-muted">{data.homeDomain}</p>
+        {data.network && (
+          <p className="mt-2">
+            <NetworkBadge network={data.network} />
+          </p>
+        )}
         {data.role && (
           <>
             <AnchorRoleBadge role={data.role} className="mt-2" />

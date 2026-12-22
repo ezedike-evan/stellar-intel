@@ -19,6 +19,7 @@ import { RetiredWithdrawalNotice } from '@/components/anchors/RetiredWithdrawalN
 import { ExecutionSlaCard } from '@/components/anchors/ExecutionSlaCard';
 import { StatusTimeline } from '@/components/anchors/StatusTimeline';
 import { buildExecutionSlaReport } from '@/lib/reputation/execution-sla';
+import { anchorNetwork } from '@/constants/testnet-anchors';
 import { flags } from '@/lib/flags';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://stellar-intel.vercel.app';
@@ -194,6 +195,7 @@ export default async function AnchorDetailPage({
     disputes,
     oracleTxId: lastPublished?.oracleTxHash ?? null,
     refunds,
+    network: anchorNetwork(anchor),
   };
 
   // Behind a flag until anchors have settlement volume (SLA006). Built from the
