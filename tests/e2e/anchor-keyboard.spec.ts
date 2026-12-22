@@ -5,7 +5,7 @@ test.describe('[e2e] anchor pages keyboard navigation', () => {
     await page.goto('/anchors/cowrie');
 
     // Wait for the page to settle
-    await expect(page.getByRole('heading', { name: 'Anchor profile' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /Cowrie/ })).toBeVisible();
 
     const disputeLink = page.getByRole('link', { name: /full dispute log/i });
     await expect(disputeLink).toBeVisible();
@@ -40,7 +40,7 @@ test.describe('[e2e] anchor pages keyboard navigation', () => {
     await expect(page.getByRole('heading', { name: 'Anchor standings' })).toBeVisible();
 
     // Focus first anchor row and check focus ring
-    const firstAnchorLink = page.locator('tr').first().getByRole('link');
+    const firstAnchorLink = page.locator('tbody tr').first().getByRole('link');
     await firstAnchorLink.focus();
     const hasFocus = await firstAnchorLink.evaluate((el) => {
       const style = window.getComputedStyle(el);
