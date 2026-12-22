@@ -22,6 +22,7 @@ export const TOOL_SCOPES: Record<string, ApiScope> = {
   'intel.leaderboard': 'quotes:read',
   'intel.corridors': 'quotes:read',
   'intel.record.contract': 'quotes:read',
+  'intel.anchor.passes': 'quotes:read',
   'intel.onramp.quote': 'quotes:read',
 };
 

@@ -28,6 +28,7 @@ export async function createServer(): Promise<McpServer> {
   const { registerLeaderboardTool } = await import('./tools/leaderboard');
   const { registerCorridorsTool } = await import('./tools/corridors');
   const { registerRecordContractTool } = await import('./tools/record-contract');
+  const { registerAnchorPassesTool } = await import('./tools/anchor-passes');
   const { registerOnrampQuoteTool } = await import('./tools/onramp-quote');
   const { registerOnrampPrepareTool } = await import('./tools/onramp-prepare');
   const { registerPrompts } = await import('./prompts');
@@ -60,6 +61,7 @@ export async function createServer(): Promise<McpServer> {
   registerLeaderboardTool(server);
   registerCorridorsTool(server);
   registerRecordContractTool(server);
+  registerAnchorPassesTool(server);
   registerOnrampQuoteTool(server);
   registerOnrampPrepareTool(server);
   registerPrompts(server);

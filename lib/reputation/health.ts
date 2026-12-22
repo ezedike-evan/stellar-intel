@@ -25,6 +25,8 @@
  * The other three kinds accumulated unread.
  */
 
+import { networkOfAnchorId } from '@/constants/testnet-anchors';
+import type { AnchorNetwork } from '@/types';
 import type { ProbeFailureType, ProbeKind, ProbeLedgerRow } from '@/types/reputation';
 import { ANCHORS } from '@/constants/anchors';
 import { computeLatencyPercentiles, type ReputationStore } from './store';
@@ -129,6 +131,7 @@ export interface HealthSignal {
 export interface AnchorHealth {
   anchorId: string;
   domain: string;
+  network: AnchorNetwork;
   windowDays: number;
   /** This record's own state. Independent of `Scorecard.state`. */
   state: 'ok' | 'insufficient_data';
@@ -231,6 +234,7 @@ export function probeHealthScore(signals: Record<HealthSignalKey, HealthSignal>)
 export interface ComputeAnchorHealthInput {
   anchorId: string;
   domain: string;
+  network?: AnchorNetwork;
   windowDays?: number;
   now?: Date;
 }
@@ -318,6 +322,7 @@ export function computeAnchorHealth(
   return {
     anchorId: input.anchorId,
     domain: input.domain,
+    network: input.network ?? 'mainnet',
     windowDays,
     state,
     sampleSize,
@@ -410,6 +415,7 @@ export async function loadAnchorHealth(
   for (const { anchorId, domain } of domains) {
     const health = computeAnchorHealth(byDomain.get(domain) ?? [], {
       anchorId,
+      network: networkOfAnchorId(anchorId) ?? 'mainnet',
       domain,
       windowDays,
       now,
@@ -434,6 +440,7 @@ export async function loadAnchorHealth(
  * rates, not the full signal records.
  */
 export interface HealthSummary {
+  network: AnchorHealth['network'];
   state: AnchorHealth['state'];
   score: number | null;
   observedDays: number;
@@ -450,6 +457,7 @@ export interface HealthSummary {
 
 export function toHealthSummary(health: AnchorHealth): HealthSummary {
   return {
+    network: health.network,
     state: health.state,
     score: health.healthScore,
     observedDays: health.observedDays,

@@ -23,6 +23,7 @@ The entry points expose the full tool set:
 | `intel.leaderboard`       | ✓                   | ✓              | ✓                             |
 | `intel.corridors`         | ✓                   | ✓              | ✓                             |
 | `intel.record.contract`   | ✓                   | ✓              | ✓                             |
+| `intel.anchor.passes`     | ✓                   | ✓              | ✓                             |
 | `intel.onramp.quote`      | ✓                   | ✓              | ✓                             |
 | `intel.onramp.prepare`    | ✓                   | ✓              | ✓                             |
 
@@ -98,20 +99,21 @@ While an API key (`sik_…`) can be passed directly, it is strongly recommended 
 
 Every tool call on the hosted endpoint requires a specific scope. Keys and short-lived tokens are restricted to their granted permissions:
 
-| Tool                      | Scope           | Description                                                           |
-| ------------------------- | --------------- | --------------------------------------------------------------------- |
-| `intel.offramp.quote`     | `quotes:read`   | Read indicative and firm off-ramp quotes across registered anchors    |
-| `intel.offramp.prepare`   | `intents:write` | Build an unsigned off-ramp intent and payment transaction             |
-| `intel.execute`           | `intents:write` | Validate and broadcast a signed transaction (or dry run via `dryRun`) |
-| `intel.probe.coverage`    | `quotes:read`   | Inspect automated quote-probe coverage across anchors                 |
-| `intel.anchor.reputation` | `quotes:read`   | Fetch rolling fill rates, latencies, and scorecards                   |
-| `intel.anchor.sla`        | `quotes:read`   | 30-day settle-time percentiles and SLA breach status for an anchor    |
-| `intel.anchor.health`     | `quotes:read`   | Live health and probe outcomes for an anchor                          |
-| `intel.leaderboard`       | `quotes:read`   | Reputation leaderboard across anchors                                 |
-| `intel.corridors`         | `quotes:read`   | Supported corridors, assets, and active anchors                       |
-| `intel.record.contract`   | `quotes:read`   | Where the on-chain health record lives and how to read it             |
-| `intel.onramp.quote`      | `quotes:read`   | Indicative quotes and fees for fiat-to-crypto deposits                |
-| `intel.onramp.prepare`    | `intents:write` | Build an unsigned on-ramp deposit intent                              |
+| Tool                      | Scope           | Description                                                            |
+| ------------------------- | --------------- | ---------------------------------------------------------------------- |
+| `intel.offramp.quote`     | `quotes:read`   | Read indicative and firm off-ramp quotes across registered anchors     |
+| `intel.offramp.prepare`   | `intents:write` | Build an unsigned off-ramp intent and payment transaction              |
+| `intel.execute`           | `intents:write` | Validate and broadcast a signed transaction (or dry run via `dryRun`)  |
+| `intel.probe.coverage`    | `quotes:read`   | Inspect automated quote-probe coverage across anchors                  |
+| `intel.anchor.reputation` | `quotes:read`   | Fetch rolling fill rates, latencies, and scorecards                    |
+| `intel.anchor.sla`        | `quotes:read`   | 30-day settle-time percentiles and SLA breach status for an anchor     |
+| `intel.anchor.health`     | `quotes:read`   | Live health and probe outcomes for an anchor                           |
+| `intel.leaderboard`       | `quotes:read`   | Reputation leaderboard across anchors                                  |
+| `intel.corridors`         | `quotes:read`   | Supported corridors, assets, and active anchors                        |
+| `intel.anchor.passes`     | `quotes:read`   | Whether an anchor passes the cash-out allowance check now, and why not |
+| `intel.record.contract`   | `quotes:read`   | Where the on-chain health record lives and how to read it              |
+| `intel.onramp.quote`      | `quotes:read`   | Indicative quotes and fees for fiat-to-crypto deposits                 |
+| `intel.onramp.prepare`    | `intents:write` | Build an unsigned on-ramp deposit intent                               |
 
 ### Error codes and `_meta` payloads
 

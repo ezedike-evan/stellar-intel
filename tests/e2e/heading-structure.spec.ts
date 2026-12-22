@@ -7,6 +7,8 @@ const routes = [
   '/anchors',
   '/anchors/moneygram',
   '/anchors/standings',
+  '/anchors/directory',
+  '/anchors/sep38',
   '/docs',
   '/docs/api',
   '/docs/auth',

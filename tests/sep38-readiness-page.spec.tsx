@@ -87,31 +87,31 @@ describe('/anchors/sep38 (#1506)', () => {
 
     const cells = within(rowOf(first.name)).getAllByRole('cell');
     // anchor, declares, quote server, /info, sells asset, assets, checked at
-    expect(cells.slice(1, 5).map((c) => c.textContent)).toEqual(['yes', 'yes', 'yes', 'yes']);
+    expect(cells.slice(0, 4).map((c) => c.textContent)).toEqual(['yes', 'yes', 'yes', 'yes']);
 
     const noneCells = within(rowOf(third.name)).getAllByRole('cell');
-    expect(noneCells.slice(1, 5).map((c) => c.textContent)).toEqual(['no', 'no', 'no', 'no']);
+    expect(noneCells.slice(0, 4).map((c) => c.textContent)).toEqual(['no', 'no', 'no', 'no']);
   });
 
   it('keeps the declared-but-not-advertised mismatch visible', async () => {
     await renderPage();
 
     const cells = within(rowOf(second.name)).getAllByRole('cell');
-    expect(cells[1]!.textContent).toBe('yes'); // declares SEP-38
-    expect(cells[2]!.textContent).toBe('no'); // but advertises no quote server
+    expect(cells[0]!.textContent).toBe('yes'); // declares SEP-38
+    expect(cells[1]!.textContent).toBe('no'); // but advertises no quote server
   });
 
   it('lists the assets behind a count, in a details element', async () => {
     await renderPage();
 
-    const cell = within(rowOf(first.name)).getAllByRole('cell')[5]!;
+    const cell = within(rowOf(first.name)).getAllByRole('cell')[4]!;
     const details = cell.querySelector('details')!;
     expect(details.querySelector('summary')!.textContent).toBe('2');
     expect([...details.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'stellar:USDC:GISSUER',
       'iso4217:NGN',
     ]);
-    expect(within(rowOf(third.name)).getAllByRole('cell')[5]!.textContent).toBe('0');
+    expect(within(rowOf(third.name)).getAllByRole('cell')[4]!.textContent).toBe('0');
   });
 
   it('shows the reason a check failed and when it ran', async () => {
