@@ -38,8 +38,10 @@ function likeToRegExp(pattern: string): RegExp {
 /** Minimal in-memory stand-in for the tables the shared layer uses. */
 function makeFakeDb() {
   const buckets = new Map<string, number>();
-  const locks = new Map<string, number>();
+  const locks = new Map<string, { expiresAt: number; owner: string }>();
   const nonces = new Map<string, number>();
+  /** Set `error` to make the next `advisory_locks` INSERTs throw, as a flaky database would. */
+  const failLockInsert: { error: Error | null } = { error: null };
 
   const query = vi.fn(async (sql: string, params: unknown[] = []) => {
     if (sql.includes('CREATE TABLE')) return { rows: [] };
@@ -76,23 +78,26 @@ function makeFakeDb() {
     }
 
     if (sql.includes('INSERT INTO advisory_locks')) {
-      const [key, expiresAt, now] = params as [string, number, number];
+      if (failLockInsert.error) throw failLockInsert.error;
+      const [key, expiresAt, now, owner] = params as [string, number, number, string];
       const held = locks.get(key);
       // Mirrors `DO UPDATE ... WHERE advisory_locks.expires_at <= $3`.
-      if (held !== undefined && held > now) return { rows: [] };
-      locks.set(key, expiresAt);
+      if (held !== undefined && held.expiresAt > now) return { rows: [] };
+      locks.set(key, { expiresAt, owner });
       return { rows: [{ lock_key: key }] };
     }
 
     if (sql.includes('DELETE FROM advisory_locks')) {
-      locks.delete((params as [string])[0]);
+      const [key, owner] = params as [string, string];
+      // Mirrors `DELETE ... WHERE lock_key = $1 AND owner = $2`.
+      if (locks.get(key)?.owner === owner) locks.delete(key);
       return { rows: [] };
     }
 
     if (sql.includes('SELECT 1 FROM advisory_locks')) {
       const [key, now] = params as [string, number];
       const held = locks.get(key);
-      return { rows: held !== undefined && held > now ? [{ '?column?': 1 }] : [] };
+      return { rows: held !== undefined && held.expiresAt > now ? [{ '?column?': 1 }] : [] };
     }
 
     if (sql.includes('INSERT INTO intent_nonces')) {
@@ -116,7 +121,7 @@ function makeFakeDb() {
     return { rows: [] };
   });
 
-  return { query, buckets, locks, nonces };
+  return { query, buckets, locks, nonces, failLockInsert };
 }
 
 async function loadWithFakeDb() {
@@ -265,7 +270,7 @@ describe('shared lock (#911)', () => {
     const { acquireLock, db } = await loadWithFakeDb();
 
     expect(await acquireLock('tick', 1)).toBe(true);
-    db.locks.set('tick', Date.now() - 1000); // simulate expiry
+    db.locks.set('tick', { expiresAt: Date.now() - 1000, owner: 'gone' }); // simulate expiry
     expect(await acquireLock('tick', 60_000)).toBe(true);
   });
 
@@ -279,6 +284,130 @@ describe('shared lock (#911)', () => {
 
     expect(await isLocked('tick')).toBe(false);
     expect(await acquireLock('tick', 60_000)).toBe(true);
+  });
+});
+
+describe('owner-checked lease (#2528)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    resetEnv();
+  });
+
+  afterEach(() => {
+    vi.doUnmock('@/lib/reputation/pool');
+    resetEnv();
+  });
+
+  it('refuses a second lease while the first is live', async () => {
+    const { acquireLease } = await loadWithFakeDb();
+
+    expect((await acquireLease('tick', 60_000)).ok).toBe(true);
+    expect(await acquireLease('tick', 60_000)).toEqual({ ok: false, reason: 'held' });
+  });
+
+  it('records the lease token as the row owner', async () => {
+    const { acquireLease, db } = await loadWithFakeDb();
+
+    const result = await acquireLease('tick', 60_000);
+
+    if (!result.ok) throw new Error('expected a lease');
+    expect(db.locks.get('tick')?.owner).toBe(result.lease.token);
+    expect(result.lease.token).not.toBe('');
+  });
+
+  it('does not let an expired run free the lease of the run that took over', async () => {
+    const { acquireLease, releaseLease, isLocked, db } = await loadWithFakeDb();
+
+    const a = await acquireLease('tick', 60_000);
+    if (!a.ok) throw new Error('A should have the lease');
+    // A's lease runs out and B takes over.
+    db.locks.set('tick', { expiresAt: Date.now() - 1000, owner: a.lease.token });
+    const b = await acquireLease('tick', 60_000);
+    if (!b.ok) throw new Error('B should take the expired lease');
+
+    // A finishes late and releases. B's row must survive.
+    await releaseLease(a.lease);
+    expect(db.locks.get('tick')?.owner).toBe(b.lease.token);
+    expect(await isLocked('tick')).toBe(true);
+
+    await releaseLease(b.lease);
+    expect(await isLocked('tick')).toBe(false);
+  });
+
+  it('refuses the run, and does not fall back to a per-instance lock, when the database errors', async () => {
+    const { acquireLease, db } = await loadWithFakeDb();
+    db.failLockInsert.error = new Error('connection terminated');
+
+    expect(await acquireLease('tick', 60_000)).toEqual({ ok: false, reason: 'backend-error' });
+    // Still failing: a second instance would also be refused rather than both running.
+    expect(await acquireLease('tick', 60_000)).toEqual({ ok: false, reason: 'backend-error' });
+    expect(db.locks.has('tick')).toBe(false);
+
+    // And once the database is back, the lock is available as normal.
+    db.failLockInsert.error = null;
+    expect((await acquireLease('tick', 60_000)).ok).toBe(true);
+  });
+
+  it('boolean acquireLock reports a database error as not acquired', async () => {
+    const { acquireLock, db } = await loadWithFakeDb();
+    db.failLockInsert.error = new Error('connection terminated');
+
+    expect(await acquireLock('tick', 60_000)).toBe(false);
+  });
+
+  it('adds the owner column without breaking rows written before it existed', async () => {
+    const { db, acquireLease } = await loadWithFakeDb();
+
+    await acquireLease('tick', 60_000);
+
+    const schemaSql = db.query.mock.calls
+      .map(([sql]) => String(sql))
+      .find((sql) => sql.includes('CREATE TABLE IF NOT EXISTS advisory_locks'));
+    expect(schemaSql).toContain('ADD COLUMN IF NOT EXISTS owner TEXT NOT NULL DEFAULT');
+  });
+
+  it('scopes the release DELETE to the owner and passes the token', async () => {
+    const { db, acquireLease, releaseLease } = await loadWithFakeDb();
+
+    const result = await acquireLease('tick', 60_000);
+    if (!result.ok) throw new Error('expected a lease');
+    await releaseLease(result.lease);
+
+    const del = db.query.mock.calls.find(([sql]) =>
+      String(sql).includes('DELETE FROM advisory_locks')
+    );
+    expect(String(del?.[0])).toMatch(/WHERE lock_key = \$1 AND owner = \$2/);
+    expect(del?.[1]).toEqual(['tick', result.lease.token]);
+  });
+
+  it('only overwrites an expired row, and sets the owner when it does', async () => {
+    const { db, acquireLease } = await loadWithFakeDb();
+
+    await acquireLease('tick', 60_000);
+
+    const insert = db.query.mock.calls.find(([sql]) =>
+      String(sql).includes('INSERT INTO advisory_locks')
+    );
+    const sql = String(insert?.[0]);
+    expect(sql).toContain('DO UPDATE SET expires_at = $2, owner = $4');
+    expect(sql).toContain('WHERE advisory_locks.expires_at <= $3');
+  });
+
+  it('writes the owner as the fourth parameter of the acquire query', async () => {
+    const { db, acquireLease } = await loadWithFakeDb();
+
+    const result = await acquireLease('tick', 60_000);
+
+    if (!result.ok) throw new Error('expected a lease');
+    const insert = db.query.mock.calls.find(([sql]) =>
+      String(sql).includes('INSERT INTO advisory_locks')
+    );
+    expect(insert?.[1]).toEqual([
+      'tick',
+      result.lease.expiresAt,
+      expect.any(Number),
+      result.lease.token,
+    ]);
   });
 });
 

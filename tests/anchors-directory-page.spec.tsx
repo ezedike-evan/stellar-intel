@@ -206,4 +206,27 @@ describe('Anchor directory page (ANC057)', () => {
 
     expect(screen.getByText('Crypto only')).toBeTruthy();
   });
+
+  it('gives every census cell a data-label matching the column headers in order', async () => {
+    const jsx = await AnchorDirectoryPage({ census: MOCK_CENSUS });
+    render(jsx);
+
+    const tables = screen.getAllByRole('table', { name: 'Anchor directory' });
+    expect(tables).toHaveLength(1);
+    const table = tables[0]!;
+
+    const headers = Array.from(table.querySelectorAll('thead th')).map((th) =>
+      th.textContent?.trim()
+    );
+    const allCells = Array.from(table.querySelectorAll('tbody td'));
+    expect(allCells.length).toBeGreaterThan(0);
+    for (const cell of allCells) {
+      expect(cell.getAttribute('data-label')?.trim()).toBeTruthy();
+    }
+
+    const firstRowLabels = Array.from(
+      table.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')
+    ).map((td) => td.getAttribute('data-label'));
+    expect(firstRowLabels).toEqual(headers);
+  });
 });

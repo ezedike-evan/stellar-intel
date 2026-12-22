@@ -92,16 +92,21 @@ export function Header() {
               STELLAR INTEL
             </span>
           </Link>
+          {/* Below sm the badges would push the menu button off a 360px
+              screen (#2497): the MCP badge is left out there, and the stale
+              warning keeps its icon with the words for screen readers only. */}
           {mcpPresent && (
-            <Badge variant="success">
-              <span className="bg-status-up mr-1.5 inline-block h-1.5 w-1.5 rounded-full" />
-              open in mcp
-            </Badge>
+            <span className="max-sm:hidden">
+              <Badge variant="success">
+                <span className="bg-status-up mr-1.5 inline-block h-1.5 w-1.5 rounded-full" />
+                open in mcp
+              </Badge>
+            </span>
           )}
           {publisherStale && (
             <Badge variant="warning">
-              <AlertTriangle className="mr-1 h-3 w-3" aria-hidden="true" />
-              publisher stale
+              <AlertTriangle className="h-3 w-3 sm:mr-1" aria-hidden="true" />
+              <span className="max-sm:sr-only">publisher stale</span>
             </Badge>
           )}
         </div>

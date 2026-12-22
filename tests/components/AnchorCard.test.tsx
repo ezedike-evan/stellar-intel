@@ -30,4 +30,52 @@ describe('AnchorCard', () => {
     expect(screen.queryByText('SEP-31')).not.toBeInTheDocument();
     expect(screen.getByText('SEP-24')).toBeInTheDocument();
   });
+
+  it('renders Routable badge and role label for an anchor that serves corridors over SEP-6 or SEP-24', () => {
+    const anchor = {
+      id: 'test-anchor',
+      name: 'Test Anchor',
+      homeDomain: 'test.example.com',
+      corridors: ['usdc-ngn'],
+      seps: ['sep24'],
+    } as unknown as Anchor;
+
+    render(<AnchorCard anchor={anchor} />);
+
+    expect(screen.getByText('Routable')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /scorecard/i })).toHaveAttribute(
+      'href',
+      '/anchors/test-anchor'
+    );
+  });
+
+  it('renders Watch-only badge when the anchor has corridors but no SEP-6 or SEP-24 rail', () => {
+    const anchor = {
+      id: 'test-anchor',
+      name: 'Test Anchor',
+      homeDomain: 'test.example.com',
+      corridors: ['usdc-ngn'],
+      seps: ['sep31'],
+    } as unknown as Anchor;
+
+    render(<AnchorCard anchor={anchor} />);
+
+    expect(screen.queryByText('Routable')).not.toBeInTheDocument();
+    expect(screen.getByText('Watch-only')).toBeInTheDocument();
+  });
+
+  it('renders none routed when the anchor has empty corridors', () => {
+    const anchor = {
+      id: 'test-anchor',
+      name: 'Test Anchor',
+      homeDomain: 'test.example.com',
+      corridors: [],
+      seps: ['sep24'],
+    } as unknown as Anchor;
+
+    render(<AnchorCard anchor={anchor} />);
+
+    expect(screen.queryByText('Routable')).not.toBeInTheDocument();
+    expect(screen.getByText('none routed')).toBeInTheDocument();
+  });
 });

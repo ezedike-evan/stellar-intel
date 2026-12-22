@@ -23,8 +23,10 @@ vi.mock('@stellarintel/publisher', () => ({
 vi.mock('@/lib/api/cron-auth', () => ({ checkCronAuth: () => null }));
 vi.mock('@/lib/api/store-guard', () => ({ checkDurableStore: () => null }));
 vi.mock('@/lib/reputation/lock', () => ({
-  acquireLock: vi.fn().mockResolvedValue(true),
-  releaseLock: vi.fn().mockResolvedValue(undefined),
+  acquireLease: vi
+    .fn()
+    .mockResolvedValue({ ok: true, lease: { key: 'k', token: 't', expiresAt: 0 } }),
+  releaseLease: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/lib/metrics', () => ({ recordPublisherRun: vi.fn(), recordPublisherError: vi.fn() }));
 vi.mock('@/lib/reputation/pool', () => ({ getPool: () => ({ query: vi.fn() }) }));

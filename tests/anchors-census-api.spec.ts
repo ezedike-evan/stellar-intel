@@ -69,6 +69,38 @@ describe('GET /api/v1/anchors/census', () => {
     expect(body.rows[0].domain).toBe('api.cowrie.exchange');
   });
 
+  it.each(['', '?network=mainnet'])('marks every row as mainnet for "%s"', async (query) => {
+    const body = await (await GET(request(query))).json();
+    expect(body).toEqual({
+      generatedAt: CENSUS.generatedAt,
+      network: 'mainnet',
+      counts: CENSUS.counts,
+      rows: CENSUS.rows.map((row) => ({ ...row, network: 'mainnet' })),
+    });
+  });
+
+  it.each(['?network=testnet', '?network=testnet&tier=routable'])(
+    'returns an empty census for "%s"',
+    async (query) => {
+      const response = await GET(request(query));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        generatedAt: CENSUS.generatedAt,
+        network: 'testnet',
+        counts: { routable: 0, healthOnly: 0, listed: 0, excluded: 0 },
+        rows: [],
+      });
+    }
+  );
+
+  it('returns 400 for an unknown network', async () => {
+    const response = await GET(request('?network=foo'));
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error.code).toBe('validation_error');
+    expect(body.error.message).toBe('Invalid network "foo" — expected one of mainnet, testnet.');
+  });
+
   it('returns 400 with the v1 error envelope for a bogus tier', async () => {
     const response = await GET(request('?tier=bogus'));
     expect(response.status).toBe(400);

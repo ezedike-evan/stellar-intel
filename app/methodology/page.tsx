@@ -51,10 +51,12 @@ export default function MethodologyPage() {
       <section aria-labelledby="quotes-estimates-heading" className={PROSE_CLASSES}>
         <h2 id="quotes-estimates-heading">Quotes, estimates and what actually lands</h2>
         <p>
-          A <strong>firm</strong> quote comes from an anchor&apos;s SEP-38 quote server and is
-          binding until it expires. An <strong>indicative</strong> estimate is computed by Stellar
-          Intel from the anchor&apos;s published fees and a reference price, and is never a promise.
-          Every estimate is labelled with which of the two it is.
+          A <strong>firm</strong> quote is requested from an anchor&apos;s SEP-38 quote server
+          during a withdrawal, when the anchor runs one, and binds the anchor until it expires. The
+          rates in the comparison table are <strong>indicative</strong> and not a promise. An
+          indicative rate is either the anchor&apos;s own SEP-38 price or an estimate Stellar Intel
+          computes from the anchor&apos;s published fees and a reference price; the row&apos;s
+          details say which.
         </p>
         <p>
           The reference price answers &ldquo;what is one unit of this asset worth in the local
@@ -77,7 +79,21 @@ export default function MethodologyPage() {
           the selected rate&apos;s expected net amount less <code>MIN_RECEIVE_TOLERANCE</code>,
           which is 2%. If the anchor now estimates less than the floor, the payment is blocked and
           the user is told both figures. If the anchor gives no estimate, the flow continues and the
-          final amount is set by the anchor.
+          final amount is set by the anchor. A firm quote is held to the same floor before the
+          anchor&apos;s withdrawal window opens.
+        </p>
+        <p>
+          An anchor&apos;s SEP-38 price or firm quote is checked before it is used. It must be for
+          the amount asked, include <code>total_price</code> and the fee, and agree with itself
+          under the SEP-38 price formulas within rounding, for example{' '}
+          <code>sell_amount = total_price × buy_amount</code>. A firm quote must also name the two
+          assets asked for. These checks show that an answer is consistent, not that its rate is a
+          good one.
+        </p>
+        <p>
+          A price that fails is not shown or ranked. The anchor can still appear with an estimate
+          from its published fees, and can still be chosen. A firm quote that fails stops the
+          withdrawal before the anchor&apos;s withdrawal window opens.
         </p>
       </section>
     </div>

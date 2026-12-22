@@ -13,6 +13,7 @@ import type {
   AnchorPriceHistory,
   AnchorQuoteGap,
   CallerTokenResponse,
+  CorridorReference,
   CorridorVolumeSavings,
   OfframpIntentRequest,
   OfframpIntentResponse,
@@ -216,6 +217,15 @@ export class StellarIntelClient {
   }
 
   /**
+   * The URL of an anchor's status badge (an SVG), for an `<img src>` or a README.
+   * It builds the URL only and makes no request: the badge is an image, not JSON,
+   * so there is nothing for this client to parse.
+   */
+  anchorBadgeUrl(anchorId: string): string {
+    return `${this.baseUrl}/api/v1/anchors/${encodeURIComponent(anchorId)}/badge.svg`;
+  }
+
+  /**
    * The nightly anchor health ledger for one date.
    *
    * Omit `date` for the latest. Pass a `YYYY-MM-DD` to get the ledger as it
@@ -287,6 +297,18 @@ export class StellarIntelClient {
     return this.request<AnchorCensusResponse>({
       method: 'GET',
       path: `/api/v1/anchors/census${query}`,
+    });
+  }
+
+  /**
+   * The market reference rate behind a corridor's "off market" and "fairly
+   * priced" verdicts: fiat per unit of the sold asset, its source and when it
+   * was read. Throws a 502 `upstream_unavailable` error when none is available.
+   */
+  async getCorridorReference(corridorId: string): Promise<CorridorReference> {
+    return this.request<CorridorReference>({
+      method: 'GET',
+      path: `/api/v1/corridors/${encodeURIComponent(corridorId)}/reference`,
     });
   }
 
