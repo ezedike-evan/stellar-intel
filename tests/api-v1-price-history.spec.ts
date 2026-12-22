@@ -88,12 +88,16 @@ describe('GET /api/v1/anchors/[id]/price-history', () => {
         price: '1490',
         totalPrice: '150000',
         source: 'sep38-prices',
+        referenceMid: null,
+        deviationBps: null,
       },
       {
         observedAt: '2026-10-19T00:00:00.000Z',
         price: '1500',
         totalPrice: '150000',
         source: 'sep38-prices',
+        referenceMid: null,
+        deviationBps: null,
       },
     ]);
   });
@@ -162,5 +166,36 @@ describe('GET /api/v1/anchors/[id]/price-history', () => {
 
     expect(res.status).toBe(503);
     expect((await res.json()).error.code).toBe('store_unavailable');
+  });
+});
+
+describe('price history against the market', () => {
+  it('carries the stored reference and the deviation, or null for both', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    const store = createReputationStore({ backend: 'memory' });
+    _setReputationStore(store);
+    try {
+      await store.recordQuote(quote({ observedAt: '2026-10-18T00:00:00.000Z' }));
+      await store.recordQuote(
+        quote({
+          observedAt: '2026-10-19T00:00:00.000Z',
+          totalPrice: '0.185',
+          referenceMid: '5.4',
+        })
+      );
+
+      const { points } = await (await call(`/api/v1/anchors/${anchor.id}/price-history`)).json();
+
+      expect(points[0]).toMatchObject({ referenceMid: null, deviationBps: null });
+      expect(points[1]).toMatchObject({
+        referenceMid: '5.4',
+        deviationBps: Math.round(((1 / 0.185 - 5.4) / 5.4) * 10_000),
+      });
+    } finally {
+      vi.useRealTimers();
+      _setReputationStore(null);
+      await store.close();
+    }
   });
 });
