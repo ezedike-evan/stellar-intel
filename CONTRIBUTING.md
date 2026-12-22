@@ -149,13 +149,71 @@ Scopes: `offramp`, `onramp`, `anchors`, `intent`, `router`, `reputation`, `oracl
 
 ## Adding a New Anchor
 
-Anchors are defined in `constants/anchors.ts` (re-exported via `constants/index.ts`). To add a new anchor:
+Pick the path that fits the operator:
 
-1. Add an entry to `KNOWN_ANCHORS` with the anchor's `id`, `name`, `domain`,
-   `supportedCountries`, `supportedCurrencies`, and `depositMethods`.
-2. The anchor must have a publicly resolvable `stellar.toml` at `https://{domain}/.well-known/stellar.toml`.
-3. The `stellar.toml` must expose a transfer server — `TRANSFER_SERVER_SEP0024` (SEP-24) or `TRANSFER_SERVER` (SEP-6). SEP-6-only anchors are supported; see [docs/ANCHOR_ONBOARDING.md](docs/ANCHOR_ONBOARDING.md).
-4. Verify the anchor's `/fee` endpoint returns live data before submitting the PR.
+- **Routable** — moves fiat for a corridor over SEP-6 or SEP-24. Add an entry to
+  `ANCHORS` in [`constants/anchors.ts`](constants/anchors.ts), with the corridor
+  ids it serves in `corridors`. Each id must already exist in `CORRIDORS` in the
+  same file.
+- **Watch-only** — tracked for health and reputation, never quoted or routed (for
+  example a SEP-31-only anchor). It is also an `ANCHORS` entry, with
+  `corridors: []`. See [docs/ANCHOR_ONBOARDING.md](docs/ANCHOR_ONBOARDING.md).
+- **Listed operator** — issues assets or runs crypto-only rails, with no fiat
+  rail. It goes in [`constants/listed-anchors/`](constants/listed-anchors/), not
+  in `ANCHORS`: add `<id>.json` and register it in `index.ts`.
+
+### The `ANCHORS` entry
+
+The fields are the `Anchor` interface in [`types/index.ts`](types/index.ts). A
+minimal entry, copied from the registry:
+
+```ts
+{
+  id: 'latamex',
+  name: 'Latamex',
+  homeDomain: 'pubnet-sep.latamex.com',
+  corridors: ['arst-ars', 'brlt-brl', 'usdc-ars', 'usdc-brl'],
+  assetCode: 'ARST',
+  assetIssuer: 'GCSAZVWXZKWS4XS223M5F54H2B6XPIIXZZGP7KEAIU6YSL5HDRGCI3DG',
+  seps: ['sep6', 'sep10', 'sep24'],
+},
+```
+
+**Keep the entry flat: no nested `{ }`.** `scripts/validate-anchors.mjs` and
+`scripts/check-registry.mjs` read the array with a brace-free scan, so an entry
+containing an object literal is skipped without an error. Arrays are fine.
+
+### What the anchor's `stellar.toml` needs
+
+- It resolves publicly at `https://{homeDomain}/.well-known/stellar.toml`. If the
+  SEP endpoints live on another domain, set `serviceDomain`; the checks then read
+  the file from that domain instead.
+- It has `TRANSFER_SERVER_SEP0024` (SEP-24) or `TRANSFER_SERVER` (SEP-6), matching
+  the `seps` you declare. SEP-6-only anchors are supported.
+- It has a `[[CURRENCIES]]` entry for `assetCode` whose `issuer` equals
+  `assetIssuer`.
+
+### Tests to add
+
+- For an `ANCHORS` entry: `tests/anchors.<id>.spec.ts`, such as
+  [`tests/anchors.latamex.spec.ts`](tests/anchors.latamex.spec.ts).
+- For a listed operator: `tests/listed.<id>.spec.ts`, such as
+  [`tests/listed.fchain.spec.ts`](tests/listed.fchain.spec.ts), with a copy of its
+  TOML in `tests/fixtures/listed/<id>.toml`.
+
+### Before you open the PR
+
+```bash
+npm run check:registry
+npm run validate:anchors -- --dry-run   # probes live anchors, does not write the ledger
+npm test
+```
+
+Check that a new `ANCHORS` entry appears in the `validate:anchors` output. If it is
+missing, the entry was skipped: make sure it is flat.
+
+For everything else (every field, corridors, the probes, listed-operator schemas),
+see [docs/ANCHOR_ONBOARDING.md](docs/ANCHOR_ONBOARDING.md).
 
 ---
 
