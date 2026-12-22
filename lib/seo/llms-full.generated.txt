@@ -5773,7 +5773,7 @@ Integrators and anchors can subscribe to webhook notifications for refund events
 
 # Reputation Oracle — Soroban Contract Spec
 
-**Last reviewed:** 2026-08-26
+**Last reviewed:** 2026-12-22
 
 The reputation oracle is a Soroban smart contract that stores anchor outcomes
 on-chain so any consumer can read an anchor's track record without Stellar Intel's
@@ -5812,6 +5812,29 @@ pub fn submit_outcome(
 Records a single anchor outcome (the on-chain mirror of an off-chain outcome
 tuple — fill, slippage, settle latency). Writes are restricted to authorized
 publishers via the admin gate.
+
+### Probe signals — `src/probe_signals.rs`, `src/lib.rs`
+
+One record per anchor, overwritten on each publish.
+
+| Field              | Type      | Unit and bounds                                     |
+| ------------------ | --------- | --------------------------------------------------- |
+| `uptime_bps`       | `u32`     | Share of probes that reached the anchor, 0 to 10000 |
+| `p50_latency_ms`   | `u32`     | Median latency in ms; never above `p95_latency_ms`  |
+| `p95_latency_ms`   | `u32`     | 95th percentile latency in ms                       |
+| `drift_flag_count` | `u32`     | SEP drift flags the anchor currently has            |
+| `updated_at`       | `u64`     | Ledger timestamp of the write                       |
+| `publisher`        | `Address` | Who wrote it                                        |
+
+- **Write:** `publish_probe_signals(publisher, anchor_id, uptime_bps, p50_latency_ms, p95_latency_ms, drift_flag_count)`.
+  Publisher only. `AnchorNotRegistered` for an unknown anchor; `OutOfRange` when
+  `uptime_bps` exceeds 10000 or p50 exceeds p95.
+- **Read:** `get_probe_signals(anchor_id) -> Option<ProbeSignals>`. `None` means
+  never published.
+- `p50_latency_ms == 0 && p95_latency_ms == 0` means the anchor was probed and
+  never answered. That differs from `None`, which means it was never probed.
+- A write emits a probe-signals event carrying the publisher, anchor id and
+  `uptime_bps` (`src/events.rs`).
 
 ### Anchor registry — `src/anchors.rs`, `src/lib.rs`
 
@@ -5877,7 +5900,7 @@ governance action.
 
 | Gate                                                         | Entrypoints                                                                                                                                                                                   |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Publisher** (`publishers::is_authorized` + `require_auth`) | `submit_outcome`, `set_corridor_metrics`, `publish_corridor_rate`, `add_volume_savings`                                                                                                       |
+| **Publisher** (`publishers::is_authorized` + `require_auth`) | `submit_outcome`, `set_corridor_metrics`, `publish_corridor_rate`, `add_volume_savings`, `publish_probe_signals`                                                                              |
 | **Admin** (`admin::require_admin`)                           | `register_anchor`, `add_publisher`, `revoke_publisher`, `reset_corridor_aggregate`, `reset_volume_savings`, `propose_admin`, `cancel_admin_proposal`, `migrate_corridor_v2`, `migrate_all_v2` |
 | **Candidate self-auth**                                      | `accept_admin`                                                                                                                                                                                |
 | **Upgrade admin**                                            | `propose_upgrade`, `cancel_upgrade`, `upgrade` (7 days after `propose_upgrade`), `propose_upgrade_admin`, `cancel_upgrade_proposal`                                                           |
@@ -5901,7 +5924,7 @@ and the Python SDK (`packages/python-sdk`).
 
 ```bash
 cd contracts/reputation
-cargo test                                          # runs all 14 files in tests/
+cargo test                                          # runs the whole suite
 ```
 
 Deploying is its own section below — `scripts/deploy-oracle-testnet.ts` needs
