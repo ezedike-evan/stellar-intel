@@ -18,6 +18,9 @@ import { ANCHORS } from '@/constants';
 import { AnchorsContent } from '@/components/anchors/AnchorsContent';
 import { buildDatasetJsonLd, serializeJsonLd } from '@/lib/seo/jsonld';
 import { loadCorpusCoverage } from '@/lib/reputation/coverage';
+import { StaleLedgerBanner } from '@/components/anchors/StaleLedgerBanner';
+import { getAnchorHealthLedger } from '@/lib/stellar/anchors';
+import { isLedgerStale } from '@/lib/stellar/health-ledger';
 
 export const revalidate = 300; // 5 minutes, matching /anchors/standings
 
@@ -28,6 +31,8 @@ export default async function AnchorsPage() {
   // loadCorpusCoverage returns null coverage when the store is unavailable
   // (dev / prerender) — the JSON-LD omits temporalCoverage in that case.
   const coverage = await loadCorpusCoverage(ANCHORS.map((a) => a.id));
+  const ledgerUpdatedAt = getAnchorHealthLedger().updatedAt;
+  const now = Date.now();
 
   const jsonLd = buildDatasetJsonLd({
     url: `${SITE_URL}/anchors`,
@@ -51,6 +56,12 @@ export default async function AnchorsPage() {
         // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
+      {/* The wrapper is only there while the banner is, so a fresh ledger adds no blank space. */}
+      {isLedgerStale(ledgerUpdatedAt, now) && (
+        <div className="mx-auto max-w-5xl px-4 pt-6">
+          <StaleLedgerBanner updatedAt={ledgerUpdatedAt} now={now} />
+        </div>
+      )}
       <AnchorsContent />
     </>
   );

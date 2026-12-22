@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { evaluate } from '../scripts/check-registry.mjs';
+import { parseAnchors, evaluate } from '../scripts/check-registry.mjs';
 
 const ALLOWLIST = {};
 
@@ -68,5 +68,49 @@ describe('check-registry: evaluate (legacy snapshot, no tiers)', () => {
     const [result] = evaluate(anchors, snapshot, { h: 'known good, survey blind spot' });
     expect(result.ok).toBe(true);
     expect(result.allowlisted).toBe(true);
+  });
+});
+
+describe('check-registry: watch-only anchors (#2416)', () => {
+  const tiers = { routable: [], healthOnly: ['seen.example'], excluded: ['bad.example'] };
+  const watched = (homeDomain) => ({
+    id: 'w',
+    name: 'W',
+    homeDomain,
+    seps: ['sep6', 'sep24'],
+    watchOnly: true,
+  });
+
+  it('passes a watched anchor that is in no tier, without the allowlist', () => {
+    const [r] = evaluate([watched('nowhere.example')], { tiers }, {});
+    expect(r).toMatchObject({ ok: true, allowlisted: false, tier: null });
+  });
+
+  it('names the health-only tier when the snapshot has it', () => {
+    const [r] = evaluate([watched('seen.example')], { tiers }, {});
+    expect(r.tier).toBe('health-only');
+  });
+
+  it('still fails an excluded domain', () => {
+    const [r] = evaluate([watched('bad.example')], { tiers }, {});
+    expect(r).toMatchObject({ ok: false, forcedFail: true });
+  });
+
+  it('passes on a legacy snapshot', () => {
+    const [r] = evaluate(
+      [watched('nowhere.example')],
+      { transferCapableDomains: ['other.example'] },
+      {}
+    );
+    expect(r.ok).toBe(true);
+  });
+
+  it('reads the flag from the registry source', () => {
+    const [a, b] = parseAnchors(`
+      { id: 'a', homeDomain: 'a.example', watchOnly: true },
+      { id: 'b', homeDomain: 'b.example' },
+    `);
+    expect(a.watchOnly).toBe(true);
+    expect(b.watchOnly).toBe(false);
   });
 });
