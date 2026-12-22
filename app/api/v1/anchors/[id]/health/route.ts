@@ -1,20 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { checkRateLimit, getClientIp } from '@/lib/api/rate-limit';
+import { parseNetworkParam } from '@/lib/api/network-param';
 import { withRequestLogger } from '@/lib/logger';
-import { getAnchorById, getAnchorHealth } from '@/lib/stellar/anchors';
+import { anchorNetwork, findAnchorAnyNetwork } from '@/constants/testnet-anchors';
+import { getAnchorHealth } from '@/lib/stellar/anchors';
 import type { AnchorHealth } from '@/lib/stellar/anchors';
+import type { AnchorNetwork } from '@/types';
 
 const STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 
 interface AnchorHealthResponse {
   anchorId: string;
+  network: AnchorNetwork;
   status: AnchorHealth['lastStatus'] | 'stale';
   consecutiveFailures: number;
   degraded: boolean;
   lastCheckedAt: string | null;
   lastError: string | null;
   stale: boolean;
+  /** True when the anchor is switched off and no longer probed; the fields above are its last real check. */
+  switchedOff: boolean;
 }
 
 const ParamsSchema = z.object({
@@ -54,11 +60,29 @@ export async function GET(
 
     const { id } = parsed.data as { id: string };
 
-    try {
-      getAnchorById(id);
-    } catch {
+    const parsedNetwork = parseNetworkParam(request.nextUrl.searchParams.get('network'));
+    if (!parsedNetwork.ok) {
+      return NextResponse.json(
+        { code: 'VALIDATION_ERROR', message: parsedNetwork.message },
+        { status: 400 }
+      );
+    }
+
+    const anchor = findAnchorAnyNetwork(id);
+    if (!anchor) {
       return NextResponse.json(
         { code: 'NOT_FOUND', message: `Unknown anchor: "${id}"` },
+        { status: 404 }
+      );
+    }
+
+    const network = anchorNetwork(anchor);
+    if (network !== parsedNetwork.network) {
+      return NextResponse.json(
+        {
+          code: 'NOT_FOUND',
+          message: `Anchor "${id}" is a ${network} anchor; pass network=${network}.`,
+        },
         { status: 404 }
       );
     }
@@ -68,12 +92,14 @@ export async function GET(
     if (!health) {
       const response: AnchorHealthResponse = {
         anchorId: id,
+        network,
         status: 'unknown',
         consecutiveFailures: 0,
         degraded: false,
         lastCheckedAt: null,
         lastError: null,
         stale: true,
+        switchedOff: false,
       };
 
       logger.info({ event: 'health_returned', anchorId: id, status: 'unknown' });
@@ -87,17 +113,22 @@ export async function GET(
 
     const lastCheckedMs = health.lastCheckedAt ? new Date(health.lastCheckedAt).getTime() : 0;
     const isStale = lastCheckedMs === 0 || Date.now() - lastCheckedMs > STALE_THRESHOLD_MS;
+    // A switched-off anchor is not probed any more, so its last check is old by design.
+    // `status` keeps its existing values so no client breaks; `switchedOff` says why.
+    const switchedOff = health.switchedOff === true;
 
     const status = isStale ? 'stale' : (health.lastStatus as AnchorHealthResponse['status']);
 
     const response: AnchorHealthResponse = {
       anchorId: id,
+      network,
       status,
       consecutiveFailures: health.consecutiveFailures,
       degraded: health.degraded,
       lastCheckedAt: health.lastCheckedAt,
       lastError: health.lastError,
       stale: isStale,
+      switchedOff,
     };
 
     logger.info({ event: 'health_returned', anchorId: id, status, stale: isStale });

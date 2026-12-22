@@ -130,6 +130,52 @@ describe('anchor health ledger artifact (#1098)', () => {
     });
   });
 
+  describe('the network filter (#2502)', () => {
+    const testnetEntry = { ...LEDGER.anchors.cowrie, lastStatus: 'ok', lastError: null };
+    const mixed = {
+      ...ARCHIVED_LEDGER,
+      anchors: {
+        ...ARCHIVED_LEDGER.anchors,
+        'delisted-anchor': ARCHIVED_LEDGER.anchors.cowrie,
+        'testnet-testanchor': testnetEntry,
+      },
+    };
+
+    it.each(['', '?network=mainnet'])('returns mainnet records for "%s"', async (query) => {
+      const body = await (await GET(request(query))).json();
+
+      expect(body.network).toBe('mainnet');
+      expect(body.ledger.anchors).toHaveProperty('cowrie');
+    });
+
+    it('returns no mainnet record for testnet', async () => {
+      const response = await GET(request('?network=testnet'));
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body.network).toBe('testnet');
+      expect(body.ledger.anchors).toEqual({});
+    });
+
+    it('splits a ledger holding both, counting unknown ids as mainnet', async () => {
+      stubGitHub({ body: [{ sha: ARCHIVE_COMMIT }] }, { body: mixed });
+
+      const mainnet = await (await GET(request('?date=2026-08-21'))).json();
+      const testnet = await (await GET(request('?date=2026-08-21&network=testnet'))).json();
+
+      expect(Object.keys(mainnet.ledger.anchors)).toEqual(['cowrie', 'delisted-anchor']);
+      expect(testnet.ledger.anchors).toEqual({ 'testnet-testanchor': testnetEntry });
+    });
+
+    it('rejects an unknown network', async () => {
+      const response = await GET(request('?network=foo'));
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error.code).toBe('validation_error');
+    });
+  });
+
   describe('a past date', () => {
     it('resolves the ledger from the commit that last touched the file', async () => {
       const fetchMock = stubGitHub({ body: [{ sha: ARCHIVE_COMMIT }] });

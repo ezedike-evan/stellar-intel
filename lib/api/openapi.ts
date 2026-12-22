@@ -188,10 +188,22 @@ const IntentRequestSchema = registry.register(
   })
 );
 
+const anchorNetworkField = z
+  .enum(['mainnet', 'testnet'])
+  .describe(
+    'Network the anchor operates on. Records about mainnet anchors and testnet anchors are never mixed.'
+  );
+
+const networkQueryParam = z
+  .enum(['mainnet', 'testnet'])
+  .optional()
+  .describe('Network to return. Defaults to mainnet; testnet rows are never returned without it.');
+
 const AnchorHealthResponseSchema = registry.register(
   'AnchorHealthResponse',
   z.object({
     anchorId: z.string().describe('Unique anchor identifier'),
+    network: anchorNetworkField,
     status: z
       .enum(['ok', 'fail', 'unknown', 'stale'])
       .describe(
@@ -210,6 +222,11 @@ const AnchorHealthResponseSchema = registry.register(
       .nullable()
       .describe('Failure reason from the last check, or null on success'),
     stale: z.boolean().describe('True when the last probe is older than 24 hours'),
+    switchedOff: z
+      .boolean()
+      .describe(
+        'True when the anchor is switched off and its health checks are too. It is then stale by design: the other fields are its last real check, kept as a record and no longer refreshed'
+      ),
   })
 );
 
@@ -231,6 +248,21 @@ const AnchorRateSchema = registry.register(
     expiresAt: z.string().optional(),
     quoteId: z.string().optional(),
     unverifiedPayout: z.boolean().optional(),
+    marketDeviationBps: z
+      .number()
+      .int()
+      .optional()
+      .describe('Signed basis points of exchangeRate against the reference mid'),
+    marketReferenceRate: z
+      .number()
+      .optional()
+      .describe('Fiat per unit of the sold asset used as the reference mid'),
+    offMarket: z
+      .boolean()
+      .optional()
+      .describe(
+        'True when the quote is more than 20% from the reference mid; such a rate is never bestRateId'
+      ),
     settleP95Ms: z.number().optional(),
     settleSampleSize: z.number().int().optional(),
   })
@@ -689,6 +721,7 @@ registry.registerPath({
     params: z.object({
       id: z.string().min(1).describe('Anchor identifier (e.g. moneygram, cowrie, anclap)'),
     }),
+    query: z.object({ network: networkQueryParam }),
   },
   responses: {
     200: {
@@ -696,11 +729,11 @@ registry.registerPath({
       content: { 'application/json': { schema: AnchorHealthResponseSchema } },
     },
     400: {
-      description: 'Invalid anchor ID',
+      description: 'Invalid anchor ID or `network` value',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     404: {
-      description: 'Anchor not found',
+      description: 'Anchor not found on the requested network',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     429: {
@@ -2254,10 +2287,11 @@ registry.registerPath({
 const AnchorHealthLedgerArtifactSchema = registry.register(
   'AnchorHealthLedgerArtifact',
   z.object({
+    network: anchorNetworkField,
     version: z
       .string()
       .describe(
-        'The YYYY-MM-DD this ledger describes, taken from its own updatedAt. Two responses with the same version carry the same ledger.'
+        'The YYYY-MM-DD this ledger describes, taken from its own updatedAt. Two responses with the same version and network carry the same ledger.'
       ),
     requestedDate: z
       .string()
@@ -2287,11 +2321,19 @@ const AnchorHealthLedgerArtifactSchema = registry.register(
               lastCheckedAt: z.string().nullable(),
               lastStatus: z.string(),
               lastError: z.string().nullable(),
+              switchedOff: z
+                .boolean()
+                .optional()
+                .describe(
+                  'true when the anchor is switched off and no longer probed: the fields above are its last real check'
+                ),
             })
           )
           .describe('One health record per tracked anchor, keyed by anchor id'),
       })
-      .describe('The ledger itself, verbatim from constants/anchor-health.json'),
+      .describe(
+        'The ledger from constants/anchor-health.json, with anchors limited to the requested network'
+      ),
   })
 );
 
@@ -2314,6 +2356,7 @@ registry.registerPath({
         .regex(/^\d{4}-\d{2}-\d{2}$/)
         .optional()
         .describe('Ledger date to retrieve, YYYY-MM-DD. Omit for the latest.'),
+      network: networkQueryParam,
     }),
   },
   responses: {
@@ -2322,7 +2365,7 @@ registry.registerPath({
       content: { 'application/json': { schema: AnchorHealthLedgerArtifactSchema } },
     },
     400: {
-      description: 'Malformed date',
+      description: 'Malformed date or invalid `network` value',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     404: {
@@ -2341,6 +2384,7 @@ const AnchorCensusRowSchema = registry.register(
   'AnchorCensusRow',
   z.object({
     domain: z.string(),
+    network: anchorNetworkField,
     tier: z.enum(['routable', 'health-only', 'listed']),
     seps: z.object({
       sep6: z.boolean(),
@@ -2357,6 +2401,22 @@ const AnchorCensusRowSchema = registry.register(
       .string()
       .nullable()
       .describe('Matching constants/anchors.ts id, matched on home or service domain'),
+    listedAnchorId: z.string().nullable(),
+    listedKind: z.enum(['issuer', 'crypto-rails']).nullable(),
+    capabilities: z
+      .object({
+        sep6: z.boolean(),
+        sep10: z.boolean(),
+        sep12: z.boolean(),
+        sep24: z.boolean(),
+        sep31: z.boolean(),
+        sep38: z.boolean(),
+        sep45: z.boolean(),
+      })
+      .nullable()
+      .describe('SEP endpoints the stellar.toml advertises; null if not yet surveyed'),
+    fiat: z.enum(['fiat', 'crypto-only', 'unknown']),
+    fiatAssets: z.array(z.string()),
     checkedAt: z.string(),
   })
 );
@@ -2365,6 +2425,7 @@ const AnchorCensusResponseSchema = registry.register(
   'AnchorCensusResponse',
   z.object({
     generatedAt: z.string().nullable(),
+    network: anchorNetworkField,
     counts: z.object({
       routable: z.number(),
       healthOnly: z.number(),
@@ -2382,7 +2443,8 @@ registry.registerPath({
   description:
     'Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed ' +
     'anchor — routable, health-only, or merely listed — not only the anchors registered for ' +
-    'routing. Optionally filtered to a single tier. Required scope: quotes:read.',
+    'routing. Optionally filtered to a single tier. The survey only covers mainnet, so ' +
+    '`network=testnet` returns no rows. Required scope: quotes:read.',
   tags: ['Anchors'],
   security: [{}, { callerKey: [] }],
   request: {
@@ -2391,6 +2453,11 @@ registry.registerPath({
         .enum(['routable', 'health-only', 'listed'])
         .optional()
         .describe('Restrict the response to one tier. Omit for every row.'),
+      fiat: z
+        .enum(['fiat', 'crypto-only', 'unknown'])
+        .optional()
+        .describe('Restrict to anchors by what backs their currencies. Omit for every row.'),
+      network: networkQueryParam,
     }),
   },
   responses: {
@@ -2399,7 +2466,7 @@ registry.registerPath({
       content: { 'application/json': { schema: AnchorCensusResponseSchema } },
     },
     400: {
-      description: 'Invalid `tier` value',
+      description: 'Invalid `tier`, `fiat` or `network` value',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     429: RATE_LIMITED_429,

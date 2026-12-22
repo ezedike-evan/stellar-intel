@@ -1,6 +1,6 @@
 # Anchor Onboarding
 
-**Last reviewed:** 2026-08-29
+**Last reviewed:** 2026-12-01
 
 Listing on Stellar Intel is **carrot, not stick**: we aggregate your quotes,
 publish your track record to a public reputation oracle, and never custody user
@@ -144,15 +144,15 @@ probe health ledger (see [the two health ledgers](#the-two-health-ledgers)):
 "Health ledger" refers to two different, complementary records. They are easy to
 confuse and are not interchangeable.
 
-|                        | **Anchor health ledger**                                                                                                           | **Probe health ledger**                                                                             |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Where                  | [`constants/anchor-health.json`](../constants/anchor-health.json), committed to the repo                                           | The reputation store (SQLite in dev, Postgres in prod)                                              |
-| Written by             | `scripts/validate-anchors.mjs`, once per nightly run                                                                               | `lib/reputation/probe.ts`, via `recordProbeSample`                                                  |
-| Shape                  | `{ thresholdNights, updatedAt, anchors: { [anchorId]: { consecutiveFailures, degraded, lastCheckedAt, lastStatus, lastError } } }` | `ProbeLedgerRow` — `{ domain, kind, corridor, reachable, latencyMs, failureType, error, probedAt }` |
-| Keyed by               | Anchor **id**                                                                                                                      | Anchor **domain** (plus corridor, on `quote` rows)                                                  |
-| Read by                | `getAnchorHealth`, `isAnchorDegraded`, `getDegradedAnchorIds` in [`lib/stellar/anchors.ts`](../lib/stellar/anchors.ts)             | `queryProbeSamples`, `computeLatencyPercentiles`, `quoteLatencyPercentiles`                         |
-| Effect on your listing | `degraded: true` hides you from selectors                                                                                          | None directly — it bootstraps reputation signals                                                    |
-| Retention              | Rewritten in full each run; anchors no longer in the registry are pruned                                                           | `PROBE_RETENTION_DAYS` = 90, compacted by `compactProbes`                                           |
+|                        | **Anchor health ledger**                                                                                                                         | **Probe health ledger**                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Where                  | [`constants/anchor-health.json`](../constants/anchor-health.json), committed to the repo                                                         | The reputation store (SQLite in dev, Postgres in prod)                                              |
+| Written by             | `scripts/validate-anchors.mjs`, once per nightly run                                                                                             | `lib/reputation/probe.ts`, via `recordProbeSample`                                                  |
+| Shape                  | `{ thresholdNights, updatedAt, anchors: { [anchorId]: { consecutiveFailures, degraded, lastCheckedAt, lastStatus, lastError, switchedOff? } } }` | `ProbeLedgerRow` — `{ domain, kind, corridor, reachable, latencyMs, failureType, error, probedAt }` |
+| Keyed by               | Anchor **id**                                                                                                                                    | Anchor **domain** (plus corridor, on `quote` rows)                                                  |
+| Read by                | `getAnchorHealth`, `isAnchorDegraded`, `getDegradedAnchorIds` in [`lib/stellar/anchors.ts`](../lib/stellar/anchors.ts)                           | `queryProbeSamples`, `computeLatencyPercentiles`, `quoteLatencyPercentiles`                         |
+| Effect on your listing | `degraded: true` hides you from selectors                                                                                                        | None directly — it bootstraps reputation signals                                                    |
+| Retention              | Rewritten in full each run; anchors no longer in the registry are pruned; a switched-off anchor keeps its last entry, marked `switchedOff`       | `PROBE_RETENTION_DAYS` = 90, compacted by `compactProbes`                                           |
 
 Both feed the SDF Anchor Directory export
 ([`docs/ANCHOR_DIRECTORY_CONTRIBUTION.md`](ANCHOR_DIRECTORY_CONTRIBUTION.md)):
@@ -175,20 +175,22 @@ Once validated, your anchor is added to
 re-exported verbatim by `lib/stellar/anchors.ts`. The entry is an `Anchor`
 ([`types/index.ts`](../types/index.ts)):
 
-| Field                 | Required       | Notes                                                                                                                                                                                                 |
-| --------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                  | ✅             | Stable, lower-case. The key for the health ledger, the leaderboard, the SDF export and the on-chain oracle — changing it discards your reputation history.                                            |
-| `name`                | ✅             | Display name in the rate table.                                                                                                                                                                       |
-| `homeDomain`          | ✅             | Domain hosting `stellar.toml`. Plain public hostname only.                                                                                                                                            |
-| `serviceDomain`       |                | Set when SEP endpoints live elsewhere; every probe and the runtime resolve `serviceDomain ?? homeDomain`.                                                                                             |
-| `corridors`           | ✅             | Corridor **ids** from `CORRIDORS`, e.g. `usdc-ngn` — never display names.                                                                                                                             |
-| `assetCode`           | ✅             | Primary asset (used for issuer validation and fixtures); each corridor's own asset comes from `CORRIDORS`. `USDT` entries are ignored by the live rate path unless `NEXT_PUBLIC_USDT_ENABLED` is set. |
-| `assetIssuer`         | ✅             | Issuer account, or the `USDC_ISSUER` constant (the validator resolves that reference from `NEXT_PUBLIC_USDC_ISSUER`).                                                                                 |
-| `seps`                | ✅ in practice | Declared capabilities. See the warning below.                                                                                                                                                         |
-| `unverifiedCorridors` |                | Subset of `corridors` whose payout currency has not been confirmed on any live `/info` response; still routable, but flagged to users.                                                                |
-| `sep31Corridors`      |                | Corridors this anchor serves ONLY as a SEP-31 receiving anchor. Tracked for the record, never routed (SEP-31 needs a bilateral sending-anchor agreement). Must NOT also appear in `corridors`.        |
-| `depositEnabled`      |                | `false` when the anchor's own `/info` deposit map is empty/disabled for its asset; default (`undefined`) means enabled.                                                                               |
-| `metadata`            |                | Operator regions / KYC model / fee model. Defined on the type, but not written inline today — see the flat-entry constraint below.                                                                    |
+| Field                 | Required       | Notes                                                                                                                                                                                                                                               |
+| --------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | ✅             | Stable, lower-case. The key for the health ledger, the leaderboard, the SDF export and the on-chain oracle — changing it discards your reputation history.                                                                                          |
+| `name`                | ✅             | Display name in the rate table.                                                                                                                                                                                                                     |
+| `homeDomain`          | ✅             | Domain hosting `stellar.toml`. Plain public hostname only.                                                                                                                                                                                          |
+| `serviceDomain`       |                | Set when SEP endpoints live elsewhere; every probe and the runtime resolve `serviceDomain ?? homeDomain`.                                                                                                                                           |
+| `corridors`           | ✅             | Corridor **ids** from `CORRIDORS`, e.g. `usdc-ngn` — never display names.                                                                                                                                                                           |
+| `assetCode`           | ✅             | Primary asset (used for issuer validation and fixtures); each corridor's own asset comes from `CORRIDORS`. `USDT` entries are ignored by the live rate path unless `NEXT_PUBLIC_USDT_ENABLED` is set.                                               |
+| `assetIssuer`         | ✅             | Issuer account, or the `USDC_ISSUER` constant (the validator resolves that reference from `NEXT_PUBLIC_USDC_ISSUER`).                                                                                                                               |
+| `seps`                | ✅ in practice | Declared capabilities. See the warning below.                                                                                                                                                                                                       |
+| `unverifiedCorridors` |                | Subset of `corridors` whose payout currency has not been confirmed on any live `/info` response; still routable, but flagged to users.                                                                                                              |
+| `sep31Corridors`      |                | Corridors this anchor serves ONLY as a SEP-31 receiving anchor. Tracked for the record, never routed (SEP-31 needs a bilateral sending-anchor agreement). Must NOT also appear in `corridors`.                                                      |
+| `retiredCorridors`    |                | Corridors this anchor served and is switched off on: never quoted, routed or started, but records already made still read. Needs `retiredNotice` and `retiredSourceUrl`; see [delisted anchors](anchors/delisted.md#switched-off-still-registered). |
+| `healthChecksOff`     |                | `true` stops every health probe and live test for an anchor that cannot be probed at all; each report names it as switched off and its ledger entry is kept. Needs `retiredCorridors`. Delete it to resume probing.                                 |
+| `depositEnabled`      |                | `false` when the anchor's own `/info` deposit map is empty/disabled for its asset; default (`undefined`) means enabled.                                                                                                                             |
+| `metadata`            |                | Operator regions / KYC model / fee model. Defined on the type, but not written inline today — see the flat-entry constraint below.                                                                                                                  |
 
 > **`seps` is not optional in practice.** `transferCapable()` is
 > `anchor.seps?.some(sep => ROUTABLE_SEPS.includes(sep)) ?? false`. An entry with
@@ -271,7 +273,7 @@ Not all operators on Stellar operate fiat ramps. Many reputable operators issue 
 
 ### File layout
 
-Each listed operator has a consistent four-file layout:
+Each listed operator has a consistent four-file layout, plus its issuer accounts in a shared snapshot (see [Issuer accounts must point back](#issuer-accounts-must-point-back)):
 
 1. **`constants/listed-anchors/<id>.json`**: The metadata definition for the operator, matching the `<id>` of the file.
 2. **`constants/listed-anchors/index.ts`**: The import and registration in the `RAW` array, sorted in alphabetical order.
@@ -314,6 +316,20 @@ Each listed operator has a consistent four-file layout:
 | `withdrawAssets` | `string[]`          |    ✅    | Enabled withdraw asset codes from the `/info` endpoint.      |
 | `withdrawTypes`  | `string[]`          |    ✅    | Sorted union of `types` keys across enabled withdraw assets. |
 
+### Issuer accounts must point back
+
+A `stellar.toml` can name any account, so on its own it does not show that the domain issued the asset. Every listed asset, in `issuer` and `crypto-rails` listings alike, must therefore have an issuer account that points back: its on-chain `home_domain` must be one of the listing's `domains`.
+
+- **There are no exceptions.** An asset whose issuer account points elsewhere, or has no `home_domain`, is not listed.
+- **Matching is exact.** `www.example.com`, `example.com` and `assets.example.com` are three different domains, and case counts. Put the domain the account actually names in `domains`.
+- **The values are a dated snapshot.** CI makes no network calls: it reads [`tests/fixtures/listed/issuer-home-domains.json`](../tests/fixtures/listed/issuer-home-domains.json), recorded from Horizon mainnet on its `recordedAt` date. It does not notice later on-chain changes.
+
+When you add, change or remove a listing, record the values again and commit the result:
+
+```bash
+node scripts/record-listed-home-domains.mjs
+```
+
 ### Guard rules
 
 The listed registry is protected by automated tests in CI:
@@ -327,6 +343,9 @@ The listed registry is protected by automated tests in CI:
 2. **`fixtureMismatches`** ([`lib/stellar/listed-anchors.ts`](../lib/stellar/listed-anchors.ts), enforced in each `tests/listed.<id>.spec.ts`):
    - Compares the `assets` declared in `<id>.json` against the parsed `[[CURRENCIES]]` in `tests/fixtures/listed/<id>.toml`.
    - Rejects any missing assets, unexpected extra assets, or mismatched `anchorAssetType` / `anchorAsset` values.
+3. **`homeDomainViolations`** ([`lib/stellar/listed-anchors.ts`](../lib/stellar/listed-anchors.ts), enforced by `tests/listed-anchors.home-domain.spec.ts`):
+   - Fails any listed asset whose issuer account has no recorded `home_domain`, or one that is not in the listing's `domains`.
+   - The spec also fails if the snapshot holds an account that no listing uses.
 
 ### What is never listed
 

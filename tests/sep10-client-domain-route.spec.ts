@@ -16,7 +16,7 @@ import { clearRateLimitStore } from '@/lib/api/rate-limit';
 
 // A registered anchor with no distinct service domain, so the toml domain is its
 // home domain.
-const ANCHOR_DOMAIN = 'anclap.com';
+const ANCHOR_DOMAIN = 'ngnc.online';
 const OUR_DOMAIN = 'stellarintel.test';
 
 const server = Keypair.random();
