@@ -94,14 +94,14 @@ describe('Anchor directory page (ANC057)', () => {
     expect(screen.getByText('2026-09-27T12:00:00.000Z')).toBeTruthy();
 
     // Check domains and links to stellar.toml
-    const anclapLink = screen.getByRole('link', { name: 'anclap.com' });
+    const anclapLink = screen.getByRole('link', { name: /^anclap\.com/ });
     expect(anclapLink.getAttribute('href')).toBe('https://anclap.com/.well-known/stellar.toml');
     expect(anclapLink.getAttribute('rel')).toBe('noopener noreferrer');
 
-    const mykoboLink = screen.getByRole('link', { name: 'mykobo.co' });
+    const mykoboLink = screen.getByRole('link', { name: /^mykobo\.co/ });
     expect(mykoboLink.getAttribute('href')).toBe('https://mykobo.co/.well-known/stellar.toml');
 
-    const exampleLink = screen.getByRole('link', { name: 'example-issuer.org' });
+    const exampleLink = screen.getByRole('link', { name: /^example-issuer\.org/ });
     expect(exampleLink.getAttribute('href')).toBe(
       'https://example-issuer.org/.well-known/stellar.toml'
     );
@@ -124,9 +124,9 @@ describe('Anchor directory page (ANC057)', () => {
     });
     render(jsx);
 
-    expect(screen.getByRole('link', { name: 'anclap.com' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'mykobo.co' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'example-issuer.org' })).toBeNull();
+    expect(screen.getByRole('link', { name: /^anclap\.com/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^mykobo\.co/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^example-issuer\.org/ })).toBeNull();
 
     const routableFilterLink = screen.getByRole('link', { name: 'Routable' });
     expect(routableFilterLink.getAttribute('aria-current')).toBe('page');
@@ -139,9 +139,9 @@ describe('Anchor directory page (ANC057)', () => {
     });
     render(jsx);
 
-    expect(screen.queryByRole('link', { name: 'anclap.com' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'mykobo.co' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'example-issuer.org' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^anclap\.com/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /^mykobo\.co/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^example-issuer\.org/ })).toBeNull();
 
     const healthOnlyFilterLink = screen.getByRole('link', { name: 'Health-only' });
     expect(healthOnlyFilterLink.getAttribute('aria-current')).toBe('page');
@@ -218,14 +218,14 @@ describe('Anchor directory page (ANC057)', () => {
     const headers = Array.from(table.querySelectorAll('thead th')).map((th) =>
       th.textContent?.trim()
     );
-    const allCells = Array.from(table.querySelectorAll('tbody td'));
+    const allCells = Array.from(table.querySelectorAll('tbody th, tbody td'));
     expect(allCells.length).toBeGreaterThan(0);
     for (const cell of allCells) {
       expect(cell.getAttribute('data-label')?.trim()).toBeTruthy();
     }
 
     const firstRowLabels = Array.from(
-      table.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')
+      table.querySelectorAll('tbody tr')[0]!.querySelectorAll('th, td')
     ).map((td) => td.getAttribute('data-label'));
     expect(firstRowLabels).toEqual(headers);
   });

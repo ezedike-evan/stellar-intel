@@ -100,10 +100,10 @@ describe('listed operators on the anchor directory (#1585)', () => {
   it('links the operator to its site only when it has one', async () => {
     const table = await renderPage();
 
-    const zeta = within(table).getByRole('link', { name: 'Zeta Issuer' });
+    const zeta = within(table).getByRole('link', { name: /^Zeta Issuer/ });
     expect(zeta.getAttribute('href')).toBe('https://issuer.example');
     expect(zeta.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(within(table).queryByRole('link', { name: 'Alpha Rails' })).toBeNull();
+    expect(within(table).queryByRole('link', { name: /^Alpha Rails/ })).toBeNull();
   });
 
   it('badges each kind', async () => {
@@ -118,15 +118,19 @@ describe('listed operators on the anchor directory (#1585)', () => {
     const table = await renderPage();
 
     for (const domain of ['issuer.example', 'assets.issuer.example', 'rails.example']) {
-      expect(within(table).getByRole('link', { name: domain }).getAttribute('href')).toBe(
-        `https://${domain}/.well-known/stellar.toml`
-      );
+      expect(
+        within(table)
+          .getByRole('link', { name: new RegExp(`^${domain.replaceAll('.', '\\.')}`) })
+          .getAttribute('href')
+      ).toBe(`https://${domain}/.well-known/stellar.toml`);
     }
   });
 
   it('shows the asset count, the first six codes and how many more', async () => {
     const table = await renderPage();
-    const zeta = within(table).getByRole('link', { name: 'Zeta Issuer' }).closest('tr')!;
+    const zeta = within(table)
+      .getByRole('link', { name: /^Zeta Issuer/ })
+      .closest('tr')!;
 
     const cell = within(zeta).getAllByRole('cell')[2]!;
     expect(cell.textContent).toBe('8 AAA, BBB, CCC, DDD, EEE, FFF +2 more');
@@ -151,7 +155,9 @@ describe('listed operators on the anchor directory (#1585)', () => {
 
   it('shows a dash for rails on an issuer, and links the registered anchor', async () => {
     const table = await renderPage();
-    const zeta = within(table).getByRole('link', { name: 'Zeta Issuer' }).closest('tr')!;
+    const zeta = within(table)
+      .getByRole('link', { name: /^Zeta Issuer/ })
+      .closest('tr')!;
     const cells = within(zeta).getAllByRole('cell');
 
     expect(cells[3]!.textContent).toBe('—');
@@ -239,14 +245,14 @@ describe('listed kind filter (#1585)', () => {
     const headers = Array.from(table.querySelectorAll('thead th')).map((th) =>
       th.textContent?.trim()
     );
-    const allCells = Array.from(table.querySelectorAll('tbody td'));
+    const allCells = Array.from(table.querySelectorAll('tbody th, tbody td'));
     expect(allCells.length).toBeGreaterThan(0);
     for (const cell of allCells) {
       expect(cell.getAttribute('data-label')?.trim()).toBeTruthy();
     }
 
     const firstRowLabels = Array.from(
-      table.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')
+      table.querySelectorAll('tbody tr')[0]!.querySelectorAll('th, td')
     ).map((td) => td.getAttribute('data-label'));
     expect(firstRowLabels).toEqual(headers);
   });
