@@ -319,6 +319,10 @@
           "stale": {
             "type": "boolean",
             "description": "True when the last probe is older than 24 hours"
+          },
+          "switchedOff": {
+            "type": "boolean",
+            "description": "True when the anchor is switched off and its health checks are too. It is then stale by design: the other fields are its last real check, kept as a record and no longer refreshed"
           }
         },
         "required": [
@@ -329,7 +333,8 @@
           "degraded",
           "lastCheckedAt",
           "lastError",
-          "stale"
+          "stale",
+          "switchedOff"
         ]
       },
       "AnchorRate": {
@@ -370,6 +375,18 @@
           },
           "unverifiedPayout": {
             "type": "boolean"
+          },
+          "marketDeviationBps": {
+            "type": "integer",
+            "description": "Signed basis points of exchangeRate against the reference mid"
+          },
+          "marketReferenceRate": {
+            "type": "number",
+            "description": "Fiat per unit of the sold asset used as the reference mid"
+          },
+          "offMarket": {
+            "type": "boolean",
+            "description": "True when the quote is more than 20% from the reference mid; such a rate is never bestRateId"
           },
           "settleP95Ms": {
             "type": "number"
@@ -1943,6 +1960,10 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "switchedOff": {
+                      "type": "boolean",
+                      "description": "true when the anchor is switched off and no longer probed: the fields above are its last real check"
                     }
                   },
                   "required": [
@@ -2053,6 +2074,76 @@
             ],
             "description": "Matching constants/anchors.ts id, matched on home or service domain"
           },
+          "listedAnchorId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "listedKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "issuer",
+              "crypto-rails",
+              null
+            ]
+          },
+          "capabilities": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sep6": {
+                "type": "boolean"
+              },
+              "sep10": {
+                "type": "boolean"
+              },
+              "sep12": {
+                "type": "boolean"
+              },
+              "sep24": {
+                "type": "boolean"
+              },
+              "sep31": {
+                "type": "boolean"
+              },
+              "sep38": {
+                "type": "boolean"
+              },
+              "sep45": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "sep6",
+              "sep10",
+              "sep12",
+              "sep24",
+              "sep31",
+              "sep38",
+              "sep45"
+            ],
+            "description": "SEP endpoints the stellar.toml advertises; null if not yet surveyed"
+          },
+          "fiat": {
+            "type": "string",
+            "enum": [
+              "fiat",
+              "crypto-only",
+              "unknown"
+            ]
+          },
+          "fiatAssets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "checkedAt": {
             "type": "string"
           }
@@ -2067,6 +2158,11 @@
           "receiveAssets",
           "sources",
           "registeredAnchorId",
+          "listedAnchorId",
+          "listedKind",
+          "capabilities",
+          "fiat",
+          "fiatAssets",
           "checkedAt"
         ]
       },
@@ -7047,6 +7143,21 @@
             "schema": {
               "type": "string",
               "enum": [
+                "fiat",
+                "crypto-only",
+                "unknown"
+              ],
+              "description": "Restrict to anchors by what backs their currencies. Omit for every row."
+            },
+            "required": false,
+            "description": "Restrict to anchors by what backs their currencies. Omit for every row.",
+            "name": "fiat",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
                 "mainnet",
                 "testnet"
               ],
@@ -7070,7 +7181,7 @@
             }
           },
           "400": {
-            "description": "Invalid `tier` or `network` value",
+            "description": "Invalid `tier`, `fiat` or `network` value",
             "content": {
               "application/json": {
                 "schema": {

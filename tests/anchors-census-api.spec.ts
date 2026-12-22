@@ -32,6 +32,17 @@ const CENSUS = {
       sources: ['https://api.stellar.expert/explorer/public/directory?tag[]=anchor&limit=200'],
       registeredAnchorId: null,
       checkedAt: '2026-09-20T00:00:00.000Z',
+      capabilities: {
+        sep6: false,
+        sep10: false,
+        sep12: false,
+        sep24: false,
+        sep31: true,
+        sep38: false,
+        sep45: false,
+      },
+      fiat: 'fiat',
+      fiatAssets: ['ARS'],
     },
   ],
 };
@@ -75,7 +86,13 @@ describe('GET /api/v1/anchors/census', () => {
       generatedAt: CENSUS.generatedAt,
       network: 'mainnet',
       counts: CENSUS.counts,
-      rows: CENSUS.rows.map((row) => ({ ...row, network: 'mainnet' })),
+      rows: CENSUS.rows.map((row) => ({
+        capabilities: null,
+        fiat: 'unknown',
+        fiatAssets: [],
+        ...row,
+        network: 'mainnet',
+      })),
     });
   });
 
@@ -106,5 +123,23 @@ describe('GET /api/v1/anchors/census', () => {
     expect(response.status).toBe(400);
     const body = await response.json();
     expect(body.error.code).toBe('validation_error');
+  });
+
+  it('defaults the survey fields a row lacks and passes through the ones it has', async () => {
+    const { rows } = await (await GET(request())).json();
+    expect(rows[0]).toMatchObject({ capabilities: null, fiat: 'unknown', fiatAssets: [] });
+    expect(rows[1]).toMatchObject({ fiat: 'fiat', fiatAssets: ['ARS'] });
+    expect(rows[1].capabilities.sep31).toBe(true);
+  });
+
+  it('filters by fiat', async () => {
+    const { rows } = await (await GET(request('?fiat=fiat'))).json();
+    expect(rows.map((r: { domain: string }) => r.domain)).toEqual(['healthonly.example']);
+  });
+
+  it('returns 400 for a bogus fiat value', async () => {
+    const response = await GET(request('?fiat=bogus'));
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.code).toBe('validation_error');
   });
 });

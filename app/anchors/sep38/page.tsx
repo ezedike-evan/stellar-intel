@@ -50,7 +50,7 @@ export default async function Sep38ReadinessPage() {
           table is checked live from each anchor&apos;s own stellar.toml and quote server.{' '}
           <Link
             href="/methodology"
-            className="text-primary-text hover:text-accent underline underline-offset-4 focus-visible:ring-accent focus-visible:ring-offset-background inline-flex h-11 items-center rounded-sm font-mono text-xs tracking-wide underline underline-offset-4"
+            className="text-primary-text hover:text-accent underline underline-offset-4 focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none"
           >
             How we measure &rarr;
           </Link>
@@ -64,7 +64,6 @@ export default async function Sep38ReadinessPage() {
             className="text-secondary-text hover:text-primary-text focus-visible:ring-accent focus-visible:ring-offset-background inline-flex h-11 items-center rounded-sm font-mono text-xs tracking-wide underline underline-offset-4 transition-colors duration-100 ease-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
           >
             &larr; all anchors
-            <span className="sr-only">(opens in a new tab)</span>
           </Link>
         </div>
       </header>
@@ -103,7 +102,7 @@ export default async function Sep38ReadinessPage() {
                 key={row.anchorId}
                 className="border-border hover:bg-bg-subtle border-b align-top transition-colors duration-100 ease-out"
               >
-                <th scope="row" className="py-4 pr-4">
+                <th scope="row" className="py-4 pr-4 text-left font-normal">
                   <div className="flex items-center gap-2">
                     <AnchorLogo
                       anchorId={row.anchorId}
@@ -111,7 +110,7 @@ export default async function Sep38ReadinessPage() {
                     />
                     <Link
                       href={`/anchors/${row.anchorId}`}
-                      className="text-primary-text font-medium hover:underline focus-visible:ring-accent focus-visible:ring-offset-background inline-flex h-11 items-center rounded-sm font-mono text-xs tracking-wide underline underline-offset-4 transition-colors duration-100 ease-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                      className="text-primary-text font-medium hover:underline focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none"
                     >
                       {nameOf.get(row.anchorId) ?? row.anchorId}
                     </Link>

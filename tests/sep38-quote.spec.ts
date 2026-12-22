@@ -20,8 +20,9 @@ function quoteResponse(overrides: Record<string, unknown> = {}) {
   return {
     id: 'de762cda-a193-4961-861e-57b31fed6eb3',
     expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    // No fee, so price and total_price are the same: 5.42 x 92.25 = 500.
     total_price: '5.42',
-    price: '5.00',
+    price: '5.42',
     sell_asset: USDC,
     sell_amount: '500',
     buy_asset: 'iso4217:BRL',
@@ -68,7 +69,7 @@ describe('postSep38Quote', () => {
     expect(quote).toEqual({
       id: 'de762cda-a193-4961-861e-57b31fed6eb3',
       expires_at: expect.any(String),
-      price: '5.00',
+      price: '5.42',
       total_price: '5.42',
       sell_amount: '500',
       buy_amount: '92.25',
@@ -156,7 +157,9 @@ describe('postSep38Quote', () => {
   });
 
   it('reflects the requested context and the anchor fee.percent when present', async () => {
-    mockFetch(quoteResponse({ fee: { total: '1.25', percent: '0.5', asset: USDC } }));
+    mockFetch(
+      quoteResponse({ price: '5.41', fee: { total: '1.25', percent: '0.5', asset: USDC } })
+    );
 
     // context is taken from the request, not hardcoded to 'sep24'
     const quote = await postSep38Quote(QUOTE_SERVER, JWT, { ...PARAMS, context: 'sep6' });

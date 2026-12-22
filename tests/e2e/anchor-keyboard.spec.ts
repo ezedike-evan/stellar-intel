@@ -1,19 +1,18 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('[e2e] anchor pages keyboard navigation', () => {
-  test('focus ring visible on corridor leaderboard link in /anchors/cowrie', async ({ page }) => {
+  test('focus ring visible on the dispute log link in /anchors/cowrie', async ({ page }) => {
     await page.goto('/anchors/cowrie');
 
     // Wait for the page to settle
     await expect(page.getByRole('heading', { name: 'Anchor profile' })).toBeVisible();
 
-    // Find the View corridor leaderboard link (there may be one in the Corridors section)
-    const corridorLink = page.getByRole('link', { name: /View corridor leaderboard/i });
-    await expect(corridorLink).toBeVisible();
+    const disputeLink = page.getByRole('link', { name: /full dispute log/i });
+    await expect(disputeLink).toBeVisible();
 
     // Focus it and check for focus ring
-    await corridorLink.focus();
-    const hasFocusIndicator = await corridorLink.evaluate((el) => {
+    await disputeLink.focus();
+    const hasFocusIndicator = await disputeLink.evaluate((el) => {
       const style = window.getComputedStyle(el);
       return style.boxShadow !== 'none' && style.boxShadow !== '';
     });
@@ -26,7 +25,7 @@ test.describe('[e2e] anchor pages keyboard navigation', () => {
     await expect(page.getByRole('heading', { name: 'Anchor directory' })).toBeVisible();
 
     // Focus first tier filter link and check focus ring
-    const tierLink = page.locator('text:first-child a').first();
+    const tierLink = page.getByRole('link', { name: 'Routable', exact: true });
     await tierLink.focus();
     const hasFocus = await tierLink.evaluate((el) => {
       const style = window.getComputedStyle(el);

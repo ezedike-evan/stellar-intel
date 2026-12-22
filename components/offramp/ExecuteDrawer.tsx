@@ -295,9 +295,23 @@ function ExecuteDrawerContent({
     quoteExpiryCleanupRef.current?.();
     quoteExpiryCleanupRef.current = null;
 
+    // Ends the flow, before anything is sent, when what the anchor says it will
+    // pay is under the user's floor.
+    const stopBelowMinReceive = (anchorSays: string, amount: string, floor: string) => {
+      const currency = rate.corridorId.split('-')[1]?.toUpperCase() ?? '';
+      setErrorMsg(
+        `${anchorSays} ${amount} ${currency}, below your minimum of ${floor} ${currency}. Nothing has been sent. Choose another anchor or try again later.`
+      );
+      setIsNonRetryable(true);
+      setErrorIsRetryable(false);
+      setStep('error');
+      trackFunnelEvent(FUNNEL_EVENTS.executionFailed, { error_class: 'below_min_receive' });
+    };
+
     try {
       // Step 0 — Resolve anchor capabilities
       const anchor = await getResolvedAnchorById(rate.anchorId);
+      const anchorName = anchor.name ?? rate.anchorName ?? 'Anchor';
 
       // Step 1 — SEP-10 auth
       const auth = await authenticate(anchor, publicKey);
@@ -330,6 +344,13 @@ function ExecuteDrawerContent({
           sell_amount: amount,
           context: 'sep24',
         });
+        // Binding only means the anchor will honour its own number, which need
+        // not be the one in the table. Hold it to the same floor.
+        const quoted = checkMinReceive(quote.buy_amount, minReceive);
+        if (!quoted.ok) {
+          stopBelowMinReceive(`${anchorName}'s firm quote is`, quoted.amountOut, quoted.minReceive);
+          return;
+        }
         setFirmQuote(quote);
         quoteId = quote.id;
         quoteExpiryCleanupRef.current = onQuoteExpired(quote, () => {
@@ -385,26 +406,21 @@ function ExecuteDrawerContent({
       );
 
       // Min-receive guard (#1503): compare the anchor's own amount_out estimate
-      // with the floor before the user signs. A firm SEP-38 quote (locked in
-      // step 1.5) is already binding, so it is not guarded again.
-      if (quoteId === undefined) {
-        const check = checkMinReceive(record.amountOut, minReceive);
-        if (check.ok && check.reason === 'no_estimate') {
-          setEstimateNote(
-            "This anchor didn't share an estimate before payment. The final amount is set by the anchor."
-          );
-        } else if (!check.ok) {
-          const anchorName = anchor.name ?? rate.anchorName ?? 'Anchor';
-          const currency = rate.corridorId.split('-')[1]?.toUpperCase() ?? '';
-          setErrorMsg(
-            `${anchorName} now estimates you'll receive ${check.amountOut} ${currency}, below your minimum of ${check.minReceive} ${currency}. Nothing has been sent. Choose another anchor or try again later.`
-          );
-          setIsNonRetryable(true);
-          setErrorIsRetryable(false);
-          setStep('error');
-          trackFunnelEvent(FUNNEL_EVENTS.executionFailed, { error_class: 'below_min_receive' });
-          return;
-        }
+      // with the floor before the user signs, firm quote or not. With a firm
+      // quote already checked above, a missing estimate needs no note.
+      const check = checkMinReceive(record.amountOut, minReceive);
+      if (!check.ok) {
+        stopBelowMinReceive(
+          `${anchorName} now estimates you'll receive`,
+          check.amountOut,
+          check.minReceive
+        );
+        return;
+      }
+      if (check.reason === 'no_estimate' && quoteId === undefined) {
+        setEstimateNote(
+          "This anchor didn't share an estimate before payment. The final amount is set by the anchor."
+        );
       }
 
       // Step 5 — Build payment
@@ -568,8 +584,8 @@ function ExecuteDrawerContent({
         inert={!isOpen}
         data-dragging={dragOffset > 0 ? 'true' : undefined}
         style={dragOffset > 0 ? { transform: `translateY(${dragOffset}px)` } : undefined}
-        className={`bottom-sheet fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-bg-subtle transition-transform duration-300 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl ${
-          isOpen ? 'translate-y-0' : 'translate-y-full lg:translate-y-full'
+        className={`bottom-sheet fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-bg-subtle transition-transform duration-300 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:rounded-2xl ${
+          isOpen ? 'translate-y-0 lg:-translate-y-1/2' : 'translate-y-full lg:translate-y-[50dvh]'
         }`}
       >
         {/* Grab handle — swipe down to dismiss. Mobile bottom sheet only. */}
@@ -833,8 +849,8 @@ function ExecuteDrawerErrorFallback({
         // readers and the Tab order until it opens.
         aria-hidden={!isOpen}
         inert={!isOpen}
-        className={`fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-bg-subtle transition-transform duration-300 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl ${
-          isOpen ? 'translate-y-0' : 'translate-y-full lg:translate-y-full'
+        className={`fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl bg-bg-subtle transition-transform duration-300 lg:bottom-auto lg:left-1/2 lg:right-auto lg:top-1/2 lg:w-full lg:max-w-[480px] lg:-translate-x-1/2 lg:rounded-2xl ${
+          isOpen ? 'translate-y-0 lg:-translate-y-1/2' : 'translate-y-full lg:translate-y-[50dvh]'
         }`}
       >
         <div className="p-6">

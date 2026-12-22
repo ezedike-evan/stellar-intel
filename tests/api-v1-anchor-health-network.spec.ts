@@ -64,6 +64,7 @@ describe('GET /api/v1/anchors/{id}/health?network=', () => {
       lastCheckedAt: null,
       lastError: null,
       stale: true,
+      switchedOff: false,
     });
   });
 

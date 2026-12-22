@@ -18,6 +18,9 @@ export interface AnchorRate {
   source: string;
   expiresAt?: string;
   quoteId?: string;
+  marketDeviationBps?: number;
+  marketReferenceRate?: number;
+  offMarket?: boolean;
 }
 
 export interface RateComparison {
@@ -132,6 +135,8 @@ export interface AnchorHealth {
   lastCheckedAt: string | null;
   lastError: string | null;
   stale: boolean;
+  /** true when the anchor is switched off and no longer probed; the fields above are its last real check. */
+  switchedOff?: boolean;
 }
 
 /** One recorded SEP-38 indicative price. Amounts are decimal strings. */
@@ -224,6 +229,8 @@ export interface AnchorHealthLedgerEntry {
   lastCheckedAt: string | null;
   lastStatus: string;
   lastError: string | null;
+  /** true when the anchor is switched off and no longer probed; the fields above are its last real check. */
+  switchedOff?: boolean;
 }
 
 /**

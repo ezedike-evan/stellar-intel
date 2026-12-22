@@ -12,6 +12,7 @@ import {
   isSep31Only,
   getTrackedAnchors,
   ROUTABLE_SEPS,
+  isWatchOnly,
 } from '@/lib/stellar/anchors';
 
 // These specs pin registry behaviour, not tonight's outages: the nightly ledger
@@ -113,16 +114,9 @@ describe('getAnchorsByCorridorId', () => {
     expect(anchors[0]?.id).toBe('moneygram');
   });
 
-  it('returns only Anclap for ars-ars', () => {
-    const anchors = getAnchorsByCorridorId('ars-ars');
-    expect(anchors).toHaveLength(1);
-    expect(anchors[0]?.id).toBe('anclap');
-  });
-
-  it('returns only Anclap for pen-pen', () => {
-    const anchors = getAnchorsByCorridorId('pen-pen');
-    expect(anchors).toHaveLength(1);
-    expect(anchors[0]?.id).toBe('anclap');
+  it('returns no anchor for ars-ars or pen-pen: Anclap is switched off (2026-12-01)', () => {
+    expect(getAnchorsByCorridorId('ars-ars')).toEqual([]);
+    expect(getAnchorsByCorridorId('pen-pen')).toEqual([]);
   });
 
   it('returns an empty array for an unknown corridor', () => {
@@ -297,5 +291,20 @@ describe('getAnchorsByCorridorId excludes non-routable anchors', () => {
       .filter(transferCapable);
 
     expect(filtered.map((a) => a.id)).not.toContain('fake-sep31');
+  });
+});
+
+describe('isWatchOnly (#2416)', () => {
+  it('is true for the SEP-31-only entries and false for a routed one', () => {
+    const flag = (id: string) => isWatchOnly(ANCHORS.find((a) => a.id === id)!);
+    expect(flag('perahub')).toBe(true);
+    expect(flag('clpx')).toBe(true);
+    expect(flag('moneygram')).toBe(false);
+  });
+
+  it('never routes a watched anchor on any corridor', () => {
+    for (const corridor of CORRIDORS) {
+      expect(getAnchorsByCorridorId(corridor.id).filter(isWatchOnly)).toEqual([]);
+    }
   });
 });
