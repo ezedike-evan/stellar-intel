@@ -398,7 +398,7 @@ export function getWebSiteJsonLd(siteUrl: string = DEFAULT_SITE_URL): WebSiteSch
     name: 'Stellar Intel',
     url,
     description:
-      'Every registered Stellar off-ramp anchor, probed every five minutes across four signals — uptime, quote availability, issuer mismatch, TOML integrity.',
+      'Every registered Stellar off-ramp anchor, probed on a recurring schedule across four signals — uptime, quote availability, issuer mismatch, TOML integrity.',
     publisher: {
       '@type': 'Organization',
       name: 'Stellar Intel',
