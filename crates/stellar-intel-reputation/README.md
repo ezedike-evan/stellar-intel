@@ -79,3 +79,15 @@ use whichever fits your contract's trust assumptions.
 ## License
 
 MIT
+
+## Check before paying
+
+```rust,ignore
+use stellar_intel_reputation::{evaluate_allowance, AllowancePolicy};
+
+evaluate_allowance(view.as_ref(), env.ledger().timestamp(), &AllowancePolicy::default())?;
+```
+
+It refuses with `AnchorUnknown`, `AnchorUnhealthy`, `RecordStale`,
+`PriceUnknown` or `PriceOffMarket`, the same rules as the off-chain check. A
+missing record is never treated as ok.
