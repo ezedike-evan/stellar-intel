@@ -3,11 +3,15 @@ import { join } from 'node:path';
 import type { Metadata } from 'next';
 import { marked } from 'marked';
 import { PROSE_CLASSES } from '@/lib/prose';
+import { describeCadence, loadProbeCadence } from '@/lib/reputation/cadence';
+import { tryGetReputationStore } from '@/lib/reputation/store';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://stellar-intel.vercel.app';
 const TITLE = 'Methodology — Stellar Intel';
 const DESCRIPTION =
   'Understand how Stellar Intel evaluates anchor reputation, corridor performance, and recent outcomes.';
+
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -41,20 +45,48 @@ function renderMethodologyDoc(): string {
   return marked.parse(source, { async: false });
 }
 
+async function cadenceText(): Promise<{ sentence: string; lastSweepAt: string | null }> {
+  const unavailable = {
+    sentence:
+      'Cadence is measured from the probe ledger, which is not available in this environment.',
+    lastSweepAt: null,
+  };
+  try {
+    const store = tryGetReputationStore();
+    if (!store) return unavailable;
+    const cadence = await loadProbeCadence(store);
+    return { sentence: describeCadence(cadence), lastSweepAt: cadence.lastSweepAt };
+  } catch {
+    return unavailable;
+  }
+}
+
 // Shared with /terms so both markdown-rendered pages look identical.
-export default function MethodologyPage() {
+export default async function MethodologyPage() {
   const html = renderMethodologyDoc();
+  const cadence = await cadenceText();
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
       <div className={PROSE_CLASSES} dangerouslySetInnerHTML={{ __html: html }} />
+      <section aria-labelledby="probe-cadence-heading" className={PROSE_CLASSES}>
+        <h2 id="probe-cadence-heading">How often anchors are actually checked</h2>
+        <p>{cadence.sentence}</p>
+        {cadence.lastSweepAt && (
+          <p>
+            Last sweep: <time dateTime={cadence.lastSweepAt}>{cadence.lastSweepAt}</time>
+          </p>
+        )}
+      </section>
       <section aria-labelledby="quotes-estimates-heading" className={PROSE_CLASSES}>
         <h2 id="quotes-estimates-heading">Quotes, estimates and what actually lands</h2>
         <p>
-          A <strong>firm</strong> quote comes from an anchor&apos;s SEP-38 quote server and is
-          binding until it expires. An <strong>indicative</strong> estimate is computed by Stellar
-          Intel from the anchor&apos;s published fees and a reference price, and is never a promise.
-          Every estimate is labelled with which of the two it is.
+          A <strong>firm</strong> quote is requested from an anchor&apos;s SEP-38 quote server
+          during a withdrawal, when the anchor runs one, and binds the anchor until it expires. The
+          rates in the comparison table are <strong>indicative</strong> and not a promise. An
+          indicative rate is either the anchor&apos;s own SEP-38 price or an estimate Stellar Intel
+          computes from the anchor&apos;s published fees and a reference price; the row&apos;s
+          details say which.
         </p>
         <p>
           The reference price answers &ldquo;what is one unit of this asset worth in the local
@@ -77,7 +109,21 @@ export default function MethodologyPage() {
           the selected rate&apos;s expected net amount less <code>MIN_RECEIVE_TOLERANCE</code>,
           which is 2%. If the anchor now estimates less than the floor, the payment is blocked and
           the user is told both figures. If the anchor gives no estimate, the flow continues and the
-          final amount is set by the anchor.
+          final amount is set by the anchor. A firm quote is held to the same floor before the
+          anchor&apos;s withdrawal window opens.
+        </p>
+        <p>
+          An anchor&apos;s SEP-38 price or firm quote is checked before it is used. It must be for
+          the amount asked, include <code>total_price</code> and the fee, and agree with itself
+          under the SEP-38 price formulas within rounding, for example{' '}
+          <code>sell_amount = total_price × buy_amount</code>. A firm quote must also name the two
+          assets asked for. These checks show that an answer is consistent, not that its rate is a
+          good one.
+        </p>
+        <p>
+          A price that fails is not shown or ranked. The anchor can still appear with an estimate
+          from its published fees, and can still be chosen. A firm quote that fails stops the
+          withdrawal before the anchor&apos;s withdrawal window opens.
         </p>
       </section>
     </div>

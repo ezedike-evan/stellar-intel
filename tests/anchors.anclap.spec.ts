@@ -13,14 +13,13 @@ describe('Anclap anchor', () => {
     expect(anclap?.assetIssuer).toBe('GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS');
   });
 
-  it('serves the ars-ars corridor', () => {
-    expect(anclap?.corridors).toContain('ars-ars');
-    expect(anclap?.corridors).not.toContain('usdc-ars');
-  });
-
-  it('serves the pen-pen corridor', () => {
-    expect(anclap?.corridors).toContain('pen-pen');
-    expect(anclap?.corridors).not.toContain('usdc-pen');
+  // Switched off 2026-12-01: anclap.com's certificate expired 2026-11-23. See
+  // tests/anclap-perahub-switched-off.spec.tsx for what that refuses and still reads.
+  it('serves no corridor: ars-ars and pen-pen are retired', () => {
+    expect(anclap?.corridors).toEqual([]);
+    expect(anclap?.retiredCorridors).toEqual(['ars-ars', 'pen-pen']);
+    expect(anclap?.retiredCorridors).not.toContain('usdc-ars');
+    expect(anclap?.retiredCorridors).not.toContain('usdc-pen');
   });
 
   it('declares sep6 capability', () => {
