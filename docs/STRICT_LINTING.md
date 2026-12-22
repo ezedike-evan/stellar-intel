@@ -124,9 +124,9 @@ Repo settings → **Branches → main**:
 - Require a pull request before merging.
 - Require **1** approving review.
 - Require status checks to pass before merging:
-  - `check (node 20)`
   - `check (node 22)`
-  - `build (node 20)`
+  - `check (node 24)`
+  - `build (node 22)`
   - `Analyze (javascript-typescript)` (CodeQL)
   - `lint-pr-title`
   - `commitlint`

@@ -56,15 +56,32 @@ export const ANCHORS: Anchor[] = [
     assetCode: 'NGNT',
     assetIssuer: 'GAWODAROMJ33V5YDFY3NPYTHVYQG7MJXVJ2ND3AOGIHYRWINES6ACCPD',
   },
-  // anclap.com: ARS and PEN fiat corridors — SEP-6 and SEP-24 deposit and withdraw enabled.
-  // Verified 2026-09-23. TOML CURRENCIES: ARS issuer GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS,
-  // PEN issuer GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN.
-  // /info: deposit [ARS, PEN], withdraw [ARS, PEN]. No USDC on either rail.
+  // anclap.com: issuer of ARS and PEN tokens. Its ars-ars and pen-pen lanes were SWITCHED
+  // OFF 2026-12-01. Its TLS certificate expired on 2026-11-23 (notAfter Nov 23 23:59:59 2026
+  // GMT, still the case on 2026-12-01), so no client can verify the host, and the nightly
+  // probe could not reach it (ledger: 4 failed nights, TypeError:CERT_HAS_EXPIRED). We cannot
+  // say a withdrawal would reach anyone, so nothing quotes or routes it. Health checks are off
+  // too (healthChecksOff): the probe cannot succeed until the operator renews.
+  // Turn back on when https://anclap.com/.well-known/stellar.toml verifies again and its
+  // /info lists ARS and PEN withdraw enabled: delete retiredCorridors, retiredNotice,
+  // retiredSourceUrl, retiredSourceLabel and healthChecksOff, and restore
+  // corridors: ['ars-ars', 'pen-pen'].
+  // Was (verified 2026-09-23): TOML CURRENCIES ARS issuer
+  // GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS, PEN issuer
+  // GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN; /info: deposit [ARS, PEN],
+  // withdraw [ARS, PEN]. No USDC on either rail. See docs/anchors/delisted.md.
   {
     id: 'anclap',
     name: 'Anclap',
     homeDomain: 'anclap.com',
-    corridors: ['ars-ars', 'pen-pen'],
+    corridors: [],
+    retiredCorridors: ['ars-ars', 'pen-pen'],
+    retiredNotice:
+      "Stellar Intel no longer quotes or routes ARS or PEN withdrawals through Anclap. anclap.com's security certificate expired on 23 November 2026, so its site can no longer be verified, and it has failed our nightly checks since. Until Anclap renews it we cannot confirm that a withdrawal would reach you.",
+    retiredSourceUrl:
+      'https://github.com/Ezedike-Evan/stellar-intel/blob/main/docs/anchors/delisted.md#anclap-anclap-anclapcom-corridors-ars-ars-and-pen-pen',
+    retiredSourceLabel: 'Read what we checked',
+    healthChecksOff: true,
     assetCode: 'ARS',
     assetIssuer: 'GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS',
     seps: ['sep6', 'sep24'],
@@ -102,15 +119,6 @@ export const ANCHORS: Anchor[] = [
     assetIssuer: 'GASBV6W7GGED66MXEVC7YZHTWWYMSVYEY35USF2HJZBLABLYIFQGXZY6',
     seps: ['sep10', 'sep24'],
   },
-  // mykobo.co: DELISTED 2026-09-06. Its stellar.toml still advertises both
-  // TRANSFER_SERVER and TRANSFER_SERVER_SEP0024 on stellar.mykobo.co, and that
-  // host has no A or AAAA record — every SEP-6 and SEP-24 call fails to connect.
-  // The TOML itself still serves 200, so a check that stops at the TOML reads
-  // this anchor as healthy; the nightly probe follows the advertised endpoint
-  // and does not. Nothing here is fixable from our side: re-list when MyKobo
-  // publishes a transfer server that resolves. Was: EURC issuer
-  // GAQRF3UGHBT6JYQZ7YSUYCIYWAF4T2SAA5237Q5LIQYJOHHFAWDXZ7NM, usdc-eur,
-  // seps sep6/sep24/sep31.
   // ultracapital.xyz: NOT integrated — crypto yield-token platform, no fiat off-ramp.
   // Verified 2026-06-29. TOML present (SEP-6 + SEP-24). SEP-24 /info withdraw assets: ETH,
   // yUSDC, BTC, yBTC, yXLM, yETH. anchor_asset_type = "crypto" throughout — no fiat corridor.
@@ -185,9 +193,14 @@ export const ANCHORS: Anchor[] = [
   // Was: USDC (canonical issuer), usdc-eur (unverified), seps sep10/sep24, SEP-24
   // at https://stellar.bitnovo.com/sep24. usdc-eur stays served by APS Ramp.
   // See docs/anchors/delisted.md.
-  // perahub.com.ph (PETNET, Philippines): a live SEP-31 receiving anchor paying PHP.
-  // Tracked for health and survey coverage, never routed — see the usdc-php corridor
-  // entry below for why. Verified 2026-09-23.
+  // perahub.com.ph (PETNET, Philippines): a SEP-31 receiving anchor paying PHP. It was
+  // tracked for health and survey coverage and never routed (see the usdc-php corridor entry
+  // below for why). SWITCHED OFF 2026-12-01: stellar.perahub.com.ph answers HTTP 403 to every
+  // nightly check (degraded 27+ nights in the ledger), so it can no longer be observed. The
+  // lane moved from sep31Corridors to retiredCorridors so the registry says so, and health
+  // checks are off too (healthChecksOff). Turn back on when its TOML answers 200 again:
+  // delete the retired* fields and healthChecksOff, restore sep31Corridors: ['usdc-php'].
+  // See docs/anchors/delisted.md. Verified 2026-09-23, as follows.
   //
   // TOML (https://stellar.perahub.com.ph/.well-known/stellar.toml) advertises exactly
   // one transfer server: DIRECT_PAYMENT_SERVER = https://stellar.perahub.com.ph/sep31,
@@ -200,10 +213,17 @@ export const ANCHORS: Anchor[] = [
   // canonical issuer, so the registered assetIssuer is USDC_ISSUER — no look-alike.
   {
     id: 'perahub',
+    watchOnly: true,
     name: 'PeraHub',
     homeDomain: 'stellar.perahub.com.ph',
     corridors: [],
-    sep31Corridors: ['usdc-php'],
+    retiredCorridors: ['usdc-php'],
+    retiredNotice:
+      'Stellar Intel no longer lists PHP payouts through PeraHub. It only offers SEP-31, which Stellar Intel never routes, and stellar.perahub.com.ph has refused every check we run with HTTP 403 for more than 27 nights, so we cannot confirm it is serving.',
+    retiredSourceUrl:
+      'https://github.com/Ezedike-Evan/stellar-intel/blob/main/docs/anchors/delisted.md#perahub-perahub-stellarperahubcomph-corridor-usdc-php',
+    retiredSourceLabel: 'Read what we checked',
+    healthChecksOff: true,
     assetCode: 'USDC',
     assetIssuer: USDC_ISSUER,
     seps: ['sep10', 'sep31'],
@@ -246,6 +266,7 @@ export const ANCHORS: Anchor[] = [
   // is status=test, so they are deliberately not registered here.
   {
     id: 'clpx',
+    watchOnly: true,
     name: 'KB Trading (CLPX)',
     homeDomain: 'kbtrading.org',
     corridors: [],
@@ -282,9 +303,55 @@ export const ANCHORS: Anchor[] = [
   // answers 200. Was: USDC (canonical issuer), usdc-usd (unverified), seps
   // sep6/sep10/sep24/sep31, transfer server
   // https://api.finclusive.com/stellar/transfer. See docs/anchors/delisted.md.
+  // mykobo.co: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Verified 2026-12-22:
+  // stellar.toml answers 200 (text/plain), ORG_NAME "MYKOBO".
+  // TRANSFER_SERVER https://stellar.mykobo.co/sep6, TRANSFER_SERVER_SEP0024 .../sep24,
+  // DIRECT_PAYMENT_SERVER .../sep31, WEB_AUTH_ENDPOINT .../auth, KYC_SERVER .../kyc.
+  // One currency: EURC (anchor_asset EUR, fiat, live).
+  // SEP-6, SEP-24 and SEP-31 /info: host does not resolve, so none connects.
+  // SEP-10 /auth: same, no DNS record for stellar.mykobo.co.
+  {
+    id: 'mykobo',
+    name: 'MyKobo',
+    homeDomain: 'mykobo.co',
+    corridors: [],
+    watchOnly: true,
+    assetCode: 'EURC',
+    assetIssuer: 'GAQRF3UGHBT6JYQZ7YSUYCIYWAF4T2SAA5237Q5LIQYJOHHFAWDXZ7NM',
+    seps: ['sep6', 'sep10', 'sep24', 'sep31'],
+  },
 ];
 
 export const KNOWN_ANCHORS = ANCHORS;
+
+// ─── Anchor roles ───────────────────────────────────────────────────────────────
+
+export type AnchorRole = 'routable' | 'watch-only';
+
+/**
+ * Routable: serves at least one corridor over SEP-6 or SEP-24, so it can be quoted and routed.
+ * Everything else in the registry is probed and recorded, never quoted or routed.
+ */
+export function anchorRole(anchor: Pick<Anchor, 'corridors' | 'seps'>): AnchorRole {
+  const rail = anchor.seps?.some((sep) => sep === 'sep6' || sep === 'sep24') ?? false;
+  return anchor.corridors.length > 0 && rail ? 'routable' : 'watch-only';
+}
+
+export function roleCounts(anchors: readonly Anchor[] = ANCHORS): {
+  watched: number;
+  routable: number;
+} {
+  return {
+    watched: anchors.length,
+    routable: anchors.filter((a) => anchorRole(a) === 'routable').length,
+  };
+}
+
+export const ANCHOR_ROLE_DESCRIPTIONS: Record<AnchorRole, string> = {
+  routable: 'Quoted and routed for cash-outs, and probed for the health record.',
+  'watch-only': 'Probed for the health record. Never quoted or routed.',
+};
 
 // ─── Switched-off lanes ───────────────────────────────────────────────────────
 //
@@ -294,6 +361,11 @@ export const KNOWN_ANCHORS = ANCHORS;
 /** Corridors a record about this anchor may name: those served now and those retired. */
 export function recordedCorridorIds(anchor: Anchor): string[] {
   return [...anchor.corridors, ...(anchor.retiredCorridors ?? [])];
+}
+
+/** Anchors that served `corridorId` and have it switched off, for saying why it is empty. */
+export function anchorsRetiredOn(corridorId: string): Anchor[] {
+  return ANCHORS.filter((anchor) => anchor.retiredCorridors?.includes(corridorId));
 }
 
 /** True when every lane the anchor had is switched off, so nothing may be started with it. */
@@ -528,7 +600,8 @@ export const CORRIDORS: Corridor[] = [
     countryName: 'Senegal',
   },
   // ─── SEP-31-only corridor ───────────────────────────────────────────────────
-  // usdc-php is served by perahub as a SEP-31 receiving anchor (see ANCHORS above).
+  // usdc-php was served by perahub as a SEP-31 receiving anchor and is switched off
+  // since 2026-12-01 (see ANCHORS above; it is in perahub's retiredCorridors).
   // It lives in CORRIDORS so the corridor resolves for the record, the onboarding
   // survey and health probes, but it can never be routed: SEP-31 requires a
   // bilateral sending-anchor agreement we do not have, and perahub advertises no
@@ -578,6 +651,10 @@ export const V11_CORRIDOR_IDS: ReadonlySet<string> = new Set([
   'usdc-usd',
   // brl-brl: switched off 2026-11-30, nTokens says BRL is discontinued (see its entry above).
   'brl-brl',
+  // ars-ars and pen-pen: switched off 2026-12-01, anclap's certificate expired (see its entry).
+  // Argentina is still served through latamex; Peru has no served corridor.
+  'ars-ars',
+  'pen-pen',
 ]);
 
 /**

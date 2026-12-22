@@ -89,7 +89,7 @@ A new outcome row was appended to the reputation log:
 
 ### anchor.health_status_changed
 
-Emitted by the publisher tick (every five minutes) when an anchor's `degraded` flag in
+Emitted by the publisher tick when an anchor's `degraded` flag in
 the nightly health ledger (`constants/anchor-health.json`) differs from the last
 snapshot it notified, so a change arrives within a tick of the deploy that carries
 it. One event per anchor, in anchor-id order:
