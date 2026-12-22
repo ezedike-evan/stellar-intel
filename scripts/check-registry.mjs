@@ -27,6 +27,9 @@
 // Usage:
 //   node scripts/check-registry.mjs        # exits non-zero on any violation
 //
+// An anchor marked `watchOnly: true` is never quoted or routed, so it has no tier
+// requirement. Only `tiers.excluded` still fails it.
+//
 // Regenerate the snapshot before re-surveying:
 //   node scripts/anchor-survey.mjs --json > scripts/anchor-survey.snapshot.json
 
@@ -50,8 +53,6 @@ export const ALLOWLIST = {
   moneygram:
     'Directory lists the issuer-only domain (mgusd.moneygram.com); live SEP-24 runs at the service domain stellar.moneygram.com, which the survey does not crawl.',
   aps: 'Found outside the `anchor` tag the census crawls: SEP-24 runs at ramp.aps.money/gollum/api/v1/sep0024, a service path the survey does not reach, so the domain is absent from the transfer-capable snapshot.',
-  perahub: 'SEP-31-only; never transfer-capable by design',
-  clpx: 'Absent from the public anchor directory the survey crawls — it is not in the 2026-09-01 snapshot at all — but its own TOML advertises live SEP-6 and SEP-24 endpoints and CLPX deposit is enabled. Its CLPX withdraw is advertised disabled, so the only fiat-out path is SEP-31, which is never routed.',
   sofizpay:
     'First Algerian corridor (DZT): live SEP-24 runs at sofizpay.com, which the tag-based survey snapshot does not classify as transfer-capable; re-survey to confirm and remove this entry once the snapshot covers it.',
   cowrie:
@@ -113,6 +114,7 @@ export function parseAnchors(arrayBody) {
       homeDomain: field(chunk, 'homeDomain'),
       serviceDomain: field(chunk, 'serviceDomain'),
       seps: arrayField(chunk, 'seps'),
+      watchOnly: /\bwatchOnly\s*:\s*true\b/.test(chunk),
     });
   }
   return anchors;
@@ -173,6 +175,26 @@ export function evaluate(anchors, snapshot, allowlist) {
         };
       }
 
+      if (a.watchOnly) {
+        const tier = inTier(tiers.routable, a)
+          ? 'routable'
+          : inTier(tiers.healthOnly, a)
+            ? 'health-only'
+            : inTier(tiers.listed, a)
+              ? 'listed'
+              : null;
+        return {
+          ...a,
+          domain,
+          tier,
+          ok: true,
+          baseOk: true,
+          allowlisted: false,
+          forcedFail: false,
+          reason: null,
+        };
+      }
+
       const wantsRoutable = seps.includes('sep6') || seps.includes('sep24');
       const wantsHealthOnly = !wantsRoutable && seps.includes('sep31');
 
@@ -216,6 +238,18 @@ export function evaluate(anchors, snapshot, allowlist) {
     const ok = [a.serviceDomain, a.homeDomain].some(
       (d) => d && transferCapable.has(d.toLowerCase())
     );
+    if (a.watchOnly) {
+      return {
+        ...a,
+        domain,
+        tier: null,
+        baseOk: true,
+        ok: true,
+        allowlisted: false,
+        forcedFail: false,
+        reason: null,
+      };
+    }
     const allowlisted = !ok && a.id in allowlist;
     return {
       ...a,
@@ -262,7 +296,7 @@ function main() {
   console.log(`Registry guard — ${anchors.length} anchor(s) in ${rel(ANCHORS_PATH)}`);
   console.log(`Snapshot: ${rel(SNAPSHOT_PATH)}${snapshot.tiers ? ' (tiered)' : ' (legacy)'}\n`);
   for (const a of evaluated) {
-    const mark = a.ok ? (a.allowlisted ? 'allowlisted' : 'ok') : 'FAIL';
+    const mark = !a.ok ? 'FAIL' : a.watchOnly ? 'watch-only' : a.allowlisted ? 'allowlisted' : 'ok';
     const tier = a.tier ?? '-';
     console.log(`  ${mark.padEnd(12)}${a.id.padEnd(12)}${tier.padEnd(12)}${a.domain}`);
   }

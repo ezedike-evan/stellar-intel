@@ -47,8 +47,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fetchDirectoryAll } from './lib/directory.mjs';
 import { fetchTopAssetDomains } from './lib/asset-seeds.mjs';
 import { fetchSdfAnchorDirectoryDomains } from './lib/sdf-directory.mjs';
-import { HOSTNAME_RE, parseAnchors, parseCurrencies } from './validate-anchors.mjs';
-import { isImpersonation } from './lib/impersonation.mjs';
+import {
+  HOSTNAME_RE,
+  parseAnchors,
+  parseCurrencies,
+  parseCurrencyDetails,
+} from './validate-anchors.mjs';
+import { misconfiguredEndpointReason } from './lib/endpoint-sanity.mjs';
+import { isImpersonation, lookalikeOf } from './lib/impersonation.mjs';
 import {
   extractAnchorsArray,
   parseAnchors as parseRegistryAnchors,
@@ -192,6 +198,9 @@ export function buildCensus(results, registryAnchors, generatedAt, listedAnchors
         sep38: Boolean(result.sep38),
         sep10: Boolean(result.sep10),
       },
+      capabilities: result.capabilities ?? null,
+      fiat: result.fiat ?? 'unknown',
+      fiatAssets: result.fiatAssets ?? [],
       withdrawAssets: result.withdrawAssets ?? [],
       depositAssets: result.depositAssets ?? [],
       receiveAssets: result.receiveAssets ?? [],
@@ -221,6 +230,68 @@ const RECHECK_NOTES = {
   'old.repocoin.io': 'Legacy/retired subdomain',
   'old.sureremit.co': 'Legacy/retired subdomain',
 };
+
+/** Machine-readable kinds a failure reason is sorted into. */
+export const FAILURE_KINDS = [
+  'cert-expired',
+  'cert-invalid',
+  'timeout',
+  'dns',
+  'refused',
+  'http-403',
+  'http-404',
+  'http-5xx',
+  'http-other',
+  'html-not-toml',
+  'misconfigured',
+  'other',
+];
+
+const KIND_BY_CODE = {
+  CERT_HAS_EXPIRED: 'cert-expired',
+  ERR_TLS_CERT_ALTNAME_INVALID: 'cert-invalid',
+  UNABLE_TO_GET_ISSUER_CERT_LOCALLY: 'cert-invalid',
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'cert-invalid',
+  DEPTH_ZERO_SELF_SIGNED_CERT: 'cert-invalid',
+  SELF_SIGNED_CERT_IN_CHAIN: 'cert-invalid',
+  ENOTFOUND: 'dns',
+  EAI_AGAIN: 'dns',
+  UND_ERR_CONNECT_TIMEOUT: 'timeout',
+  UND_ERR_HEADERS_TIMEOUT: 'timeout',
+  ETIMEDOUT: 'timeout',
+  ECONNREFUSED: 'refused',
+  ECONNRESET: 'refused',
+};
+
+/**
+ * Sort a survey failure reason (`HTTP 403`, `TypeError:ENOTFOUND`, ...) into one
+ * of `FAILURE_KINDS`.
+ *
+ * @param {unknown} reason
+ * @returns {string}
+ */
+export function failureKindOf(reason) {
+  const text = String(reason ?? '');
+
+  const status = /^HTTP (\d+)$/.exec(text)?.[1];
+  if (status) {
+    if (status === '403') return 'http-403';
+    if (status === '404') return 'http-404';
+    return /^5\d\d$/.test(status) ? 'http-5xx' : 'http-other';
+  }
+  if (text === 'HTML instead of TOML') return 'html-not-toml';
+  if (
+    text === 'HTML instead of JSON' ||
+    text === 'invalid JSON' ||
+    text.startsWith('placeholder endpoint:')
+  ) {
+    return 'misconfigured';
+  }
+  if (text === 'AbortError') return 'timeout';
+
+  const code = /:([A-Z0-9_]+)$/.exec(text)?.[1];
+  return (code && KIND_BY_CODE[code]) || 'other';
+}
 
 // Human-readable symptom for an "unconfirmed" domain's failure reason.
 export function symptom(reason) {
@@ -276,8 +347,8 @@ export function renderRecheck(dead, date) {
 /**
  * Classify a single survey result into one of four fleet tiers (#1319):
  *
- *   - `excluded`    — flagged as impersonation (`result.excluded` set); never a
- *                     candidate for anything.
+ *   - `excluded`    — flagged as `'impersonation'` or `'lookalike'`
+ *                     (`result.excluded` set); never a candidate for anything.
  *   - `routable`    — a live withdraw rail: SEP-6 or SEP-24 whose `/info` probe
  *                     returned `ok` with at least one asset code in `withdraw`
  *                     or `withdrawExchange`. Whether that rail is fiat or crypto
@@ -285,7 +356,8 @@ export function renderRecheck(dead, date) {
  *   - `health-only` — a reachable toml that advertises SEP-6, SEP-24 or SEP-31
  *                     but is not routable: the rail `/info` failed, only SEP-31
  *                     is offered, or no withdraw asset is enabled.
- *   - `listed`      — everything else: a reachable issuer-only toml, or an
+ *   - `listed`      — everything else: a reachable issuer-only toml, a toml whose
+ *                     every advertised transfer rail is misconfigured, or an
  *                     unreachable domain.
  *
  * The `rails` shape (per-rail `/info` results with `withdraw` / `withdrawExchange`
@@ -311,10 +383,11 @@ export function tierOf(result) {
 
   if (!result.reachable) return 'listed';
 
-  const advertisesTransfer = Boolean(
-    result.sep6 || result.sep24 || result.sep31 || rails.sep6 || rails.sep24 || rails.sep31
-  );
-  return advertisesTransfer ? 'health-only' : 'listed';
+  const advertised = ['sep6', 'sep24', 'sep31'].filter((key) => result[key] || rails[key]);
+  // An endpoint that was never filled in cannot work, so there is nothing to
+  // watch. An unprobed rail has no failureKind and keeps the toml health-only.
+  const usable = advertised.filter((key) => rails[key]?.failureKind !== 'misconfigured');
+  return usable.length > 0 ? 'health-only' : 'listed';
 }
 
 /**
@@ -513,13 +586,16 @@ async function fetchInfoJson(url) {
       headers: { 'User-Agent': 'stellar-intel-anchor-survey/1.0' },
     });
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    // Some anchors serve HTML or truncated bodies on /info; record it as a
+    // failure rather than crashing the survey.
+    const text = await res.text();
+    const contentType = res.headers?.get?.('content-type') ?? '';
+    if (/text\/html/i.test(contentType) || /^\s*<(!doctype|html)/i.test(text)) {
+      return { ok: false, error: 'HTML instead of JSON' };
+    }
     try {
-      return { ok: true, json: await res.json() };
+      return { ok: true, json: JSON.parse(text) };
     } catch {
-      // Some anchors serve HTML or truncated bodies on /info; record it as a
-      // failure rather than crashing the survey.
-      const body = await res.text().catch(() => '');
-      void body;
       return { ok: false, error: 'invalid JSON' };
     }
   } catch (err) {
@@ -539,7 +615,29 @@ const TOML_ENDPOINT_KEYS = {
   sep38: 'ANCHOR_QUOTE_SERVER',
   sep10: 'WEB_AUTH_ENDPOINT',
   sep12: 'KYC_SERVER',
+  sep45: 'WEB_AUTH_FOR_CONTRACTS_ENDPOINT',
 };
+
+export const CAPABILITY_KEYS = ['sep6', 'sep10', 'sep12', 'sep24', 'sep31', 'sep38', 'sep45'];
+
+/** True when the toml sets `key` at the start of a line, with any value. */
+function tomlHasKey(toml, key) {
+  return new RegExp(`^\\s*${key}\\s*=`, 'im').test(toml);
+}
+
+/**
+ * Which protocols a raw stellar.toml advertises.
+ *
+ * @param {string} toml
+ * @returns {{ sep6: boolean, sep10: boolean, sep12: boolean, sep24: boolean,
+ *   sep31: boolean, sep38: boolean, sep45: boolean }}
+ */
+export function capabilitiesOf(toml) {
+  const text = typeof toml === 'string' ? toml : '';
+  return Object.fromEntries(
+    CAPABILITY_KEYS.map((sep) => [sep, tomlHasKey(text, TOML_ENDPOINT_KEYS[sep])])
+  );
+}
 
 /**
  * Pull SEP endpoint URLs out of a raw stellar.toml without a full TOML parse.
@@ -548,10 +646,19 @@ const TOML_ENDPOINT_KEYS = {
  *
  * @param {string} toml
  * @returns {{ sep6: string | null, sep24: string | null, sep31: string | null,
- *   sep38: string | null, sep10: string | null, sep12: string | null }}
+ *   sep38: string | null, sep10: string | null, sep12: string | null,
+ *   sep45: string | null }}
  */
 export function parseTomlEndpoints(toml) {
-  const out = { sep6: null, sep24: null, sep31: null, sep38: null, sep10: null, sep12: null };
+  const out = {
+    sep6: null,
+    sep24: null,
+    sep31: null,
+    sep38: null,
+    sep10: null,
+    sep12: null,
+    sep45: null,
+  };
   if (typeof toml !== 'string') return out;
   for (const [field, key] of Object.entries(TOML_ENDPOINT_KEYS)) {
     const match = new RegExp(`^\\s*${key}\\s*=\\s*["']([^"']+)["']`, 'im').exec(toml);
@@ -559,6 +666,33 @@ export function parseTomlEndpoints(toml) {
     out[field] = value && value.startsWith('https://') ? value : null;
   }
   return out;
+}
+
+/** Currencies an anchor offers today: `status` omitted or `live`. */
+function liveCurrencies(details) {
+  return details.filter((c) => c.status === null || c.status.toLowerCase() === 'live');
+}
+
+/**
+ * Label a domain by what backs its live currencies.
+ *
+ * @param {Array<{ status: string | null, anchorAssetType: string | null }>} details
+ * @returns {'fiat' | 'crypto-only' | 'unknown'}
+ */
+export function fiatClassOf(details) {
+  const types = liveCurrencies(details)
+    .map((c) => c.anchorAssetType)
+    .filter(Boolean);
+  if (types.includes('fiat')) return 'fiat';
+  return types.length > 0 && types.every((t) => t === 'crypto') ? 'crypto-only' : 'unknown';
+}
+
+/** What the fiat currencies are pegged to, sorted and unique. */
+function fiatAssetsOf(details) {
+  const assets = liveCurrencies(details)
+    .filter((c) => c.anchorAssetType === 'fiat')
+    .map((c) => c.anchorAsset ?? c.code);
+  return [...new Set(assets)].sort();
 }
 
 /** Codes whose entry has `enabled === true` (SEP-6/SEP-24 `/info` asset maps). */
@@ -661,6 +795,54 @@ export async function checkSep10Liveness(url, { fetchImpl = surveyFetch } = {}) 
   }
 }
 
+/** The rails whose `/info` is probed, with the summary each payload gets. */
+const RAIL_SUMMARIES = {
+  sep6: summarizeTransferInfo,
+  sep24: summarizeTransferInfo,
+  sep31: summarizeSep31Info,
+  sep38: summarizeSep38Info,
+};
+
+/** Failure fields for an endpoint that must not be requested, or null when it is fine. */
+function placeholderFailure(url) {
+  const why = misconfiguredEndpointReason(url);
+  if (!why) return null;
+  const error = `placeholder endpoint: ${why}`;
+  return { error, failureKind: failureKindOf(error) };
+}
+
+/** Probe one rail's `/info`, without requesting a placeholder endpoint. */
+async function probeRailInfo(url, summarize) {
+  const placeholder = placeholderFailure(url);
+  if (placeholder) return { url, ok: false, ...placeholder };
+
+  const info = await fetchInfoJson(`${url.replace(/\/$/, '')}/info`);
+  return info.ok
+    ? { url, ok: true, ...summarize(info.json) }
+    : { url, ok: false, error: info.error, failureKind: failureKindOf(info.error) };
+}
+
+/**
+ * Count failed rails by kind (zeros included) and list the domains with a
+ * misconfigured rail or SEP-10 endpoint.
+ *
+ * @param {Array<Record<string, any>>} results
+ * @returns {{ railFailureKinds: Record<string, number>, misconfiguredDomains: string[] }}
+ */
+export function summarizeRailFailures(results) {
+  const railFailureKinds = Object.fromEntries(FAILURE_KINDS.map((kind) => [kind, 0]));
+  const misconfigured = new Set();
+  for (const { domain, rails, sep10 } of results) {
+    for (const rail of Object.values(rails ?? {})) {
+      if (rail.ok) continue;
+      railFailureKinds[rail.failureKind] += 1;
+      if (rail.failureKind === 'misconfigured') misconfigured.add(domain);
+    }
+    if (sep10?.failureKind === 'misconfigured') misconfigured.add(domain);
+  }
+  return { railFailureKinds, misconfiguredDomains: [...misconfigured].sort() };
+}
+
 /**
  * Fetch + classify a single domain's stellar.toml. Retries once.
  *
@@ -668,11 +850,17 @@ export async function checkSep10Liveness(url, { fetchImpl = surveyFetch } = {}) 
  * rail's `/info` is fetched (same timeout/User-Agent): `rails.sep6`/`sep24`
  * carry the SEP-6/SEP-24 transfer summary, `sep31` the SEP-31 receive map,
  * `sep38` the SEP-38 asset list. Each rail is `{ url, ok: true, …summary }`
- * or `{ url, ok: false, error }`. `currencies` is the parsed [[CURRENCIES]].
+ * or `{ url, ok: false, error, failureKind }`. `currencies` is the parsed
+ * [[CURRENCIES]]. Placeholder endpoints (scripts/lib/endpoint-sanity.mjs) are
+ * recorded as misconfigured and never requested.
  *
- * A reachable toml whose rails point at another institution's hosts (see
- * scripts/lib/impersonation.mjs) is flagged `excluded: 'impersonation'` and
- * never counts as transfer-capable.
+ * A domain whose registrable name copies a known financial brand on a
+ * look-alike suffix (see `lookalikeOf` in scripts/lib/impersonation.mjs) is
+ * flagged `excluded: 'lookalike'` before any request is made, with an
+ * `excludedReason`. A reachable toml whose rails point at another institution's
+ * hosts (see `isImpersonation` in scripts/lib/impersonation.mjs) is flagged
+ * `excluded: 'impersonation'` with an `excludedReason` and never counts as
+ * transfer-capable.
  *
  * NOTE: Node's `fetch` (undici) verifies TLS and uses the runtime CA store, so a
  * domain with an expired/mismatched cert — or a runtime missing CA certs — fails
@@ -682,14 +870,26 @@ export async function checkSep10Liveness(url, { fetchImpl = surveyFetch } = {}) 
  * strict cert-verifying client legitimately sees fewer.
  */
 export async function classify(domain) {
+  const lookalike = lookalikeOf(domain);
+  if (lookalike) {
+    const { brand, suffix, registrable } = lookalike;
+    return {
+      domain,
+      reachable: false,
+      excluded: 'lookalike',
+      excludedReason: `${registrable} copies the ${brand} name on the ${suffix} look-alike suffix`,
+    };
+  }
+
   const url = `https://${domain}/.well-known/stellar.toml`;
   let last;
   for (let i = 0; i < 2; i++) {
     try {
       const { status, toml } = await attempt(url);
       if (toml == null) return { domain, reachable: false, reason: `HTTP ${status}` };
-      const has = (key) => new RegExp(`^\\s*${key}\\s*=`, 'im').test(toml);
+      const has = (key) => tomlHasKey(toml, key);
       const endpoints = parseTomlEndpoints(toml);
+      const details = parseCurrencyDetails(toml);
       const result = {
         domain,
         reachable: true,
@@ -698,56 +898,27 @@ export async function classify(domain) {
         sep38: has('ANCHOR_QUOTE_SERVER'),
         sep31: has('DIRECT_PAYMENT_SERVER'),
         currencies: parseCurrencies(toml),
+        fiat: fiatClassOf(details),
+        fiatAssets: fiatAssetsOf(details),
+        capabilities: capabilitiesOf(toml),
         rails: {},
       };
       if (isImpersonation(domain, Object.values(endpoints))) {
         result.excluded = 'impersonation';
+        result.excludedReason = "SEP endpoints point at another institution's host";
       }
-      const railJobs = [];
-      if (endpoints.sep6) {
-        railJobs.push(
-          fetchInfoJson(`${endpoints.sep6.replace(/\/$/, '')}/info`).then((info) => [
-            'sep6',
-            info.ok
-              ? { url: endpoints.sep6, ok: true, ...summarizeTransferInfo(info.json) }
-              : { url: endpoints.sep6, ok: false, error: info.error },
-          ])
-        );
-      }
-      if (endpoints.sep24) {
-        railJobs.push(
-          fetchInfoJson(`${endpoints.sep24.replace(/\/$/, '')}/info`).then((info) => [
-            'sep24',
-            info.ok
-              ? { url: endpoints.sep24, ok: true, ...summarizeTransferInfo(info.json) }
-              : { url: endpoints.sep24, ok: false, error: info.error },
-          ])
-        );
-      }
-      if (endpoints.sep31) {
-        railJobs.push(
-          fetchInfoJson(`${endpoints.sep31.replace(/\/$/, '')}/info`).then((info) => [
-            'sep31',
-            info.ok
-              ? { url: endpoints.sep31, ok: true, ...summarizeSep31Info(info.json) }
-              : { url: endpoints.sep31, ok: false, error: info.error },
-          ])
-        );
-      }
-      if (endpoints.sep38) {
-        railJobs.push(
-          fetchInfoJson(`${endpoints.sep38.replace(/\/$/, '')}/info`).then((info) => [
-            'sep38',
-            info.ok
-              ? { url: endpoints.sep38, ok: true, ...summarizeSep38Info(info.json) }
-              : { url: endpoints.sep38, ok: false, error: info.error },
-          ])
-        );
-      }
+      const railJobs = Object.entries(RAIL_SUMMARIES)
+        .filter(([rail]) => endpoints[rail])
+        .map(async ([rail, summarize]) => [rail, await probeRailInfo(endpoints[rail], summarize)]);
       for (const [rail, summary] of await Promise.all(railJobs)) {
         result.rails[rail] = summary;
       }
-      if (endpoints.sep10) result.sep10 = await checkSep10Liveness(endpoints.sep10);
+      if (endpoints.sep10) {
+        const placeholder = placeholderFailure(endpoints.sep10);
+        result.sep10 = placeholder
+          ? { url: endpoints.sep10, status: null, alive: false, ...placeholder }
+          : await checkSep10Liveness(endpoints.sep10);
+      }
       return result;
     } catch (err) {
       last = `${err?.name ?? 'Error'}${err?.cause?.code ? `:${err.cause.code}` : ''}`;
@@ -794,7 +965,7 @@ async function main() {
   if (censusPath) await writeCensus(censusPath, domains);
 
   const live = results.filter((r) => r.reachable);
-  const dead = results.filter((r) => !r.reachable);
+  const dead = results.filter((r) => !r.reachable && !r.excluded);
   const any6 = live.filter((r) => r.sep6);
   const any24 = live.filter((r) => r.sep24);
   const both = live.filter((r) => r.sep6 && r.sep24);
@@ -802,6 +973,7 @@ async function main() {
   const only24 = live.filter((r) => r.sep24 && !r.sep6);
   const transferCapable = live.filter((r) => (r.sep6 || r.sep24) && !r.excluded);
   const issuerOnly = live.filter((r) => !r.sep6 && !r.sep24);
+  const { railFailureKinds, misconfiguredDomains } = summarizeRailFailures(results);
   const generatedAt = new Date().toISOString();
 
   if (censusOutPath) {
@@ -837,6 +1009,9 @@ async function main() {
   }
 
   if (asJson) {
+    const excludedReasons = Object.fromEntries(
+      results.filter((r) => r.excluded).map((r) => [r.domain, r.excludedReason ?? r.excluded])
+    );
     console.log(
       JSON.stringify(
         {
@@ -857,7 +1032,16 @@ async function main() {
             only24: only24.length,
             sep38: live.filter((r) => r.sep38).length,
             sep31: live.filter((r) => r.sep31).length,
+            fiat: {
+              fiat: live.filter((r) => r.fiat === 'fiat').length,
+              cryptoOnly: live.filter((r) => r.fiat === 'crypto-only').length,
+              unknown: live.filter((r) => r.fiat === 'unknown').length,
+            },
+            capabilities: Object.fromEntries(
+              CAPABILITY_KEYS.map((sep) => [sep, live.filter((r) => r.capabilities?.[sep]).length])
+            ),
             ipv4Fallbacks: { ...ipv4FallbackStats },
+            railFailureKinds,
             tiers: {
               routable: tiers.routable.length,
               healthOnly: tiers.healthOnly.length,
@@ -866,9 +1050,11 @@ async function main() {
             },
           },
           tiers,
+          excludedReasons,
           transferCapableDomains: transferCapable.map((r) => r.domain),
           issuerOnlyDomains: issuerOnly.map((r) => r.domain),
           unreachableDomains: dead.map((r) => r.domain),
+          misconfiguredDomains,
           results,
         },
         null,
@@ -900,6 +1086,8 @@ async function main() {
   line('both SEP-6 & SEP-24:', both.length);
   line('also SEP-38 quotes:', live.filter((r) => r.sep38).length);
   line('also SEP-31 payments:', live.filter((r) => r.sep31).length);
+  line('also SEP-45 sign-in:', live.filter((r) => r.capabilities?.sep45).length);
+  line('misconfigured endpoints:', misconfiguredDomains.length);
   line(
     'IPv4 fallbacks (ok/tried):',
     `${ipv4FallbackStats.succeeded}/${ipv4FallbackStats.attempted}`

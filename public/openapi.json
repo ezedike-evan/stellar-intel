@@ -276,6 +276,14 @@
             "type": "string",
             "description": "Unique anchor identifier"
           },
+          "network": {
+            "type": "string",
+            "enum": [
+              "mainnet",
+              "testnet"
+            ],
+            "description": "Network the anchor operates on. Records about mainnet anchors and testnet anchors are never mixed."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -311,16 +319,22 @@
           "stale": {
             "type": "boolean",
             "description": "True when the last probe is older than 24 hours"
+          },
+          "switchedOff": {
+            "type": "boolean",
+            "description": "True when the anchor is switched off and its health checks are too. It is then stale by design: the other fields are its last real check, kept as a record and no longer refreshed"
           }
         },
         "required": [
           "anchorId",
+          "network",
           "status",
           "consecutiveFailures",
           "degraded",
           "lastCheckedAt",
           "lastError",
-          "stale"
+          "stale",
+          "switchedOff"
         ]
       },
       "AnchorRate": {
@@ -361,6 +375,18 @@
           },
           "unverifiedPayout": {
             "type": "boolean"
+          },
+          "marketDeviationBps": {
+            "type": "integer",
+            "description": "Signed basis points of exchangeRate against the reference mid"
+          },
+          "marketReferenceRate": {
+            "type": "number",
+            "description": "Fiat per unit of the sold asset used as the reference mid"
+          },
+          "offMarket": {
+            "type": "boolean",
+            "description": "True when the quote is more than 20% from the reference mid; such a rate is never bestRateId"
           },
           "settleP95Ms": {
             "type": "number"
@@ -1861,9 +1887,17 @@
       "AnchorHealthLedgerArtifact": {
         "type": "object",
         "properties": {
+          "network": {
+            "type": "string",
+            "enum": [
+              "mainnet",
+              "testnet"
+            ],
+            "description": "Network the anchor operates on. Records about mainnet anchors and testnet anchors are never mixed."
+          },
           "version": {
             "type": "string",
-            "description": "The YYYY-MM-DD this ledger describes, taken from its own updatedAt. Two responses with the same version carry the same ledger."
+            "description": "The YYYY-MM-DD this ledger describes, taken from its own updatedAt. Two responses with the same version and network carry the same ledger."
           },
           "requestedDate": {
             "type": [
@@ -1926,6 +1960,10 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "switchedOff": {
+                      "type": "boolean",
+                      "description": "true when the anchor is switched off and no longer probed: the fields above are its last real check"
                     }
                   },
                   "required": [
@@ -1944,10 +1982,11 @@
               "updatedAt",
               "anchors"
             ],
-            "description": "The ledger itself, verbatim from constants/anchor-health.json"
+            "description": "The ledger from constants/anchor-health.json, with anchors limited to the requested network"
           }
         },
         "required": [
+          "network",
           "version",
           "requestedDate",
           "source",
@@ -1960,6 +1999,14 @@
         "properties": {
           "domain": {
             "type": "string"
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "mainnet",
+              "testnet"
+            ],
+            "description": "Network the anchor operates on. Records about mainnet anchors and testnet anchors are never mixed."
           },
           "tier": {
             "type": "string",
@@ -2027,12 +2074,83 @@
             ],
             "description": "Matching constants/anchors.ts id, matched on home or service domain"
           },
+          "listedAnchorId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "listedKind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "issuer",
+              "crypto-rails",
+              null
+            ]
+          },
+          "capabilities": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "sep6": {
+                "type": "boolean"
+              },
+              "sep10": {
+                "type": "boolean"
+              },
+              "sep12": {
+                "type": "boolean"
+              },
+              "sep24": {
+                "type": "boolean"
+              },
+              "sep31": {
+                "type": "boolean"
+              },
+              "sep38": {
+                "type": "boolean"
+              },
+              "sep45": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "sep6",
+              "sep10",
+              "sep12",
+              "sep24",
+              "sep31",
+              "sep38",
+              "sep45"
+            ],
+            "description": "SEP endpoints the stellar.toml advertises; null if not yet surveyed"
+          },
+          "fiat": {
+            "type": "string",
+            "enum": [
+              "fiat",
+              "crypto-only",
+              "unknown"
+            ]
+          },
+          "fiatAssets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "checkedAt": {
             "type": "string"
           }
         },
         "required": [
           "domain",
+          "network",
           "tier",
           "seps",
           "withdrawAssets",
@@ -2040,6 +2158,11 @@
           "receiveAssets",
           "sources",
           "registeredAnchorId",
+          "listedAnchorId",
+          "listedKind",
+          "capabilities",
+          "fiat",
+          "fiatAssets",
           "checkedAt"
         ]
       },
@@ -2051,6 +2174,14 @@
               "string",
               "null"
             ]
+          },
+          "network": {
+            "type": "string",
+            "enum": [
+              "mainnet",
+              "testnet"
+            ],
+            "description": "Network the anchor operates on. Records about mainnet anchors and testnet anchors are never mixed."
           },
           "counts": {
             "type": "object",
@@ -2084,6 +2215,7 @@
         },
         "required": [
           "generatedAt",
+          "network",
           "counts",
           "rows"
         ]
@@ -3572,6 +3704,20 @@
             "description": "Anchor identifier (e.g. moneygram, cowrie, anclap)",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mainnet",
+                "testnet"
+              ],
+              "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it."
+            },
+            "required": false,
+            "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it.",
+            "name": "network",
+            "in": "query"
           }
         ],
         "responses": {
@@ -3586,7 +3732,7 @@
             }
           },
           "400": {
-            "description": "Invalid anchor ID",
+            "description": "Invalid anchor ID or `network` value",
             "content": {
               "application/json": {
                 "schema": {
@@ -3596,7 +3742,7 @@
             }
           },
           "404": {
-            "description": "Anchor not found",
+            "description": "Anchor not found on the requested network",
             "content": {
               "application/json": {
                 "schema": {
@@ -6894,6 +7040,20 @@
             "description": "Ledger date to retrieve, YYYY-MM-DD. Omit for the latest.",
             "name": "date",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mainnet",
+                "testnet"
+              ],
+              "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it."
+            },
+            "required": false,
+            "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it.",
+            "name": "network",
+            "in": "query"
           }
         ],
         "responses": {
@@ -6908,7 +7068,7 @@
             }
           },
           "400": {
-            "description": "Malformed date",
+            "description": "Malformed date or invalid `network` value",
             "content": {
               "application/json": {
                 "schema": {
@@ -6953,7 +7113,7 @@
     "/api/v1/anchors/census": {
       "get": {
         "summary": "Get the anchor census",
-        "description": "Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed anchor — routable, health-only, or merely listed — not only the anchors registered for routing. Optionally filtered to a single tier. Required scope: quotes:read.",
+        "description": "Serves the committed anchor census (constants/anchor-census-rows.json), covering every surveyed anchor — routable, health-only, or merely listed — not only the anchors registered for routing. Optionally filtered to a single tier. The survey only covers mainnet, so `network=testnet` returns no rows. Required scope: quotes:read.",
         "tags": [
           "Anchors"
         ],
@@ -6978,6 +7138,35 @@
             "description": "Restrict the response to one tier. Omit for every row.",
             "name": "tier",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fiat",
+                "crypto-only",
+                "unknown"
+              ],
+              "description": "Restrict to anchors by what backs their currencies. Omit for every row."
+            },
+            "required": false,
+            "description": "Restrict to anchors by what backs their currencies. Omit for every row.",
+            "name": "fiat",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mainnet",
+                "testnet"
+              ],
+              "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it."
+            },
+            "required": false,
+            "description": "Network to return. Defaults to mainnet; testnet rows are never returned without it.",
+            "name": "network",
+            "in": "query"
           }
         ],
         "responses": {
@@ -6992,7 +7181,7 @@
             }
           },
           "400": {
-            "description": "Invalid `tier` value",
+            "description": "Invalid `tier`, `fiat` or `network` value",
             "content": {
               "application/json": {
                 "schema": {

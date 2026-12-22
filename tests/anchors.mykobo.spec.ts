@@ -1,50 +1,52 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import {
-  ANCHORS,
-  CORRIDORS,
-  VISIBLE_CORRIDORS,
-  V11_CORRIDOR_IDS,
-  ANCHOR_HOME_DOMAINS,
-} from '@/constants/anchors';
+import { ANCHORS, CORRIDORS, VISIBLE_CORRIDORS, ANCHOR_HOME_DOMAINS } from '@/constants/anchors';
+import { getAnchorsByCorridorId, isWatchOnly } from '@/lib/stellar/anchors';
+import { tomlCurrencies } from '@/lib/stellar/listed-anchors';
 
-/**
- * mykobo.co triage (B028) — delisted 2026-09-06.
- *
- * MyKobo's own stellar.toml advertises both TRANSFER_SERVER and
- * TRANSFER_SERVER_SEP0024 on stellar.mykobo.co, and that host has no A or AAAA
- * record, so every SEP-6 and SEP-24 call to it fails to connect. The TOML still
- * returns 200, which is why a check that stops at the TOML read this anchor as
- * healthy for as long as it did.
- *
- * These assertions are the inverse of the ones this file used to make. They
- * exist so a re-list is a deliberate act with a passing endpoint behind it,
- * rather than something that happens by accident.
- */
-describe('mykobo.co triage (B028) — delisted', () => {
-  it('is not in the registry', () => {
-    expect(ANCHORS.find((a) => a.id === 'mykobo')).toBeUndefined();
+const toml = readFileSync(join(__dirname, 'fixtures/watch/mykobo.toml'), 'utf-8');
+const TOML_KEYS: Record<string, string> = {
+  sep6: 'TRANSFER_SERVER',
+  sep10: 'WEB_AUTH_ENDPOINT',
+  sep24: 'TRANSFER_SERVER_SEP0024',
+  sep31: 'DIRECT_PAYMENT_SERVER',
+};
+
+describe('mykobo.co (FO015): watch-only', () => {
+  const entries = ANCHORS.filter((a) => a.id === 'mykobo');
+  const entry = entries[0]!;
+
+  it('is registered once, as watch-only with no lanes', () => {
+    expect(entries).toHaveLength(1);
+    expect(entry).toMatchObject({ homeDomain: 'mykobo.co', corridors: [] });
+    expect(isWatchOnly(entry)).toBe(true);
+    expect(entry.sep31Corridors).toBeUndefined();
+    expect(entry.unverifiedCorridors).toBeUndefined();
+    expect(entry.seps).toEqual(['sep6', 'sep10', 'sep24', 'sep31']);
+    expect(ANCHOR_HOME_DOMAINS['mykobo']).toBe('mykobo.co');
   });
 
-  it('has no home-domain entry', () => {
-    expect(ANCHOR_HOME_DOMAINS['mykobo']).toBeUndefined();
+  it('is never routed', () => {
+    for (const corridor of CORRIDORS) {
+      expect(getAnchorsByCorridorId(corridor.id).map((a) => a.id)).not.toContain('mykobo');
+    }
   });
 
-  it('no longer owns usdc-eur — APS Ramp serves it (#1299)', () => {
-    expect(ANCHORS.find((a) => a.id === 'mykobo')).toBeUndefined();
+  it('matches its captured toml', () => {
+    expect(tomlCurrencies(toml)).toContainEqual(
+      expect.objectContaining({ code: 'EURC', issuer: entry.assetIssuer })
+    );
+    for (const sep of entry.seps ?? []) {
+      expect(toml).toMatch(new RegExp(`^\\s*${TOML_KEYS[sep]}\\s*=`, 'm'));
+    }
+    expect(toml).toMatch(/^\s*TRANSFER_SERVER_SEP0024\s*=.*stellar\.mykobo\.co/m);
+  });
+
+  it('leaves usdc-eur to APS Ramp', () => {
     expect(ANCHORS.filter((a) => a.corridors.includes('usdc-eur')).map((a) => a.id)).toEqual([
       'aps',
     ]);
-  });
-
-  it('keeps the usdc-eur corridor defined so lookups still resolve', () => {
-    const corridor = CORRIDORS.find((c) => c.id === 'usdc-eur');
-    expect(corridor).toBeDefined();
-    expect(corridor?.from).toBe('USDC');
-    expect(corridor?.to).toBe('EUR');
-  });
-
-  it('re-exposes usdc-eur now that APS Ramp serves it (#1299)', () => {
-    expect(V11_CORRIDOR_IDS.has('usdc-eur')).toBe(false);
     expect(VISIBLE_CORRIDORS.map((c) => c.id)).toContain('usdc-eur');
   });
 });
