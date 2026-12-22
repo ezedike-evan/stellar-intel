@@ -2401,6 +2401,22 @@ const AnchorCensusRowSchema = registry.register(
       .string()
       .nullable()
       .describe('Matching constants/anchors.ts id, matched on home or service domain'),
+    listedAnchorId: z.string().nullable(),
+    listedKind: z.enum(['issuer', 'crypto-rails']).nullable(),
+    capabilities: z
+      .object({
+        sep6: z.boolean(),
+        sep10: z.boolean(),
+        sep12: z.boolean(),
+        sep24: z.boolean(),
+        sep31: z.boolean(),
+        sep38: z.boolean(),
+        sep45: z.boolean(),
+      })
+      .nullable()
+      .describe('SEP endpoints the stellar.toml advertises; null if not yet surveyed'),
+    fiat: z.enum(['fiat', 'crypto-only', 'unknown']),
+    fiatAssets: z.array(z.string()),
     checkedAt: z.string(),
   })
 );
@@ -2437,6 +2453,10 @@ registry.registerPath({
         .enum(['routable', 'health-only', 'listed'])
         .optional()
         .describe('Restrict the response to one tier. Omit for every row.'),
+      fiat: z
+        .enum(['fiat', 'crypto-only', 'unknown'])
+        .optional()
+        .describe('Restrict to anchors by what backs their currencies. Omit for every row.'),
       network: networkQueryParam,
     }),
   },
@@ -2446,7 +2466,7 @@ registry.registerPath({
       content: { 'application/json': { schema: AnchorCensusResponseSchema } },
     },
     400: {
-      description: 'Invalid `tier` or `network` value',
+      description: 'Invalid `tier`, `fiat` or `network` value',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     429: RATE_LIMITED_429,

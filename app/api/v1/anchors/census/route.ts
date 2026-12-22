@@ -12,7 +12,13 @@ const VALID_TIERS: ReadonlySet<AnchorCensusRow['tier']> = new Set([
   'listed',
 ]);
 
-type CensusRowResponse = AnchorCensusRow & { network: AnchorNetwork };
+const VALID_FIAT: ReadonlySet<CensusFiat> = new Set(['fiat', 'crypto-only', 'unknown']);
+
+type CensusFiat = NonNullable<AnchorCensusRow['fiat']>;
+type CensusRowResponse = AnchorCensusRow &
+  Required<Pick<AnchorCensusRow, 'capabilities' | 'fiat' | 'fiatAssets'>> & {
+    network: AnchorNetwork;
+  };
 
 const EMPTY_COUNTS: AnchorCensus['counts'] = {
   routable: 0,
@@ -22,7 +28,7 @@ const EMPTY_COUNTS: AnchorCensus['counts'] = {
 };
 
 /**
- * `GET /api/v1/anchors/census[?network=mainnet|testnet][&tier=routable|health-only|listed]` (#1324)
+ * `GET /api/v1/anchors/census[?network=mainnet|testnet][&tier=routable|health-only|listed][&fiat=fiat|crypto-only|unknown]` (#1324)
  *
  * Serves the committed anchor census (constants/anchor-census-rows.json, written by
  * `node scripts/anchor-survey.mjs --census-out <path>`, see #1322) so every
@@ -51,11 +57,27 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         );
       }
 
+      const fiat = request.nextUrl.searchParams.get('fiat');
+      if (fiat !== null && !VALID_FIAT.has(fiat as CensusFiat)) {
+        return ctx.error(
+          'validation_error',
+          `Invalid fiat "${fiat}" — expected one of fiat, crypto-only, unknown.`,
+          400
+        );
+      }
+
       const typedCensus = census as AnchorCensus;
       const surveyed = network === 'mainnet' ? typedCensus.rows : [];
       const rows: CensusRowResponse[] = surveyed
         .filter((row) => tier === null || row.tier === tier)
-        .map((row) => ({ ...row, network }));
+        .map((row): CensusRowResponse => ({
+          ...row,
+          capabilities: row.capabilities ?? null,
+          fiat: row.fiat ?? 'unknown',
+          fiatAssets: row.fiatAssets ?? [],
+          network,
+        }))
+        .filter((row) => fiat === null || row.fiat === fiat);
 
       return {
         status: 200,
