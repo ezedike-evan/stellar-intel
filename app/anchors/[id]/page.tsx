@@ -16,6 +16,8 @@ import { ScorecardCard } from '@/components/offramp/ScorecardCard';
 import { QuoteGapCard } from '@/components/anchors/QuoteGapCard';
 import { PriceDeviationChart } from '@/components/anchors/PriceDeviationChart';
 import { RetiredWithdrawalNotice } from '@/components/anchors/RetiredWithdrawalNotice';
+import { AllowanceCheckBadge } from '@/components/anchors/AllowanceCheckBadge';
+import { loadAllowanceCheckView } from '@/lib/reputation/allowance-view';
 import { ExecutionSlaCard } from '@/components/anchors/ExecutionSlaCard';
 import { StatusTimeline } from '@/components/anchors/StatusTimeline';
 import { buildExecutionSlaReport } from '@/lib/reputation/execution-sla';
@@ -124,6 +126,7 @@ export default async function AnchorDetailPage({
   if (!anchor) notFound();
 
   const rows = await loadAnchorRows(anchor.id);
+  const allowance = await loadAllowanceCheckView(anchor.id);
   const quotes = await loadAnchorQuotes(anchor.id, recordedCorridorIds(anchor)[0]);
   const marketDeviation = summarizeMarketDeviation(quotes);
   const priceCorridor = recordedCorridorIds(anchor)[0];
@@ -204,6 +207,7 @@ export default async function AnchorDetailPage({
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8">
       <AnchorProfile data={profileData} notice={<RetiredWithdrawalNotice anchor={anchor} />} />
       <StatusTimeline days={timeline} />
+      <AllowanceCheckBadge view={allowance} />
       <ScorecardCard
         anchorId={anchor.id}
         window="30d"
