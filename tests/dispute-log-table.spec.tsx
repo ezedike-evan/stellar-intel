@@ -26,7 +26,7 @@ describe('DisputeLogTable (#2134)', () => {
       {
         seq: 2,
         disputeRef: 'ref-2',
-        anchorId: 'mykobo',
+        anchorId: 'gone-anchor',
         category: 'wrong_amount',
         level: 'review',
         action: 'accepted',
@@ -41,16 +41,16 @@ describe('DisputeLogTable (#2134)', () => {
 
     // Renders anchor names (Cowrie Exchange, fallback id if not registered)
     expect(screen.getAllByText('Cowrie Exchange').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('mykobo').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('gone-anchor').length).toBeGreaterThan(0);
 
     // Renders category labels
     expect(screen.getAllByText('Unreasonable delay').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Wrong amount received').length).toBeGreaterThan(0);
 
-    // Newest first check: mykobo (seq 2) appears before Cowrie Exchange (seq 1) in DOM order
-    const mykoboEls = screen.getAllByText('mykobo');
+    // Newest first check: gone-anchor (seq 2) appears before Cowrie Exchange (seq 1) in DOM order
+    const goneEls = screen.getAllByText('gone-anchor');
     const cowrieEls = screen.getAllByText('Cowrie Exchange');
-    expect(mykoboEls[0]!.compareDocumentPosition(cowrieEls[0]!)).toBe(
+    expect(goneEls[0]!.compareDocumentPosition(cowrieEls[0]!)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );
   });

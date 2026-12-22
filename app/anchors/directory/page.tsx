@@ -13,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 type CapFilter = 'sep6' | 'sep24' | 'sep31' | 'sep38' | 'sep10';
+type FiatFilter = 'fiat' | 'crypto';
 
 interface SearchParams {
   tier?: string;
@@ -44,6 +45,18 @@ const CAP_FILTERS: ReadonlyArray<{ id: 'all' | CapFilter; label: string }> = [
   { id: 'sep38', label: 'SEP-38' },
   { id: 'sep10', label: 'SEP-10' },
 ];
+
+const FIAT_FILTERS: ReadonlyArray<{ id: 'all' | FiatFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'fiat', label: 'Fiat' },
+  { id: 'crypto', label: 'Crypto only' },
+];
+
+/** The census value each `fiat` param matches; `unknown` rows match neither. */
+const FIAT_VALUE: Record<FiatFilter, 'fiat' | 'crypto-only'> = {
+  fiat: 'fiat',
+  crypto: 'crypto-only',
+};
 
 const STATUS_FILTERS: ReadonlyArray<{ id: 'all' | DirectoryStatus; label: string }> = [
   { id: 'all', label: 'All' },
@@ -82,6 +95,10 @@ const KIND_LABELS: Record<ListedAnchorKind, string> = {
 
 /** How many asset codes the Assets column spells out before saying "+n more". */
 const ASSET_CODES_SHOWN = 6;
+
+/** Shared responsive cell styling: stacks each cell as a two-column labelled row below `sm`. */
+const MOBILE_CELL_CLASSES =
+  'max-sm:grid max-sm:grid-cols-[7rem_1fr] max-sm:gap-x-3 max-sm:py-1 max-sm:pr-0 max-sm:before:text-fg-muted max-sm:before:font-mono max-sm:before:text-xs max-sm:before:content-[attr(data-label)]';
 
 const FILTER_LINK_SELECTED =
   'border-control-border bg-bg-subtle text-primary-text focus-visible:ring-accent focus-visible:ring-offset-background inline-flex h-11 items-center rounded-sm border px-4 font-mono text-xs tracking-wide focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none';
@@ -129,6 +146,11 @@ export default async function AnchorDirectoryPage(props: PageProps) {
       ? (resolvedParams.cap as CapFilter)
       : undefined;
 
+  const currentFiat: FiatFilter | undefined =
+    resolvedParams?.fiat === 'fiat' || resolvedParams?.fiat === 'crypto'
+      ? resolvedParams.fiat
+      : undefined;
+
   const currentStatus: DirectoryStatus | undefined =
     resolvedParams?.status === 'ok' ||
     resolvedParams?.status === 'failing' ||
@@ -140,6 +162,7 @@ export default async function AnchorDirectoryPage(props: PageProps) {
     tier: currentTier,
     kind: currentKind,
     cap: currentCap,
+    fiat: currentFiat,
     status: currentStatus,
   };
 
@@ -155,6 +178,7 @@ export default async function AnchorDirectoryPage(props: PageProps) {
   const rows = allRows.filter((row) => {
     if (currentTier && row.tier !== currentTier) return false;
     if (currentCap && !row.seps?.[currentCap]) return false;
+    if (currentFiat && row.fiat !== FIAT_VALUE[currentFiat]) return false;
     if (currentStatus && directoryStatus(row.registeredAnchorId) !== currentStatus) return false;
     return true;
   });
@@ -223,6 +247,31 @@ export default async function AnchorDirectoryPage(props: PageProps) {
         <div
           className="mt-3 flex flex-wrap gap-2"
           role="group"
+          aria-label="Filter anchors by asset type"
+        >
+          {FIAT_FILTERS.map((filter) => {
+            const isSelected =
+              filter.id === 'all' ? currentFiat === undefined : currentFiat === filter.id;
+
+            return (
+              <Link
+                key={filter.id}
+                href={directoryHref({
+                  ...activeParams,
+                  fiat: filter.id === 'all' ? undefined : filter.id,
+                })}
+                aria-current={isSelected ? 'page' : undefined}
+                className={isSelected ? FILTER_LINK_SELECTED : FILTER_LINK_IDLE}
+              >
+                {filter.label}
+              </Link>
+            );
+          })}
+        </div>
+
+        <div
+          className="mt-3 flex flex-wrap gap-2"
+          role="group"
           aria-label="Filter anchors by status"
         >
           {STATUS_FILTERS.map((filter) => {
@@ -260,57 +309,72 @@ export default async function AnchorDirectoryPage(props: PageProps) {
         </p>
       ) : (
         <div className="border-border mt-8 overflow-x-auto border-t">
-          <table className="w-full min-w-[52rem] text-sm" aria-label="Anchor directory">
+          <table
+            role="table"
+            className="w-full text-sm sm:min-w-[52rem]"
+            aria-label="Anchor directory"
+          >
             <caption className="sr-only">Anchor directory</caption>
-            <thead>
-              <tr className="text-fg-muted border-border border-b font-mono text-xs tracking-wide">
-                <th scope="col" className="py-3 pr-4 text-left font-medium">
+            <thead role="rowgroup" className="max-sm:sr-only">
+              <tr
+                role="row"
+                className="text-fg-muted border-border border-b font-mono text-xs tracking-wide"
+              >
+                <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                   Domain
                 </th>
-                <th scope="col" className="py-3 pr-4 text-left font-medium">
+                <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                   Tier
                 </th>
-                <th scope="col" className="py-3 pr-4 text-left font-medium">
+                <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                   Status
                 </th>
-                <th scope="col" className="py-3 pr-4 text-left font-medium">
+                <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                   SEPs
                 </th>
-                <th scope="col" className="py-3 pr-4 text-left font-medium">
+                <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                   Withdraw assets
                 </th>
-                <th scope="col" className="py-3 pr-4 text-left font-medium">
+                <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                   Receive (SEP-31)
                 </th>
-                <th scope="col" className="py-3 pr-4 text-left font-medium">
+                <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                   Sources
                 </th>
-                <th scope="col" className="py-3 text-left font-medium">
+                <th role="columnheader" scope="col" className="py-3 text-left font-medium">
                   Registered
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {rows.map((row) => {
-                const status = directoryStatus(row.registeredAnchorId);
-                const statusBadge = STATUS_BADGE[status];
+                const statusBadge = STATUS_BADGE[directoryStatus(row.registeredAnchorId)];
                 return (
                   <tr
                     key={row.domain}
-                    className="border-border hover:bg-bg-subtle border-b transition-colors duration-100 ease-out"
+                    role="row"
+                    className="border-border hover:bg-bg-subtle border-b transition-colors duration-100 ease-out max-sm:block max-sm:border-b max-sm:py-3"
                   >
-                    <td className="py-4 pr-4">
+                    <td
+                      role="cell"
+                      data-label="Domain"
+                      className={`py-4 pr-4 ${MOBILE_CELL_CLASSES}`}
+                    >
                       <a
                         href={`https://${row.domain}/.well-known/stellar.toml`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-primary-text hover:text-accent font-medium underline underline-offset-4"
+                        className="text-primary-text hover:text-accent min-w-0 break-words font-medium underline underline-offset-4"
                       >
                         {row.domain}
                       </a>
                     </td>
-                    <td className="py-4 pr-4">
-                      <div className="flex flex-wrap items-center gap-1">
+                    <td
+                      role="cell"
+                      data-label="Tier"
+                      className={`py-4 pr-4 ${MOBILE_CELL_CLASSES}`}
+                    >
+                      <div className="flex min-w-0 flex-wrap items-center gap-1">
                         <Badge
                           variant={
                             row.tier === 'routable'
@@ -325,11 +389,19 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                         {row.listedKind === 'crypto-rails' && <Badge>Crypto only</Badge>}
                       </div>
                     </td>
-                    <td className="py-4 pr-4">
+                    <td
+                      role="cell"
+                      data-label="Status"
+                      className={`py-4 pr-4 ${MOBILE_CELL_CLASSES}`}
+                    >
                       <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
                     </td>
-                    <td className="py-4 pr-4">
-                      <div className="flex flex-wrap gap-1">
+                    <td
+                      role="cell"
+                      data-label="SEPs"
+                      className={`py-4 pr-4 ${MOBILE_CELL_CLASSES}`}
+                    >
+                      <div className="flex min-w-0 flex-wrap gap-1">
                         {SEP_BADGES.map(({ key, label }) =>
                           row.seps?.[key] ? (
                             <Badge key={key} variant="info">
@@ -339,20 +411,36 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                         )}
                       </div>
                     </td>
-                    <td className="text-secondary-text py-4 pr-4 font-mono text-xs">
+                    <td
+                      role="cell"
+                      data-label="Withdraw assets"
+                      className={`text-secondary-text py-4 pr-4 font-mono text-xs ${MOBILE_CELL_CLASSES}`}
+                    >
                       {row.withdrawAssets?.length > 0 ? row.withdrawAssets.join(', ') : '—'}
                     </td>
-                    <td className="text-secondary-text py-4 pr-4 font-mono text-xs">
+                    <td
+                      role="cell"
+                      data-label="Receive (SEP-31)"
+                      className={`text-secondary-text py-4 pr-4 font-mono text-xs ${MOBILE_CELL_CLASSES}`}
+                    >
                       {row.receiveAssets?.length > 0 ? row.receiveAssets.join(', ') : '—'}
                     </td>
-                    <td className="text-fg-muted py-4 pr-4 font-mono text-xs">
+                    <td
+                      role="cell"
+                      data-label="Sources"
+                      className={`text-fg-muted py-4 pr-4 font-mono text-xs ${MOBILE_CELL_CLASSES}`}
+                    >
                       {row.sources?.length > 0 ? row.sources.join(', ') : '—'}
                     </td>
-                    <td className="py-4">
+                    <td
+                      role="cell"
+                      data-label="Registered"
+                      className={`py-4 ${MOBILE_CELL_CLASSES}`}
+                    >
                       {row.registeredAnchorId ? (
                         <Link
                           href={`/anchors/${row.registeredAnchorId}`}
-                          className="text-secondary-text hover:text-primary-text underline underline-offset-4 font-mono text-xs"
+                          className="text-secondary-text hover:text-primary-text font-mono text-xs underline underline-offset-4"
                         >
                           view &rarr;
                         </Link>
@@ -409,31 +497,38 @@ export default async function AnchorDirectoryPage(props: PageProps) {
           <p className="text-secondary-text mt-8 text-base">No listed operators yet.</p>
         ) : (
           <div className="border-border mt-8 overflow-x-auto border-t">
-            <table className="w-full min-w-[52rem] text-sm" aria-label="Listed operators">
+            <table
+              role="table"
+              className="w-full text-sm sm:min-w-[52rem]"
+              aria-label="Listed operators"
+            >
               <caption className="sr-only">Listed operators</caption>
-              <thead>
-                <tr className="text-fg-muted border-border border-b font-mono text-xs tracking-wide">
-                  <th scope="col" className="py-3 pr-4 text-left font-medium">
+              <thead role="rowgroup" className="max-sm:sr-only">
+                <tr
+                  role="row"
+                  className="text-fg-muted border-border border-b font-mono text-xs tracking-wide"
+                >
+                  <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                     Operator
                   </th>
-                  <th scope="col" className="py-3 pr-4 text-left font-medium">
+                  <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                     Kind
                   </th>
-                  <th scope="col" className="py-3 pr-4 text-left font-medium">
+                  <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                     Domains
                   </th>
-                  <th scope="col" className="py-3 pr-4 text-left font-medium">
+                  <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                     Assets
                   </th>
-                  <th scope="col" className="py-3 pr-4 text-left font-medium">
+                  <th role="columnheader" scope="col" className="py-3 pr-4 text-left font-medium">
                     Rails
                   </th>
-                  <th scope="col" className="py-3 text-left font-medium">
+                  <th role="columnheader" scope="col" className="py-3 text-left font-medium">
                     Registered
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {listedRows.map((entry) => {
                   const codes = entry.assets.map((asset) => asset.code);
                   const extra = codes.length - ASSET_CODES_SHOWN;
@@ -441,29 +536,46 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                   return (
                     <tr
                       key={entry.id}
-                      className="border-border hover:bg-bg-subtle border-b align-top transition-colors duration-100 ease-out"
+                      role="row"
+                      className="border-border hover:bg-bg-subtle border-b align-top transition-colors duration-100 ease-out max-sm:block max-sm:border-b max-sm:py-3"
                     >
-                      <td className="py-4 pr-4">
+                      <td
+                        role="cell"
+                        data-label="Operator"
+                        className={`py-4 pr-4 ${MOBILE_CELL_CLASSES}`}
+                      >
                         {entry.orgUrl ? (
                           <a
                             href={entry.orgUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-primary-text hover:text-accent font-medium underline underline-offset-4"
+                            className="text-primary-text hover:text-accent min-w-0 break-words font-medium underline underline-offset-4"
                           >
                             {entry.name}
                           </a>
                         ) : (
-                          <span className="text-primary-text font-medium">{entry.name}</span>
+                          <span className="text-primary-text min-w-0 break-words font-medium">
+                            {entry.name}
+                          </span>
                         )}
                       </td>
-                      <td className="py-4 pr-4">
-                        <Badge>{KIND_LABELS[entry.kind]}</Badge>
+                      <td
+                        role="cell"
+                        data-label="Kind"
+                        className={`py-4 pr-4 ${MOBILE_CELL_CLASSES}`}
+                      >
+                        <div className="min-w-0">
+                          <Badge>{KIND_LABELS[entry.kind]}</Badge>
+                        </div>
                       </td>
-                      <td className="py-4 pr-4">
-                        <ul className="space-y-1">
+                      <td
+                        role="cell"
+                        data-label="Domains"
+                        className={`py-4 pr-4 ${MOBILE_CELL_CLASSES}`}
+                      >
+                        <ul className="min-w-0 space-y-1">
                           {entry.domains.map((domain) => (
-                            <li key={domain}>
+                            <li key={domain} className="break-words">
                               <a
                                 href={`https://${domain}/.well-known/stellar.toml`}
                                 target="_blank"
@@ -476,16 +588,29 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                           ))}
                         </ul>
                       </td>
-                      <td className="text-secondary-text py-4 pr-4 font-mono text-xs">
-                        <span className="text-primary-text tabular-nums">{codes.length}</span>{' '}
-                        {codes.slice(0, ASSET_CODES_SHOWN).join(', ')}
-                        {extra > 0 && <span className="text-fg-muted"> +{extra} more</span>}
+                      <td
+                        role="cell"
+                        data-label="Assets"
+                        className={`text-secondary-text py-4 pr-4 font-mono text-xs ${MOBILE_CELL_CLASSES}`}
+                      >
+                        <span className="min-w-0 break-words">
+                          <span className="text-primary-text tabular-nums">{codes.length}</span>{' '}
+                          {codes.slice(0, ASSET_CODES_SHOWN).join(', ')}
+                          {extra > 0 && <span className="text-fg-muted"> +{extra} more</span>}
+                        </span>
                       </td>
-                      <td className="text-secondary-text py-4 pr-4 font-mono text-xs">
+                      <td
+                        role="cell"
+                        data-label="Rails"
+                        className={`text-secondary-text py-4 pr-4 font-mono text-xs ${MOBILE_CELL_CLASSES}`}
+                      >
                         {entry.kind === 'crypto-rails' && (entry.cryptoRails?.length ?? 0) > 0 ? (
-                          <ul className="space-y-1">
+                          <ul className="min-w-0 space-y-1">
                             {entry.cryptoRails!.map((rail) => (
-                              <li key={`${rail.sep}-${rail.transferServer}`}>
+                              <li
+                                key={`${rail.sep}-${rail.transferServer}`}
+                                className="break-words"
+                              >
                                 {describeRail(rail)}
                               </li>
                             ))}
@@ -494,7 +619,11 @@ export default async function AnchorDirectoryPage(props: PageProps) {
                           '—'
                         )}
                       </td>
-                      <td className="py-4">
+                      <td
+                        role="cell"
+                        data-label="Registered"
+                        className={`py-4 ${MOBILE_CELL_CLASSES}`}
+                      >
                         {entry.registeredAnchorId ? (
                           <Link
                             href={`/anchors/${entry.registeredAnchorId}`}

@@ -6,8 +6,11 @@ export {
   ANCHOR_HOME_DOMAINS,
   USDC_ASSET,
   registryStats,
+  anchorRole,
+  roleCounts,
+  ANCHOR_ROLE_DESCRIPTIONS,
 } from './anchors';
-export type { RegistryStats } from './anchors';
+export type { RegistryStats, AnchorRole } from './anchors';
 
 import { env } from '@/lib/env';
 export const HORIZON_URL = env.NEXT_PUBLIC_HORIZON_URL;
