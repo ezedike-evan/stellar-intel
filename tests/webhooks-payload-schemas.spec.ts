@@ -125,6 +125,14 @@ const VALID_PAYLOADS: { [K in keyof WebhookEventPayloadMap]: WebhookEventPayload
     acknowledgedAt: '2026-11-22T12:00:00.000Z',
     onChainCheck: null,
   },
+  'anchor.status_changed': {
+    anchorId: 'cowrie',
+    from: null,
+    to: 'ok',
+    uptimeBps: 9876,
+    checkedAt: '2026-12-22T00:00:00.000Z',
+    network: 'testnet',
+  },
 };
 
 /** The kinds WHK003 added, in the order they are registered. */
@@ -192,6 +200,7 @@ describe('the intent, settlement, dispute and oracle kinds (WHK003)', () => {
       // Then the refund kinds (#2124).
       'refund.opened',
       'refund.acknowledged',
+      'anchor.status_changed',
     ]);
   });
 

@@ -146,7 +146,7 @@ describe('POST /api/webhooks/subscriptions', () => {
       postReq({ url: 'https://example.com/all', events: [...WEBHOOK_EVENT_KINDS] })
     );
     expect(all.status).toBe(201);
-    expect(((await all.json()) as { events: string[] }).events).toHaveLength(14);
+    expect(((await all.json()) as { events: string[] }).events).toHaveLength(15);
     // The strings an older design used are still not kinds.
     for (const stale of ['dispute.created', 'publisher.tick']) {
       const refused = await POST(postReq({ url: 'https://example.com/hook', events: [stale] }));
