@@ -607,7 +607,29 @@ const TOML_ENDPOINT_KEYS = {
   sep38: 'ANCHOR_QUOTE_SERVER',
   sep10: 'WEB_AUTH_ENDPOINT',
   sep12: 'KYC_SERVER',
+  sep45: 'WEB_AUTH_FOR_CONTRACTS_ENDPOINT',
 };
+
+export const CAPABILITY_KEYS = ['sep6', 'sep10', 'sep12', 'sep24', 'sep31', 'sep38', 'sep45'];
+
+/** True when the toml sets `key` at the start of a line, with any value. */
+function tomlHasKey(toml, key) {
+  return new RegExp(`^\\s*${key}\\s*=`, 'im').test(toml);
+}
+
+/**
+ * Which protocols a raw stellar.toml advertises.
+ *
+ * @param {string} toml
+ * @returns {{ sep6: boolean, sep10: boolean, sep12: boolean, sep24: boolean,
+ *   sep31: boolean, sep38: boolean, sep45: boolean }}
+ */
+export function capabilitiesOf(toml) {
+  const text = typeof toml === 'string' ? toml : '';
+  return Object.fromEntries(
+    CAPABILITY_KEYS.map((sep) => [sep, tomlHasKey(text, TOML_ENDPOINT_KEYS[sep])])
+  );
+}
 
 /**
  * Pull SEP endpoint URLs out of a raw stellar.toml without a full TOML parse.
@@ -616,10 +638,19 @@ const TOML_ENDPOINT_KEYS = {
  *
  * @param {string} toml
  * @returns {{ sep6: string | null, sep24: string | null, sep31: string | null,
- *   sep38: string | null, sep10: string | null, sep12: string | null }}
+ *   sep38: string | null, sep10: string | null, sep12: string | null,
+ *   sep45: string | null }}
  */
 export function parseTomlEndpoints(toml) {
-  const out = { sep6: null, sep24: null, sep31: null, sep38: null, sep10: null, sep12: null };
+  const out = {
+    sep6: null,
+    sep24: null,
+    sep31: null,
+    sep38: null,
+    sep10: null,
+    sep12: null,
+    sep45: null,
+  };
   if (typeof toml !== 'string') return out;
   for (const [field, key] of Object.entries(TOML_ENDPOINT_KEYS)) {
     const match = new RegExp(`^\\s*${key}\\s*=\\s*["']([^"']+)["']`, 'im').exec(toml);
@@ -821,7 +852,7 @@ export async function classify(domain) {
     try {
       const { status, toml } = await attempt(url);
       if (toml == null) return { domain, reachable: false, reason: `HTTP ${status}` };
-      const has = (key) => new RegExp(`^\\s*${key}\\s*=`, 'im').test(toml);
+      const has = (key) => tomlHasKey(toml, key);
       const endpoints = parseTomlEndpoints(toml);
       const result = {
         domain,
@@ -831,6 +862,7 @@ export async function classify(domain) {
         sep38: has('ANCHOR_QUOTE_SERVER'),
         sep31: has('DIRECT_PAYMENT_SERVER'),
         currencies: parseCurrencies(toml),
+        capabilities: capabilitiesOf(toml),
         rails: {},
       };
       if (isImpersonation(domain, Object.values(endpoints))) {
@@ -962,6 +994,9 @@ async function main() {
             only24: only24.length,
             sep38: live.filter((r) => r.sep38).length,
             sep31: live.filter((r) => r.sep31).length,
+            capabilities: Object.fromEntries(
+              CAPABILITY_KEYS.map((sep) => [sep, live.filter((r) => r.capabilities?.[sep]).length])
+            ),
             ipv4Fallbacks: { ...ipv4FallbackStats },
             railFailureKinds,
             tiers: {
@@ -1008,6 +1043,7 @@ async function main() {
   line('both SEP-6 & SEP-24:', both.length);
   line('also SEP-38 quotes:', live.filter((r) => r.sep38).length);
   line('also SEP-31 payments:', live.filter((r) => r.sep31).length);
+  line('also SEP-45 sign-in:', live.filter((r) => r.capabilities?.sep45).length);
   line('misconfigured endpoints:', misconfiguredDomains.length);
   line(
     'IPv4 fallbacks (ok/tried):',
