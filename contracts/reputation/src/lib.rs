@@ -44,6 +44,8 @@ pub enum Error {
     UpgradeNotReady = 17,
     UpgradeHashMismatch = 18,
     LimitReached = 19,
+    /// `checked_at_ms` is older than the record already stored for this anchor.
+    StaleProbeSignals = 20,
 }
 
 #[contract]
@@ -415,7 +417,11 @@ impl ReputationContract {
     /// samples". `price_deviation_bps` is the quote's signed distance from the
     /// market mid, or `None` when unknown. `OutOfRange` if `uptime_bps` exceeds
     /// 10000, p50 exceeds p95, or the deviation is outside -10000..=10000, or
-    /// `status` is `Ok` while `uptime_bps` is 0.
+    /// `status` is `Ok` while `uptime_bps` is 0, or `checked_at_ms` is zero or
+    /// more than a minute ahead of the ledger; `StaleProbeSignals` if it is
+    /// older than the stored record. Contracts only see ledger time in whole
+    /// seconds (CAP-88 adds milliseconds to the header alone), so the probe
+    /// time comes from the publisher.
     #[allow(clippy::too_many_arguments)]
     pub fn publish_probe_signals(
         env: Env,
@@ -427,6 +433,7 @@ impl ReputationContract {
         drift_flag_count: u32,
         price_deviation_bps: Option<i32>,
         status: AnchorStatus,
+        checked_at_ms: u64,
     ) -> Result<(), Error> {
         probe_signals::publish(
             &env,
@@ -438,6 +445,7 @@ impl ReputationContract {
             drift_flag_count,
             price_deviation_bps,
             status,
+            checked_at_ms,
         )?;
         storage::extend_instance(&env);
         Ok(())
