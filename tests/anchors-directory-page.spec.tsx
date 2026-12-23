@@ -30,6 +30,7 @@ const MOCK_CENSUS: AnchorCensus = {
         sep38: true,
         sep10: true,
       },
+      fiat: 'fiat',
       withdrawAssets: ['ARS', 'USD'],
       depositAssets: ['ARS'],
       receiveAssets: [],
@@ -49,6 +50,7 @@ const MOCK_CENSUS: AnchorCensus = {
         sep38: false,
         sep10: true,
       },
+      fiat: 'crypto-only',
       withdrawAssets: [],
       depositAssets: ['EUR'],
       receiveAssets: ['EUR'],
@@ -94,14 +96,14 @@ describe('Anchor directory page (ANC057)', () => {
     expect(screen.getByText('2026-09-27T12:00:00.000Z')).toBeTruthy();
 
     // Check domains and links to stellar.toml
-    const anclapLink = screen.getByRole('link', { name: 'anclap.com' });
+    const anclapLink = screen.getByRole('link', { name: /^anclap\.com/ });
     expect(anclapLink.getAttribute('href')).toBe('https://anclap.com/.well-known/stellar.toml');
     expect(anclapLink.getAttribute('rel')).toBe('noopener noreferrer');
 
-    const mykoboLink = screen.getByRole('link', { name: 'mykobo.co' });
+    const mykoboLink = screen.getByRole('link', { name: /^mykobo\.co/ });
     expect(mykoboLink.getAttribute('href')).toBe('https://mykobo.co/.well-known/stellar.toml');
 
-    const exampleLink = screen.getByRole('link', { name: 'example-issuer.org' });
+    const exampleLink = screen.getByRole('link', { name: /^example-issuer\.org/ });
     expect(exampleLink.getAttribute('href')).toBe(
       'https://example-issuer.org/.well-known/stellar.toml'
     );
@@ -124,9 +126,9 @@ describe('Anchor directory page (ANC057)', () => {
     });
     render(jsx);
 
-    expect(screen.getByRole('link', { name: 'anclap.com' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'mykobo.co' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'example-issuer.org' })).toBeNull();
+    expect(screen.getByRole('link', { name: /^anclap\.com/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^mykobo\.co/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^example-issuer\.org/ })).toBeNull();
 
     const routableFilterLink = screen.getByRole('link', { name: 'Routable' });
     expect(routableFilterLink.getAttribute('aria-current')).toBe('page');
@@ -139,9 +141,9 @@ describe('Anchor directory page (ANC057)', () => {
     });
     render(jsx);
 
-    expect(screen.queryByRole('link', { name: 'anclap.com' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'mykobo.co' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'example-issuer.org' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^anclap\.com/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /^mykobo\.co/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^example-issuer\.org/ })).toBeNull();
 
     const healthOnlyFilterLink = screen.getByRole('link', { name: 'Health-only' });
     expect(healthOnlyFilterLink.getAttribute('aria-current')).toBe('page');
@@ -204,7 +206,43 @@ describe('Anchor directory page (ANC057)', () => {
     const jsx = await AnchorDirectoryPage({ census: cryptoCensus });
     render(jsx);
 
-    expect(screen.getByText('Crypto only')).toBeTruthy();
+    expect(screen.getByText('Crypto only', { ignore: 'a' })).toBeTruthy();
+  });
+
+  it('filters by cap=sep38, preserves cap on tier links, and handles empty filter matches', async () => {
+    const jsx = await AnchorDirectoryPage({
+      census: MOCK_CENSUS,
+      searchParams: { cap: 'sep38' },
+    });
+    render(jsx);
+
+    expect(screen.getByRole('link', { name: /^anclap\.com/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^mykobo\.co/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'SEP-38' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Routable' }).getAttribute('href')).toContain(
+      'cap=sep38'
+    );
+
+    cleanup();
+    const emptyJsx = await AnchorDirectoryPage({
+      census: MOCK_CENSUS,
+      searchParams: { tier: 'listed', cap: 'sep38' },
+    });
+    render(emptyJsx);
+    expect(screen.getByText(/No anchors match these filters\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Clear filters' }).getAttribute('href')).toBe(
+      '/anchors/directory'
+    );
+  });
+
+  it('treats unknown cap values as All and filters by status=unknown', async () => {
+    const jsx = await AnchorDirectoryPage({
+      census: MOCK_CENSUS,
+      searchParams: { cap: 'bogus', status: 'unknown' },
+    });
+    render(jsx);
+    expect(screen.getByRole('link', { name: /^mykobo\.co/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^example-issuer\.org/ })).toBeTruthy();
   });
 
   it('gives every census cell a data-label matching the column headers in order', async () => {
@@ -218,15 +256,26 @@ describe('Anchor directory page (ANC057)', () => {
     const headers = Array.from(table.querySelectorAll('thead th')).map((th) =>
       th.textContent?.trim()
     );
-    const allCells = Array.from(table.querySelectorAll('tbody td'));
+    const allCells = Array.from(table.querySelectorAll('tbody th, tbody td'));
     expect(allCells.length).toBeGreaterThan(0);
     for (const cell of allCells) {
       expect(cell.getAttribute('data-label')?.trim()).toBeTruthy();
     }
 
     const firstRowLabels = Array.from(
-      table.querySelectorAll('tbody tr')[0]!.querySelectorAll('td')
+      table.querySelectorAll('tbody tr')[0]!.querySelectorAll('th, td')
     ).map((td) => td.getAttribute('data-label'));
     expect(firstRowLabels).toEqual(headers);
+  });
+
+  it('filters by fiat and leaves unknown rows out of both', async () => {
+    render(await AnchorDirectoryPage({ census: MOCK_CENSUS, searchParams: { fiat: 'crypto' } }));
+
+    expect(screen.getByRole('link', { name: /^mykobo\.co/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^anclap\.com/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^example-issuer\.org/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Routable' }).getAttribute('href')).toContain(
+      'fiat=crypto'
+    );
   });
 });

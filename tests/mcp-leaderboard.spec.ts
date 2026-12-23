@@ -21,6 +21,7 @@ const fetchMock = vi.fn();
 function makeEntry(overrides: Partial<LeaderboardEntry> = {}): LeaderboardEntry {
   return {
     anchor_id: 'cowrie',
+    network: 'mainnet',
     composite: 0.85,
     fill_rate: 0.95,
     settle_p50: 45,
