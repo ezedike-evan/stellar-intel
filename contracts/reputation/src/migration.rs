@@ -1,4 +1,6 @@
-use soroban_sdk::{Address, Env, String};
+use soroban_sdk::{Address, Env, String, Vec};
+
+use crate::probe_signals::{AnchorStatus, ProbeSignals, ProbeSignalsV1};
 
 use crate::storage::{self, DataKey};
 use crate::{admin, score, Error};
@@ -83,4 +85,62 @@ pub fn migrate_all(env: &Env, caller: &Address) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// Most ids one `migrate_probe_signals` call accepts.
+pub const MAX_PROBE_MIGRATION_BATCH: u32 = 50;
+
+/// Rewrite legacy probe records in the current layout and return how many were
+/// migrated. A migrated record is never `Ok`: the old one does not say enough to
+/// vouch for an anchor. Idempotent, and a newer publish always wins. No `status`
+/// event, because a migration is not a new observation.
+pub fn migrate_probe_signals(
+    env: &Env,
+    caller: &Address,
+    anchor_ids: Vec<String>,
+) -> Result<u32, Error> {
+    admin::require_admin(env, caller)?;
+    if anchor_ids.len() > MAX_PROBE_MIGRATION_BATCH {
+        return Err(Error::LimitReached);
+    }
+
+    let mut migrated = 0;
+    for anchor_id in anchor_ids.iter() {
+        let old_key = DataKey::ProbeSignals(anchor_id.clone());
+        let new_key = DataKey::ProbeSignalsV2(anchor_id);
+        if env.storage().persistent().has(&new_key) {
+            env.storage().persistent().remove(&old_key);
+            continue;
+        }
+        let Some(old) = env
+            .storage()
+            .persistent()
+            .get::<_, ProbeSignalsV1>(&old_key)
+        else {
+            continue;
+        };
+        let record = ProbeSignals {
+            uptime_bps: old.uptime_bps,
+            p50_latency_ms: old.p50_latency_ms,
+            p95_latency_ms: old.p95_latency_ms,
+            drift_flag_count: old.drift_flag_count,
+            updated_at: old.updated_at,
+            publisher: old.publisher,
+            price_deviation_bps: None,
+            status: if old.uptime_bps == 0 {
+                AnchorStatus::Down
+            } else {
+                AnchorStatus::Degraded
+            },
+            checked_at_ms: old
+                .updated_at
+                .checked_mul(1000)
+                .ok_or(Error::ArithmeticOverflow)?,
+        };
+        env.storage().persistent().set(&new_key, &record);
+        storage::extend_persistent(env, &new_key);
+        env.storage().persistent().remove(&old_key);
+        migrated += 1;
+    }
+    Ok(migrated)
 }
