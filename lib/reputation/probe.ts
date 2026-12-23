@@ -11,6 +11,7 @@
  * probe is deterministic under test and never hits the network there.
  */
 
+import { PROBE_SCHEMA_VERSION } from '@/types/reputation';
 import { getLogger } from '@/lib/logger';
 import { resolveToml, validateTomlIntegrity, type TomlResult } from '@/lib/stellar/sep1';
 import { assertSep38Capable, getSep38Price, getSep38Prices } from '@/lib/stellar/sep38';
@@ -57,6 +58,8 @@ export interface ProbeSample {
   error?: string;
   /** Corridor ID this sample measured; present on quote-latency samples, absent on uptime samples. */
   corridor?: string;
+  /** Numeric measurement; see `ProbeLedgerRow.value`. */
+  value?: number | null;
 }
 
 /** Persistence sink for probe samples. */
@@ -1300,6 +1303,8 @@ export class DurableProbeStore implements ProbeSampleStore {
       failureType: sample.failureType ?? null,
       error: sample.error ?? null,
       probedAt: new Date(sample.at).toISOString(),
+      value: sample.value ?? null,
+      schemaVersion: PROBE_SCHEMA_VERSION,
     };
     this.pending.push(
       this.sink.recordProbeSample(row).then(

@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { PROBE_SCHEMA_VERSION } from '@/types/reputation';
 import type {
   OutcomeLogRow,
   OutcomeStatus,
@@ -52,7 +53,9 @@ const CREATE_TABLE_SQL = `
     latencyMs    REAL    NOT NULL,
     failureType  TEXT,
     error        TEXT,
-    probedAt     TEXT    NOT NULL
+    probedAt     TEXT    NOT NULL,
+    value         REAL,
+    schemaVersion INTEGER NOT NULL DEFAULT 1
   );
   CREATE INDEX IF NOT EXISTS idx_probe_samples_domain ON probe_samples (domain);
   CREATE INDEX IF NOT EXISTS idx_probe_samples_domain_corridor ON probe_samples (domain, corridor);
@@ -135,6 +138,8 @@ function fromProbeDb(r: Record<string, unknown>): ProbeLedgerRow {
     failureType: (r['failureType'] as ProbeLedgerRow['failureType']) ?? null,
     error: (r['error'] as string) ?? null,
     probedAt: String(r['probedAt']),
+    value: r['value'] == null ? null : Number(r['value']),
+    schemaVersion: r['schemaVersion'] == null ? 1 : Number(r['schemaVersion']),
   };
 }
 
@@ -146,6 +151,7 @@ export class SqliteReputationStore implements ReputationStore {
     this.db.pragma('journal_mode = WAL');
     this.db.exec(CREATE_TABLE_SQL);
     this.migrateAttestation();
+    this.migrateProbeSchema();
     this.migrateQuoteHistory();
   }
 
@@ -171,6 +177,20 @@ export class SqliteReputationStore implements ReputationStore {
    * Adds the attestation columns (migration 006) to a database file created
    * before they existed. SQLite has no ADD COLUMN IF NOT EXISTS, so check first.
    */
+  private migrateProbeSchema(): void {
+    const columns = new Set(
+      (this.db.prepare(`PRAGMA table_info(probe_samples)`).all() as Array<{ name: string }>).map(
+        (c) => c.name
+      )
+    );
+    if (!columns.has('value')) {
+      this.db.exec(`ALTER TABLE probe_samples ADD COLUMN value REAL`);
+    }
+    if (!columns.has('schemaVersion')) {
+      this.db.exec(`ALTER TABLE probe_samples ADD COLUMN schemaVersion INTEGER NOT NULL DEFAULT 1`);
+    }
+  }
+
   private migrateAttestation(): void {
     const columns = new Set(
       (this.db.prepare(`PRAGMA table_info(outcome_log)`).all() as Array<{ name: string }>).map(
@@ -269,10 +289,17 @@ export class SqliteReputationStore implements ReputationStore {
   async recordProbeSample(row: ProbeLedgerRow): Promise<void> {
     this.db
       .prepare(
-        `INSERT INTO probe_samples (domain, kind, corridor, reachable, latencyMs, failureType, error, probedAt)
-         VALUES (@domain, @kind, @corridor, @reachable, @latencyMs, @failureType, @error, @probedAt)`
+        `INSERT INTO probe_samples (domain, kind, corridor, reachable, latencyMs, failureType, error, probedAt,
+           value, schemaVersion)
+         VALUES (@domain, @kind, @corridor, @reachable, @latencyMs, @failureType, @error, @probedAt,
+                 @value, @schemaVersion)`
       )
-      .run({ ...row, reachable: row.reachable ? 1 : 0 });
+      .run({
+        ...row,
+        reachable: row.reachable ? 1 : 0,
+        value: row.value ?? null,
+        schemaVersion: row.schemaVersion ?? PROBE_SCHEMA_VERSION,
+      });
   }
 
   async queryProbeSamples(

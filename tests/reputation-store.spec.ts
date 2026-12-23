@@ -235,6 +235,33 @@ describe('SQLite upgrade in place (migration 006)', () => {
   });
 });
 
+describe('SQLite probe_samples upgrade in place (FO045)', () => {
+  it('adds the columns; a legacy row reads as version 1', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rep-fo045-'));
+    const path = join(dir, 'rep.db');
+    const legacy = new Database(path);
+    legacy.exec(`
+      CREATE TABLE probe_samples (
+        domain TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'uptime', corridor TEXT,
+        reachable INTEGER NOT NULL, latencyMs REAL NOT NULL, failureType TEXT, error TEXT,
+        probedAt TEXT NOT NULL
+      );
+      INSERT INTO probe_samples (domain, reachable, latencyMs, probedAt)
+      VALUES ('old.example', 1, 5, '2026-06-01T00:00:00.000Z');
+    `);
+    legacy.close();
+
+    const store = createReputationStore({ backend: 'sqlite', sqlitePath: path });
+    try {
+      const [old] = await store.queryProbeSamples('old.example');
+      expect(old).toMatchObject({ value: null, schemaVersion: 1 });
+    } finally {
+      await store.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('OutcomeLogRowSchema (#218)', () => {
   it('accepts a well-formed row', () => {
     expect(() => OutcomeLogRowSchema.parse(row())).not.toThrow();
@@ -264,6 +291,17 @@ describe.each(backends)('Probe ledger — %s backend', (_name, make) => {
   let store: ReputationStore;
   afterEach(async () => {
     await store?.close();
+  });
+
+  it('keeps value and stamps the schema version (FO045)', async () => {
+    store = make();
+    await store.recordProbeSample(probeRow({ domain: 'a.example', value: 12.5 }));
+    await store.recordProbeSample(probeRow({ domain: 'b.example' }));
+
+    const [a] = await store.queryProbeSamples('a.example');
+    const [b] = await store.queryProbeSamples('b.example');
+    expect(a).toMatchObject({ value: 12.5, schemaVersion: 2 });
+    expect(b).toMatchObject({ value: null, schemaVersion: 2 });
   });
 
   it('records and queries probe samples by domain', async () => {
