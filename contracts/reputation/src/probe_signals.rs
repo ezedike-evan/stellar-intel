@@ -153,6 +153,10 @@ pub fn publish(
     storage::extend_persistent(env, &key);
 
     events::probe_signals(env, publisher, &anchor_id, uptime_bps);
+    let previous_status = previous.map(|p| p.status);
+    if previous_status != Some(status) {
+        events::status_changed(env, publisher, &anchor_id, previous_status, status);
+    }
     Ok(())
 }
 

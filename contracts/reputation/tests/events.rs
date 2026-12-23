@@ -5,7 +5,7 @@ use reputation::{Error, ReputationContract, ReputationContractClient};
 use soroban_sdk::{
     symbol_short,
     testutils::{Address as _, Events, Ledger as _},
-    vec, Address, Env, IntoVal, String,
+    vec, Address, Env, IntoVal, String, Val, Vec,
 };
 
 const NOW: u64 = 1_766_000_000;
@@ -156,12 +156,8 @@ fn rejected_write_emits_no_event() {
     assert_eq!(env.events().all(), vec![&env]);
 }
 
-#[test]
-fn publish_probe_signals_emits_one_event() {
-    let env = Env::default();
-    let f = setup(&env);
-
-    f.client.publish_probe_signals(
+fn publish_status(f: &Fixture<'_>, status: AnchorStatus, checked_at_ms: u64) {
+    let _ = f.client.try_publish_probe_signals(
         &f.publisher,
         &f.anchor,
         &9800u32,
@@ -169,19 +165,76 @@ fn publish_probe_signals_emits_one_event() {
         &450u32,
         &2u32,
         &None,
-        &AnchorStatus::Degraded,
-        &NOW_MS,
+        &status,
+        &checked_at_ms,
     );
+}
+
+fn probe_event(env: &Env, f: &Fixture<'_>) -> (Address, Vec<Val>, Val) {
+    (
+        f.client.address.clone(),
+        (symbol_short!("probe"), f.anchor.clone()).into_val(env),
+        (f.publisher.clone(), 9800u32).into_val(env),
+    )
+}
+
+fn status_event(
+    env: &Env,
+    f: &Fixture<'_>,
+    previous: Option<AnchorStatus>,
+    current: AnchorStatus,
+) -> (Address, Vec<Val>, Val) {
+    (
+        f.client.address.clone(),
+        (symbol_short!("status"), f.anchor.clone()).into_val(env),
+        (f.publisher.clone(), previous, current).into_val(env),
+    )
+}
+
+#[test]
+fn publish_probe_signals_first_write_emits_probe_and_status() {
+    let env = Env::default();
+    let f = setup(&env);
+
+    publish_status(&f, AnchorStatus::Ok, NOW_MS);
 
     assert_eq!(
         env.events().all(),
         vec![
             &env,
-            (
-                f.client.address.clone(),
-                (symbol_short!("probe"), f.anchor.clone()).into_val(&env),
-                (f.publisher.clone(), 9800u32).into_val(&env),
-            )
+            probe_event(&env, &f),
+            status_event(&env, &f, None, AnchorStatus::Ok)
         ]
     );
+}
+
+#[test]
+fn an_unchanged_status_emits_only_probe_and_a_change_emits_both() {
+    let env = Env::default();
+    let f = setup(&env);
+    publish_status(&f, AnchorStatus::Ok, NOW_MS - 2);
+
+    publish_status(&f, AnchorStatus::Ok, NOW_MS - 1);
+    assert_eq!(env.events().all(), vec![&env, probe_event(&env, &f)]);
+
+    publish_status(&f, AnchorStatus::Down, NOW_MS);
+    assert_eq!(
+        env.events().all(),
+        vec![
+            &env,
+            probe_event(&env, &f),
+            status_event(&env, &f, Some(AnchorStatus::Ok), AnchorStatus::Down)
+        ]
+    );
+}
+
+#[test]
+fn a_refused_publish_emits_nothing() {
+    let env = Env::default();
+    let f = setup(&env);
+    publish_status(&f, AnchorStatus::Ok, NOW_MS);
+
+    publish_status(&f, AnchorStatus::Down, NOW_MS - 1);
+
+    assert_eq!(env.events().all(), vec![&env]);
 }
