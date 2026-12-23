@@ -16,10 +16,14 @@ import { ScorecardCard } from '@/components/offramp/ScorecardCard';
 import { QuoteGapCard } from '@/components/anchors/QuoteGapCard';
 import { PriceDeviationChart } from '@/components/anchors/PriceDeviationChart';
 import { RetiredWithdrawalNotice } from '@/components/anchors/RetiredWithdrawalNotice';
+import { AllowanceCheckBadge } from '@/components/anchors/AllowanceCheckBadge';
+import { loadAllowanceCheckView } from '@/lib/reputation/allowance-view';
 import { ExecutionSlaCard } from '@/components/anchors/ExecutionSlaCard';
 import { StatusTimeline } from '@/components/anchors/StatusTimeline';
 import { buildExecutionSlaReport } from '@/lib/reputation/execution-sla';
 import { flags } from '@/lib/flags';
+import { buildDatasetJsonLd, serializeJsonLd } from '@/lib/seo/jsonld';
+import { loadCorpusCoverage } from '@/lib/reputation/coverage';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://stellar-intel.vercel.app';
 const DEFAULT_TITLE = 'Anchor profile — Stellar Intel';
@@ -47,14 +51,6 @@ export async function generateMetadata({
       title,
       description,
       url,
-      images: [
-        {
-          url: new URL('/opengraph-image', SITE_URL).toString(),
-          width: 1200,
-          height: 630,
-          alt: 'Stellar Intel — Real-time rate comparison on Stellar',
-        },
-      ],
     },
     alternates: {
       canonical: anchor ? `/anchors/${anchor.id}` : '/anchors',
@@ -124,6 +120,7 @@ export default async function AnchorDetailPage({
   if (!anchor) notFound();
 
   const rows = await loadAnchorRows(anchor.id);
+  const allowance = await loadAllowanceCheckView(anchor.id);
   const quotes = await loadAnchorQuotes(anchor.id, recordedCorridorIds(anchor)[0]);
   const marketDeviation = summarizeMarketDeviation(quotes);
   const priceCorridor = recordedCorridorIds(anchor)[0];
@@ -200,10 +197,31 @@ export default async function AnchorDetailPage({
   // rows already loaded above, so it adds no store query.
   const slaReport = flags.executionSla ? buildExecutionSlaReport(rows, anchor.id) : null;
 
+  const coverage = await loadCorpusCoverage([anchor.id]);
+  const jsonLd = buildDatasetJsonLd({
+    url: `${SITE_URL}/anchors/${anchor.id}`,
+    name: `${anchor.name} — anchor health record`,
+    description:
+      `Public health and reputation record for ${anchor.name}, a Stellar off-ramp anchor: ` +
+      'fill rate, settlement time and slippage from on-chain settled transactions, and live quote health.',
+    temporalCoverage: coverage.temporalCoverage,
+    totalSamples: coverage.totalSamples,
+    updateFrequency: 'PT5M',
+    license: 'https://creativecommons.org/licenses/by/4.0/',
+    dateModified: new Date().toISOString(),
+    about: { name: anchor.name, url: `https://${anchor.homeDomain}` },
+  });
+
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8">
+      <script
+        type="application/ld+json"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
       <AnchorProfile data={profileData} notice={<RetiredWithdrawalNotice anchor={anchor} />} />
       <StatusTimeline days={timeline} />
+      <AllowanceCheckBadge view={allowance} />
       <ScorecardCard
         anchorId={anchor.id}
         window="30d"

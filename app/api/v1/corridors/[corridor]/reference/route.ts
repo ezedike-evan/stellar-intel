@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withV1 } from '@/lib/api/v1';
-import { referenceMidPrice } from '@/lib/fx/reference-mid';
+import { cachedReferenceMidPrice } from '@/lib/fx/reference-mid';
 import {
   getCorridorAsset,
   getCorridorById,
@@ -38,7 +38,7 @@ export async function GET(
       const fiat = getCorridorById(corridor).to;
 
       try {
-        const reference = await referenceMidPrice(
+        const reference = await cachedReferenceMidPrice(
           {
             code: asset.code,
             issuer: asset.issuer,
@@ -56,6 +56,7 @@ export async function GET(
             source: reference.source,
             detail: reference.detail,
             fetchedAt: new Date().toISOString(),
+            asOfMinute: reference.asOfMinute,
           },
           headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' },
         };

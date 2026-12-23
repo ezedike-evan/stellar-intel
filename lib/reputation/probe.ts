@@ -17,7 +17,7 @@ import { assertSep38Capable, getSep38Price, getSep38Prices } from '@/lib/stellar
 import { getSep24Info, type Sep24InfoResponse } from '@/lib/stellar/sep24';
 import { getSep31Info, sep31ReceiveAssets } from '@/lib/stellar/sep31';
 import { getCorridorById } from '@/lib/stellar/anchors';
-import { referenceMidPrice } from '@/lib/fx/reference-mid';
+import { cachedReferenceMidPrice } from '@/lib/fx/reference-mid';
 import { verifyAssetOnChain } from '@/lib/stellar/horizon';
 import {
   DEGRADE_AFTER_FAILURES,
@@ -267,17 +267,15 @@ export function averageLatencyMs(domain: string, store: ProbeSampleStore): numbe
  */
 export async function probeAllAnchors(
   store: ProbeSampleStore,
-  deps?: ProbeDeps
+  deps?: ProbeDeps,
+  anchors: readonly Anchor[] = ANCHORS
 ): Promise<Map<string, ProbeSample>> {
-  const domains = ANCHORS.map((a) => a.serviceDomain ?? a.homeDomain);
-  logger.info(
-    { event: 'probe.all.start', anchorCount: ANCHORS.length },
-    'probing all registered anchors'
-  );
+  const domains = anchors.map((a) => a.serviceDomain ?? a.homeDomain);
+  logger.info({ event: 'probe.all.start', anchorCount: anchors.length }, 'probing anchors');
   const samples = await runProbe(domains, store, deps);
   const byAnchor = new Map<string, ProbeSample>();
-  for (let i = 0; i < ANCHORS.length; i++) {
-    const anchor = ANCHORS[i];
+  for (let i = 0; i < anchors.length; i++) {
+    const anchor = anchors[i];
     const sample = samples[i];
     if (anchor && sample) {
       byAnchor.set(anchor.id, sample);
@@ -1551,7 +1549,7 @@ export interface Sep38PricesProbeDeps {
   now?: () => number;
   /**
    * Market reference for the sell asset in a corridor's payout currency, stored
-   * with each sample. Defaults to `referenceMidPrice`. Called once per anchor and
+   * with each sample. Defaults to `cachedReferenceMidPrice`. Called once per anchor and
    * corridor; a failure stores null and never skips the row.
    */
   referenceMid?: (
@@ -1584,7 +1582,7 @@ export async function probeSep38Prices(
   const fetchToml = deps?.resolveToml ?? resolveToml;
   const getPrices = deps?.getPrices ?? getSep38Prices;
   const now = deps?.now ?? Date.now;
-  const getReferenceMid = deps?.referenceMid ?? referenceMidPrice;
+  const getReferenceMid = deps?.referenceMid ?? cachedReferenceMidPrice;
 
   const rows: QuoteHistoryRow[] = [];
   for (const anchor of anchors) {
