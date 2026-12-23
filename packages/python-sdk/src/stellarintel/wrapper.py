@@ -12,8 +12,11 @@ is regenerated from public/openapi.json via `openapi-python-client generate`
 from __future__ import annotations
 
 import time
+import urllib.parse
 import uuid
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Any, TypeVar
 
 import httpx
 
@@ -24,6 +27,9 @@ from .models.intent_request import IntentRequest
 from .models.intent_request_type import IntentRequestType
 from .models.offramp_intent_response import OfframpIntentResponse
 from .types import Response, Unset
+from .v1_models import CorridorAllowance, CorridorReference
+
+_Model = TypeVar('_Model')
 
 DEFAULT_BASE_URL = "https://stellar-intel.vercel.app"
 DEFAULT_MAX_RETRIES = 3
@@ -58,6 +64,17 @@ class StellarIntelRequestError(Exception):
         super().__init__(f"Unexpected status code {status_code} with no ApiError body")
 
 
+class StellarIntelDecodeError(Exception):
+    """Raised when a successful response does not have the expected shape."""
+
+
+def _decode(build: Callable[[Any], _Model], body: Any) -> _Model:
+    try:
+        return build(body)
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        raise StellarIntelDecodeError(f"Unexpected response shape: {error!r}") from error
+
+
 @dataclass
 class OfframpIntent:
     """Input to submit_offramp_intent -- mirrors the API's IntentRequest schema."""
@@ -70,7 +87,11 @@ class OfframpIntent:
 
 
 def _sleep_before_retry(response: Response, attempt: int) -> None:
-    retry_after = response.headers.get('retry-after') if response.headers else None
+    _sleep_for_retry(response.headers, attempt)
+
+
+def _sleep_for_retry(headers: Mapping[str, str] | None, attempt: int) -> None:
+    retry_after = headers.get('retry-after') if headers else None
     if retry_after:
         try:
             time.sleep(float(retry_after))
@@ -142,6 +163,55 @@ class StellarIntelClient:
         # Unreachable: the loop above always returns or raises on its last
         # iteration (attempt == max_retries fails the retry condition).
         raise RuntimeError('submit_offramp_intent: exhausted retries without a terminal response')
+
+    def get_passing_anchors(
+        self,
+        corridor_id: str,
+        *,
+        max_staleness_seconds: int | None = None,
+        max_deviation_bps: int | None = None,
+    ) -> CorridorAllowance:
+        """Which anchors on a corridor pass the allowance check now, and why others do not."""
+        params = {"corridor": corridor_id}
+        if max_staleness_seconds is not None:
+            params["maxStalenessSeconds"] = str(max_staleness_seconds)
+        if max_deviation_bps is not None:
+            params["maxDeviationBps"] = str(max_deviation_bps)
+        return _decode(
+            CorridorAllowance.from_dict, self._get_json("/api/v1/anchors/passing", params)
+        )
+
+    def get_corridor_reference(self, corridor_id: str) -> CorridorReference:
+        """The market reference rate for a corridor."""
+        path = f"/api/v1/corridors/{urllib.parse.quote(corridor_id, safe='')}/reference"
+        return _decode(CorridorReference.from_dict, self._get_json(path))
+
+    def _get_json(self, path: str, params: dict[str, str] | None = None) -> Any:
+        for attempt in range(self.max_retries + 1):
+            response = self._client.get_httpx_client().get(path, params=params)
+            status = response.status_code
+            if status in RETRYABLE_STATUS_CODES and attempt < self.max_retries:
+                _sleep_for_retry(response.headers, attempt)
+                continue
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if 200 <= status < 300:
+                if body is None:
+                    raise StellarIntelDecodeError("Response body is not JSON")
+                return body
+            error = body.get("error") if isinstance(body, dict) else None
+            if (
+                isinstance(error, dict)
+                and isinstance(error.get("code"), str)
+                and isinstance(error.get("message"), str)
+            ):
+                raise StellarIntelApiError(
+                    ApiError(code=error["code"], message=error["message"]), status
+                )
+            raise StellarIntelRequestError(status)
+        raise RuntimeError("_get_json: exhausted retries without a terminal response")
 
     def close(self) -> None:
         self._client.get_httpx_client().close()

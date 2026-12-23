@@ -726,6 +726,9 @@ and read reputation — with zero held keys.
 | `intel.probe.coverage`    | Reports whether probe history is trustworthy yet: fleetThresholdMet, daysUntilFleetThreshold, and per-anchor continuous days.                     | ✓                   |
 | `intel.leaderboard`       | Returns anchors ranked by composite reputation score (fill rate, settlement speed, slippage).                                                     | ✓                   |
 | `intel.corridors`         | Lists every corridor Stellar Intel currently surfaces, with its id, display name, source asset, destination fiat currency, country, and anchors.  | ✓                   |
+| `intel.anchor.passes`     | Whether an anchor passes the cash-out allowance check now, with reasons.                                                                          | ✓                   |
+| `intel.anchors.passing`   | Which anchors on a corridor pass that check, and why the others do not.                                                                           | ✓                   |
+| `intel.record.contract`   | Where the on-chain health record lives and how to read it.                                                                                        | ✓                   |
 
 ### Agent-safety invariants
 
@@ -945,6 +948,7 @@ the hardening contract (see `lib/api/v1.ts`):
 - **Anchors**
   - [`GET /api/v1/anchor-health/ledger`](#get-apiv1anchor-healthledger)
   - [`GET /api/v1/anchors/census`](#get-apiv1anchorscensus)
+  - [`GET /api/v1/anchors/passing`](#get-apiv1anchorspassing)
   - [`GET /api/v1/anchors/{id}/badge.svg`](#get-apiv1anchorsidbadgesvg)
   - [`GET /api/v1/anchors/{id}/health`](#get-apiv1anchorsidhealth)
   - [`GET /api/v1/anchors/{id}/price-history`](#get-apiv1anchorsidprice-history)
@@ -1207,6 +1211,30 @@ Serves the committed anchor census (constants/anchor-census-rows.json), covering
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor census, optionally filtered by tier | `application/json` | `AnchorCensusResponse` |
 | `400` | Invalid `tier`, `fiat` or `network` value | `application/json` | `ApiError` |
+| `429` | Rate limited | `application/json` | `ApiError` |
+
+---
+
+### `GET /api/v1/anchors/passing`
+
+**Summary:** List the anchors on a corridor that pass the allowance check  
+
+Which anchors on a corridor the cash-out allowance would let an agent pay now, best priced first, and why the others are refused. Required scope: quotes:read.
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `corridor` | `query` | `string` | **Yes** | Corridor id, e.g. usdc-brl |
+| `maxStalenessSeconds` | `query` | `integer` | No | - |
+| `maxDeviationBps` | `query` | `integer` | No | - |
+
+#### Responses
+
+| Status | Description | Content-Type | Schema |
+| :--- | :--- | :--- | :--- |
+| `200` | Passing and failing anchors with reasons | `application/json` | `CorridorAllowance` |
+| `400` | Missing or unknown corridor, or a threshold out of range | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 
 ---
@@ -3251,18 +3279,38 @@ Source of truth: [`lib/graphql/typeDefs.ts`](../lib/graphql/typeDefs.ts) (schema
 [`lib/graphql/resolvers.ts`](../lib/graphql/resolvers.ts), and the route
 [`app/api/graphql/route.ts`](../app/api/graphql/route.ts).
 
+## Allowance check
+
+```graphql
+{
+  passing(corridor: "usdc-brl") {
+    passing {
+      anchorId
+    }
+    failing {
+      anchorId
+      reasons {
+        code
+        detail
+      }
+    }
+  }
+}
+```
+
 ## No forked business logic
 
 Every resolver calls the exact same `lib/` functions the REST routes call —
 none of these resources have a second implementation:
 
-| Resource | GraphQL field                   | Shared with REST via                                                                                                     |
-| -------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Anchors  | `Query.anchor`, `Query.anchors` | `lib/stellar/anchors.ts` (`getAnchorById`, `getAnchorsByCorridorId`)                                                     |
-| Health   | `Query.health`                  | `lib/stellar/anchors.ts` (degraded anchors), `lib/metrics.ts` (`getPublisherHealth`, `getMetricsSnapshot`)               |
-| Rates    | `Query.rates`                   | `lib/api/rates-resolver.ts` (`resolveCorridorRates`) — the same cache-aware resolver `GET /api/rates/[corridor]` calls   |
-| SLA      | `Query.anchorSla`               | `lib/reputation/execution-sla.ts` (`buildExecutionSlaReport`) — the same builder `GET /api/reputation/{anchor}/sla` uses |
-| Intents  | `Mutation.submitOfframpIntent`  | `lib/intent/offramp.ts` (`createOfframpIntent`) — the same routing/tx-building logic `POST /api/intent/offramp` calls    |
+| Resource  | GraphQL field                   | Shared with REST via                                                                                                     |
+| --------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Anchors   | `Query.anchor`, `Query.anchors` | `lib/stellar/anchors.ts` (`getAnchorById`, `getAnchorsByCorridorId`)                                                     |
+| Health    | `Query.health`                  | `lib/stellar/anchors.ts` (degraded anchors), `lib/metrics.ts` (`getPublisherHealth`, `getMetricsSnapshot`)               |
+| Rates     | `Query.rates`                   | `lib/api/rates-resolver.ts` (`resolveCorridorRates`) — the same cache-aware resolver `GET /api/rates/[corridor]` calls   |
+| SLA       | `Query.anchorSla`               | `lib/reputation/execution-sla.ts` (`buildExecutionSlaReport`) — the same builder `GET /api/reputation/{anchor}/sla` uses |
+| Intents   | `Mutation.submitOfframpIntent`  | `lib/intent/offramp.ts` (`createOfframpIntent`) — the same routing/tx-building logic `POST /api/intent/offramp` calls    |
+| Allowance | `Query.passing`                 | `lib/reputation/allowance.ts` (`evaluateCorridorAllowance`), the same function `intel.anchors.passing` calls             |
 
 `lib/api/rates-resolver.ts` and `lib/intent/offramp.ts` were factored out
 of the REST routes specifically so both surfaces resolve through one function
@@ -4210,7 +4258,9 @@ The entry points expose the full tool set:
 | `intel.probe.coverage`    | ✓                   | ✓              | ✓                             |
 | `intel.leaderboard`       | ✓                   | ✓              | ✓                             |
 | `intel.corridors`         | ✓                   | ✓              | ✓                             |
+| `intel.record.contract`   | ✓                   | ✓              | ✓                             |
 | `intel.anchor.passes`     | ✓                   | ✓              | ✓                             |
+| `intel.anchors.passing`   | ✓                   | ✓              | ✓                             |
 | `intel.onramp.quote`      | ✓                   | ✓              | ✓                             |
 | `intel.onramp.prepare`    | ✓                   | ✓              | ✓                             |
 
@@ -4298,6 +4348,8 @@ Every tool call on the hosted endpoint requires a specific scope. Keys and short
 | `intel.leaderboard`       | `quotes:read`   | Reputation leaderboard across anchors                                  |
 | `intel.corridors`         | `quotes:read`   | Supported corridors, assets, and active anchors                        |
 | `intel.anchor.passes`     | `quotes:read`   | Whether an anchor passes the cash-out allowance check now, and why not |
+| `intel.anchors.passing`   | `quotes:read`   | Which anchors on a corridor pass the allowance check, with reasons     |
+| `intel.record.contract`   | `quotes:read`   | Where the on-chain health record lives and how to read it              |
 | `intel.onramp.quote`      | `quotes:read`   | Indicative quotes and fees for fiat-to-crypto deposits                 |
 | `intel.onramp.prepare`    | `intents:write` | Build an unsigned on-ramp deposit intent                               |
 
@@ -4719,6 +4771,19 @@ an intent rather than assembling the tool calls itself:
 ```bash
 npm run test -- tests/mcp-offramp.spec.ts tests/mcp-e2e.spec.ts tests/mcp-http-e2e.spec.ts
 ```
+
+## Allowance check
+
+An anchor passes when its record is:
+
+- **clean**: its health status is `ok`;
+- **fresh**: checked within `maxStalenessSeconds` (default 3600);
+- **fairly priced**: its quote is within `maxDeviationBps` of market (default 500).
+
+Reason codes: `ANCHOR_UNKNOWN`, `ANCHOR_UNHEALTHY`, `RECORD_STALE`,
+`PRICE_OFF_MARKET`, `PRICE_UNKNOWN`. The verdict is computed off chain today
+(`source: "offchain"`); `intel.record.contract` says how to read the on-chain
+record.
 
 <!-- source: docs/WEBHOOKS.md -->
 

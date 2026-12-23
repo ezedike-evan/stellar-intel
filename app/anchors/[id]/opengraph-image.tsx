@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
-import { ANCHORS } from '@/constants';
+import { ANCHORS, CORRIDORS } from '@/constants';
+import { getAnchorHealth } from '@/lib/stellar/anchors';
 
 export const alt = 'Stellar Anchor Profile — Stellar Intel';
 export const size = { width: 1200, height: 630 };
@@ -12,6 +13,11 @@ const MUTED = '#7e8587';
 const ACCENT = '#63dcae';
 const BORDER = '#22262b';
 
+function corridorLabel(corridorId: string): string {
+  const corridor = CORRIDORS.find((item) => item.id === corridorId);
+  return corridor ? `${corridor.from}/${corridor.to}` : corridorId.toUpperCase().replace('-', '/');
+}
+
 export default async function AnchorDetailOpengraphImage({
   params,
 }: {
@@ -21,8 +27,14 @@ export default async function AnchorDetailOpengraphImage({
   const anchor = ANCHORS.find((item) => item.id.toLowerCase() === id.toLowerCase());
   const name = anchor ? anchor.name : id;
   const corridors = anchor?.corridors?.length
-    ? anchor.corridors.map((c) => c.toUpperCase()).join(', ')
-    : 'Stellar Corridors';
+    ? anchor.corridors.map(corridorLabel).join(', ')
+    : 'Watched for the health record';
+  const health = anchor ? getAnchorHealth(anchor.id) : undefined;
+  const status = !health
+    ? 'Not checked yet'
+    : health.lastStatus === 'fail' || health.degraded
+      ? 'Last nightly check: failing'
+      : 'Last nightly check: ok';
   const subtitle = anchor
     ? `Reliability score, corridor coverage (${corridors}), and live quote health.`
     : 'Public health record and reliability metrics for Stellar off-ramp anchors.';
@@ -63,6 +75,9 @@ export default async function AnchorDetailOpengraphImage({
           }}
         >
           {subtitle}
+        </div>
+        <div style={{ display: 'flex', fontSize: 28, color: SECONDARY, marginTop: 16 }}>
+          {status}
         </div>
       </div>
 
