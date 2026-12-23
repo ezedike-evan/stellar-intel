@@ -5397,6 +5397,22 @@ of 5.8 that is -681 bps.
   `lib/reputation/allowance.ts`): beyond it the allowance check refuses the
   anchor. With no deviation at all, it refuses with `PRICE_UNKNOWN`.
 
+**On every probe run** (`probePriceDeviation`, `lib/reputation/probe.ts`): each
+SEP-38 anchor's `/price` for 100 units is compared with the reference mid, per
+corridor, as `buy_amount / sell_amount` (`priceDeviationBps`,
+`lib/reputation/price-sanity.ts`). The signed basis points are stored in the
+`value` of a `price` probe row, and a row beyond `PRICE_DEVIATION_LIMIT_BPS`
+(500, `lib/reputation/thresholds.ts`) is recorded as a mismatch. When there is no
+reference the row has no value and is not held against the anchor. These rows do
+not change any score.
+
+**Inverted quotes** (`detectQuoteInversion`, `lib/reputation/price-sanity.ts`):
+SEP-38 `price` is sell units per buy unit, so the buy amount should be near
+`sell / price`. A quote is inverted when `buy_amount` is within 2% of
+`sell_amount x price` and more than 50% away from `sell / price`. Zeam's capture
+for 100 USDC to BRL (`price` 0.17, `buy_amount` 17, where about 588 was
+expected) is recorded as `quote inverted: ...`, even without a reference rate.
+
 **What this cannot see:** fees charged outside the quote, the difference between
 an indicative and a firm quote, and corridors with no FX source.
 
