@@ -54,7 +54,7 @@ import {
   parseCurrencyDetails,
 } from './validate-anchors.mjs';
 import { misconfiguredEndpointReason } from './lib/endpoint-sanity.mjs';
-import { isImpersonation, lookalikeOf } from './lib/impersonation.mjs';
+import { KNOWN_IMPERSONATORS, isImpersonation, lookalikeOf } from './lib/impersonation.mjs';
 import {
   extractAnchorsArray,
   parseAnchors as parseRegistryAnchors,
@@ -217,6 +217,29 @@ export function buildCensus(results, registryAnchors, generatedAt, listedAnchors
   const sources = [...new Set(rows.flatMap((r) => r.sources))].sort();
 
   return { generatedAt, sources, counts, rows };
+}
+
+/**
+ * The part of a census that is safe to serve: working anchors only. `listed`
+ * rows are mostly unverified asset issuers, many of them scams, and publishing
+ * them would read as an endorsement. Known impersonators are dropped too and
+ * counted as excluded.
+ */
+export function publishedCensus(census) {
+  const working = census.rows.filter((r) => r.tier !== 'listed');
+  const rows = working.filter((r) => !KNOWN_IMPERSONATORS.has(r.domain.toLowerCase()));
+  const count = (tier) => rows.filter((r) => r.tier === tier).length;
+  return {
+    generatedAt: census.generatedAt,
+    sources: [...new Set(rows.flatMap((r) => r.sources))].sort(),
+    counts: {
+      routable: count('routable'),
+      healthOnly: count('health-only'),
+      listed: 0,
+      excluded: census.counts.excluded + working.length - rows.length,
+    },
+    rows,
+  };
 }
 
 // Notes carried into the recheck ledger for domains that map to a known anchor
@@ -986,7 +1009,9 @@ async function main() {
     } catch (e) {
       console.warn(`[anchor-survey] warning: failed to read listed anchors: ${e.message}`);
     }
-    const census = buildCensus(results, registryAnchors, generatedAt, listedAnchors);
+    const census = publishedCensus(
+      buildCensus(results, registryAnchors, generatedAt, listedAnchors)
+    );
     writeFileSync(censusOutPath, JSON.stringify(census, null, 2) + '\n');
   }
 
