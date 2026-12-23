@@ -36,17 +36,17 @@ in the same repository.
 
 ## 2. Scope
 
-**2,607 lines of Rust across 17 modules**, one contract, **52 public
+**2,680 lines of Rust across 17 modules**, one contract, **53 public
 entrypoints**.
 
 | Module               | Lines | What it owns                                      |
 | -------------------- | ----- | ------------------------------------------------- |
-| `lib.rs`             | 636   | `#[contractimpl]` surface — all 52 entrypoints    |
+| `lib.rs`             | 649   | `#[contractimpl]` surface — all 53 entrypoints    |
 | `admin.rs`           | 123   | Admin identity, two-step transfer                 |
 | `score.rs`           | 131   | Composite score computation                       |
 | `upgrade.rs`         | 248   | WASM replacement, separate upgrade admin          |
 | `volume_savings.rs`  | 109   | Cumulative volume + savings accumulator           |
-| `migration.rs`       | 86    | v1 → v2 corridor storage migration                |
+| `migration.rs`       | 146   | v1 → v2 corridor storage migration                |
 | `publishers.rs`      | 147   | Publisher authorization set                       |
 | `storage.rs`         | 137   | `DataKey` variants, TTL handling                  |
 | `corridor_rate.rs`   | 104   | Corridor rate publish/read                        |

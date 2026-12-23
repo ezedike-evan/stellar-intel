@@ -498,6 +498,19 @@ impl ReputationContract {
         anchor_accounts::bump(&env, account);
     }
 
+    /// Admin-only. Move up to 50 legacy probe records to the current layout.
+    /// Conservative: `Down` when uptime was 0, otherwise `Degraded`, never
+    /// `Ok`, with no price deviation.
+    pub fn migrate_probe_signals_v2(
+        env: Env,
+        caller: Address,
+        anchor_ids: Vec<String>,
+    ) -> Result<u32, Error> {
+        let migrated = migration::migrate_probe_signals(&env, &caller, anchor_ids)?;
+        storage::extend_instance(&env);
+        Ok(migrated)
+    }
+
     /// Read the latest published rate for `corridor`, or `None` if unset.
     pub fn get_corridor_rate(env: Env, corridor: String) -> Option<corridor_rate::CorridorRate> {
         corridor_rate::get(&env, corridor)
