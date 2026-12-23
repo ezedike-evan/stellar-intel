@@ -200,6 +200,21 @@ export const RefundAcknowledgedPayloadSchema = z
   })
   .strict();
 
+/**
+ * The record status the publisher derives for an anchor and writes on chain. It
+ * is not the nightly stellar.toml check behind `anchor.health_status_changed`.
+ */
+export const AnchorStatusChangedPayloadSchema = z
+  .object({
+    anchorId: z.string(),
+    from: z.enum(['ok', 'degraded', 'down']).nullable(),
+    to: z.enum(['ok', 'degraded', 'down']),
+    uptimeBps: z.number().int().min(0).max(10000).nullable(),
+    checkedAt: z.iso.datetime().nullable(),
+    network: z.string(),
+  })
+  .strict();
+
 export const WEBHOOK_PAYLOAD_SCHEMAS = {
   'intent.created': IntentCreatedPayloadSchema,
   'intent.settled': IntentSettledPayloadSchema,
@@ -215,6 +230,7 @@ export const WEBHOOK_PAYLOAD_SCHEMAS = {
   'intent.slippage_breach': IntentSlippageBreachPayloadSchema,
   'refund.opened': RefundOpenedPayloadSchema,
   'refund.acknowledged': RefundAcknowledgedPayloadSchema,
+  'anchor.status_changed': AnchorStatusChangedPayloadSchema,
 } as const;
 
 export type WebhookEventKind = keyof typeof WEBHOOK_PAYLOAD_SCHEMAS;
@@ -321,5 +337,12 @@ export const WebhookEventEnvelopeSchema = z.discriminatedUnion('kind', [
     createdAt: z.iso.datetime(),
     idempotencyKey: z.string().min(1).max(200),
     payload: RefundAcknowledgedPayloadSchema,
+  }),
+  z.object({
+    id: z.string().uuid(),
+    kind: z.literal('anchor.status_changed'),
+    createdAt: z.iso.datetime(),
+    idempotencyKey: z.string().min(1).max(200),
+    payload: AnchorStatusChangedPayloadSchema,
   }),
 ]);

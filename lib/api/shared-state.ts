@@ -343,3 +343,30 @@ export async function setHealthSnapshot(json: string): Promise<void> {
     [HEALTH_SNAPSHOT_ID, json]
   );
 }
+
+/** The record statuses last notified, in the same table as the health snapshot. */
+const STATUS_SNAPSHOT_ID = 2;
+
+export async function getStatusSnapshot(): Promise<string | null> {
+  if (!hasSharedBackend()) return null;
+
+  await ensureSchema();
+  const { rows } = await getSqlExecutor().query(
+    `SELECT snapshot FROM webhook_health_snapshot WHERE id = $1`,
+    [STATUS_SNAPSHOT_ID]
+  );
+  const snapshot = rows[0]?.['snapshot'];
+  return snapshot == null ? null : String(snapshot);
+}
+
+export async function setStatusSnapshot(json: string): Promise<void> {
+  if (!hasSharedBackend()) return;
+
+  await ensureSchema();
+  await getSqlExecutor().query(
+    `INSERT INTO webhook_health_snapshot (id, snapshot)
+          VALUES ($1, $2)
+     ON CONFLICT (id) DO UPDATE SET snapshot = EXCLUDED.snapshot`,
+    [STATUS_SNAPSHOT_ID, json]
+  );
+}

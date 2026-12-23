@@ -78,6 +78,11 @@ export const EVENTS: { kind: string; description: string; emitted: boolean }[] =
     description: 'The account that signed the transfer confirmed it received the refund',
     emitted: true,
   },
+  {
+    kind: 'anchor.status_changed',
+    description: "An anchor's record status moves between ok, degraded and down",
+    emitted: true,
+  },
 ];
 
 /** How many of the kinds above a producer emits today. The banner is computed, never typed. */

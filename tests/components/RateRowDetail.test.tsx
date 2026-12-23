@@ -63,11 +63,25 @@ describe('RateRowDetail estimate recipe (#1515)', () => {
   });
 
   it('shows no recipe for a firm sep38 quote', () => {
-    renderDetail(rate({ source: 'sep38', referenceDetail: 'anything' }));
+    renderDetail(
+      rate({
+        source: 'sep38',
+        referenceDetail: 'anything',
+        expiresAt: new Date(Date.now() + 60_000),
+      })
+    );
 
     expect(screen.queryByText(HEADING)).toBeNull();
     expect(screen.queryByText(DISCLAIMER)).toBeNull();
     expect(screen.getByText('Firm quote (SEP-38)')).toBeTruthy();
+  });
+
+  it('does not call a sep38 price with no expiry a firm quote', () => {
+    renderDetail(rate({ source: 'sep38', quoteStatus: 'firm' }));
+
+    expect(screen.getByText('Indicative (SEP-38)')).toBeTruthy();
+    expect(screen.queryByText('Firm quote (SEP-38)')).toBeNull();
+    expect(screen.queryByText('Quote status')).toBeNull();
   });
 
   it('shows no recipe for an unavailable row', () => {

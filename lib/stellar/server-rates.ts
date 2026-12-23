@@ -1,5 +1,5 @@
 import type { Anchor, AnchorRate, Corridor, RateComparison, Sep1TomlData } from '@/types';
-import { isAnchorAssetEnabled } from '@/constants/anchors';
+import { anchorsRetiredOn, isAnchorAssetEnabled } from '@/constants/anchors';
 import {
   getAnchorsByCorridorId,
   getCorridorAsset,
@@ -13,6 +13,7 @@ import { getSep24Info } from './sep24';
 import { getSep6Info, Sep6AssetDisabledError } from './sep6';
 import { getFxRate } from '@/lib/fx/rates';
 import { referenceMidPrice } from '@/lib/fx/reference-mid';
+import { isOffMarket, priceDeviationBps } from '@/lib/fx/deviation';
 import { SepError, TimeoutError } from './errors';
 import { fetchReputationScores } from '@/lib/reputation/scores';
 import { flags } from '@/lib/flags';
@@ -167,7 +168,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 }
 
 /** Fetches a /price, trying each supported context until one is accepted. */
-async function fetchPriceAcrossContexts(
+export async function fetchPriceAcrossContexts(
   quoteServer: string,
   sellAsset: string,
   buyAsset: string,
@@ -195,6 +196,31 @@ async function fetchPriceAcrossContexts(
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+/** What one unit of the sold asset is worth in the payout currency. */
+function referenceRateFor(asset: CorridorAsset, pegCode: string, fiatCode: string) {
+  return pegCode && pegCode !== 'USD'
+    ? getFxRate(pegCode, fiatCode).then((price) => ({
+        price,
+        source: 'fx' as const,
+        detail: `${asset.code} pegged to ${pegCode} × open.er-api ${pegCode}→${fiatCode}`,
+      }))
+    : referenceMidPrice({ code: asset.code, issuer: asset.issuer }, fiatCode, {
+        // Keep one FX source: USDC resolves through getFxRate, as the peg path does.
+        getUsdFxRate: (fiat) => getFxRate('USD', fiat),
+      });
+}
+
+/** The market-check fields for a quoted rate; empty when there is nothing to compare. */
+function marketCheck(quotedRate: number, referenceRate: number) {
+  const marketDeviationBps = priceDeviationBps(quotedRate, referenceRate);
+  if (marketDeviationBps === null) return {};
+  return {
+    marketReferenceRate: referenceRate,
+    marketDeviationBps,
+    offMarket: isOffMarket(marketDeviationBps),
+  };
 }
 
 /**
@@ -227,16 +253,7 @@ async function indicativeRate(
       `${anchor.name} SEP-24 /info`,
       serverRatesConfig.sep24Info.retryAttempts
     ),
-    pegCode && pegCode !== 'USD'
-      ? getFxRate(pegCode, fiatCode).then((price) => ({
-          price,
-          source: 'fx' as const,
-          detail: `${asset.code} pegged to ${pegCode} × open.er-api ${pegCode}→${fiatCode}`,
-        }))
-      : referenceMidPrice({ code: asset.code, issuer: asset.issuer }, fiatCode, {
-          // Keep one FX source: USDC resolves through getFxRate, as the peg path does.
-          getUsdFxRate: (fiat) => getFxRate('USD', fiat),
-        }),
+    referenceRateFor(asset, pegCode, fiatCode),
   ]);
 
   let assetInfo = info.withdraw[asset.code];
@@ -271,6 +288,7 @@ async function indicativeRate(
     source: 'sep24-fee', // rendered as "Indicative" by QuotePill
     referenceSource: ref.source,
     referenceDetail: ref.detail,
+    ...marketCheck(effectiveRate, ref.price),
     updatedAt: new Date(),
   };
 }
@@ -313,16 +331,7 @@ async function sep6IndicativeRate(
       SEP6_INFO_TIMEOUT_MS,
       `${anchor.name} SEP-6 /info`
     ),
-    pegCode && pegCode !== 'USD'
-      ? getFxRate(pegCode, fiatCode).then((price) => ({
-          price,
-          source: 'fx' as const,
-          detail: `${asset.code} pegged to ${pegCode} × open.er-api ${pegCode}→${fiatCode}`,
-        }))
-      : referenceMidPrice({ code: asset.code, issuer: asset.issuer }, fiatCode, {
-          // Keep one FX source: USDC resolves through getFxRate, as the peg path does.
-          getUsdFxRate: (fiat) => getFxRate('USD', fiat),
-        }),
+    referenceRateFor(asset, pegCode, fiatCode),
   ]);
 
   const feeFixed = config.feeFixed;
@@ -349,6 +358,7 @@ async function sep6IndicativeRate(
     source: 'sep6-fee',
     referenceSource: ref.source,
     referenceDetail: ref.detail,
+    ...marketCheck(effectiveRate, ref.price),
     updatedAt: new Date(),
   };
 }
@@ -388,6 +398,15 @@ export async function fetchCorridorRates(
     sellAmount,
   };
 
+  // A switched-off lane is never quoted, but an empty corridor must say why.
+  for (const anchor of anchorsRetiredOn(corridorId)) {
+    errors.push({
+      anchorId: anchor.id,
+      anchorName: anchor.name,
+      reason: `Switched off: ${anchor.retiredNotice ?? 'this anchor is no longer quoted or routed'}`,
+    });
+  }
+
   await Promise.all(
     anchors.map(async (anchor) => {
       // One bad anchor must never break a corridor render. Capture identity up
@@ -415,8 +434,12 @@ export async function fetchCorridorRates(
   );
 
   let bestRateId = '';
-  if (rates.length > 0) {
-    const best = rates.reduce((a, b) => ((b.totalReceived ?? 0) > (a.totalReceived ?? 0) ? b : a));
+  // An off-market quote is probably a pricing error, so it never ranks as best.
+  const eligible = rates.filter((r) => r.offMarket !== true);
+  if (eligible.length > 0) {
+    const best = eligible.reduce((a, b) =>
+      (b.totalReceived ?? 0) > (a.totalReceived ?? 0) ? b : a
+    );
     bestRateId = best.anchorId;
   }
 
@@ -534,7 +557,17 @@ async function quoteAnchorOnCorridor(
     const feeInSellAsset =
       price.fee && price.fee.asset === sellAsset ? Number(price.fee.total) : null;
 
+    // A missing reference must never drop or fail the anchor's own quote.
+    let market: ReturnType<typeof marketCheck> = {};
+    try {
+      const ref = await referenceRateFor(asset, corridor.fromPeg, corridor.to);
+      market = marketCheck(effectiveRate, ref.price);
+    } catch {
+      /* no reference: the quote stands unchecked */
+    }
+
     rates.push({
+      ...market,
       anchorId: anchor.id,
       anchorName: anchor.name,
       corridorId,

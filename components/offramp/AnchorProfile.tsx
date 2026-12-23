@@ -1,6 +1,11 @@
+import { NetworkBadge } from '@/components/anchors/NetworkBadge';
+import type { AnchorNetwork } from '@/types';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { STELLAR_EXPERT_URL } from '@/constants';
+import { ANCHOR_ROLE_DESCRIPTIONS } from '@/constants';
+import { recordExplorerTxUrl, recordNetwork } from '@/lib/oracle/deployment';
+import type { AnchorRole } from '@/constants/anchors';
+import { AnchorRoleBadge } from '@/components/anchors/AnchorRoleBadge';
 import type { Bucket } from '@/lib/reputation/buckets';
 import type { PublicDisputeItem } from '@/lib/reputation/disputes';
 import type { AnchorRefundStats } from '@/lib/refunds/anchor-stats';
@@ -16,6 +21,7 @@ export interface AnchorProfileData {
   id: string;
   name: string;
   homeDomain: string;
+  role: AnchorRole;
   score: number | null;
   sampleSize: number;
   corridors: CorridorItem[];
@@ -23,6 +29,7 @@ export interface AnchorProfileData {
   disputes: PublicDisputeItem[];
   oracleTxId: string | null;
   refunds: AnchorRefundStats | null;
+  network?: AnchorNetwork;
 }
 
 function scoreToPercent(score: number | null): number | null {
@@ -64,6 +71,17 @@ export function AnchorProfile({
         <p className="text-xs uppercase tracking-[0.2em] text-fg-muted">Anchor Profile</p>
         <h1 className="mt-2 text-3xl font-semibold text-primary-text">{data.name}</h1>
         <p className="mt-1 text-sm text-fg-muted">{data.homeDomain}</p>
+        {data.network && (
+          <p className="mt-2">
+            <NetworkBadge network={data.network} />
+          </p>
+        )}
+        {data.role && (
+          <>
+            <AnchorRoleBadge role={data.role} className="mt-2" />
+            <p className="mt-2 text-sm text-fg-muted">{ANCHOR_ROLE_DESCRIPTIONS[data.role]}</p>
+          </>
+        )}
       </header>
 
       {notice}
@@ -92,16 +110,20 @@ export function AnchorProfile({
           {data.oracleTxId ? (
             <a
               data-testid="anchor-oracle-link"
-              href={`${STELLAR_EXPERT_URL}/tx/${data.oracleTxId}`}
+              href={recordExplorerTxUrl(data.oracleTxId)}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-3 inline-flex items-center rounded-lg border border-border bg-accent-subtle px-3 py-2 font-mono text-sm text-accent hover:bg-accent-subtle"
             >
               {data.oracleTxId.slice(0, 16)}...
+              <span className="sr-only">(opens in a new tab)</span>
             </a>
           ) : (
             <p className="mt-3 text-sm text-fg-muted">No oracle transaction yet.</p>
           )}
+          <p className="mt-3 text-sm text-fg-muted">
+            Health record published on Stellar {recordNetwork()}.
+          </p>
         </article>
       </div>
 
@@ -111,31 +133,56 @@ export function AnchorProfile({
           <span className="text-xs uppercase tracking-[0.16em] text-fg-muted">30d</span>
         </div>
         {points ? (
-          <svg
-            data-testid="anchor-history-chart"
-            viewBox="0 0 560 220"
-            role="img"
-            aria-label="Anchor history chart"
-            className="h-56 w-full text-accent"
-          >
-            <defs>
-              <linearGradient id="history-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="currentColor" stopOpacity="0.4" />
-                <stop offset="100%" stopColor="currentColor" stopOpacity="0.05" />
-              </linearGradient>
-            </defs>
-            <rect
-              x="0"
-              y="0"
-              width="560"
-              height="220"
-              rx="12"
-              fill="var(--color-fg-muted)"
-              fillOpacity="0.08"
-            />
-            <polyline fill="none" stroke="currentColor" strokeWidth="3" points={points} />
-            <polygon fill="url(#history-fill)" points={`0,200 ${points} 560,200`} opacity="0.7" />
-          </svg>
+          <>
+            <svg
+              data-testid="anchor-history-chart"
+              viewBox="0 0 560 220"
+              role="img"
+              aria-label={
+                data.history.length === 0
+                  ? 'No history yet'
+                  : `Score over the last 30 days: ${data.history.length} points, latest ${Math.round(
+                      (data.history.at(-1)?.avgScore ?? 0) * 100
+                    )}%`
+              }
+              className="h-56 w-full text-accent"
+            >
+              <defs>
+                <linearGradient id="history-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="currentColor" stopOpacity="0.4" />
+                  <stop offset="100%" stopColor="currentColor" stopOpacity="0.05" />
+                </linearGradient>
+              </defs>
+              <rect
+                x="0"
+                y="0"
+                width="560"
+                height="220"
+                rx="12"
+                fill="var(--color-fg-muted)"
+                fillOpacity="0.08"
+              />
+              <polyline fill="none" stroke="currentColor" strokeWidth="3" points={points} />
+              <polygon fill="url(#history-fill)" points={`0,200 ${points} 560,200`} opacity="0.7" />
+            </svg>
+            <table className="sr-only">
+              <caption>Score history</caption>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.history.map((bucket) => (
+                  <tr key={bucket.timestamp}>
+                    <td>{new Date(bucket.timestamp).toLocaleDateString()}</td>
+                    <td>{Math.round(bucket.avgScore * 100)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         ) : (
           <p className="text-sm text-fg-muted">No history yet for this anchor.</p>
         )}
@@ -155,7 +202,7 @@ export function AnchorProfile({
               <p className="text-xs text-fg-muted">{corridor.countryName}</p>
               <Link
                 href={`/anchors?corridor=${corridor.id}`}
-                className="mt-2 inline-block text-xs font-medium text-accent hover:underline dark:text-accent"
+                className="mt-2 inline-block text-xs font-medium text-accent hover:underline dark:text-accent focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
               >
                 View corridor leaderboard
               </Link>
@@ -212,7 +259,7 @@ export function AnchorProfile({
         )}
         <Link
           href="/disputes"
-          className="mt-4 inline-block text-xs font-medium text-accent hover:underline dark:text-accent"
+          className="mt-4 inline-block text-xs font-medium text-accent hover:underline dark:text-accent focus-visible:ring-accent focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           Full dispute log
         </Link>

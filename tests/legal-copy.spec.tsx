@@ -111,7 +111,7 @@ describe('Prose pages render markdown with PROSE_CLASSES (#968)', () => {
 
   it('renders /methodology page with PROSE_CLASSES container', async () => {
     const { default: MethodologyPage } = await import('@/app/methodology/page');
-    const { container } = render(<MethodologyPage />);
+    const { container } = render(await MethodologyPage());
     // The root layout owns the only <main>; a page must not nest a second one.
     expect(container.querySelector('main')).not.toBeInTheDocument();
     const prose = findProseContainer(container);

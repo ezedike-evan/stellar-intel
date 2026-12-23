@@ -53,7 +53,7 @@ Nobody publishes the answers. An anchor's `stellar.toml` says what it supports;
 it does not say whether that was true this morning. Stellar Intel answers the
 third question directly and the first two as the data allows.
 
-1. **The record.** <!-- fleet:start -->**11 registered anchors** across 16 corridors in 11 countries, probed every five minutes across four signals — uptime, quote availability, issuer mismatch, TOML integrity.<!-- fleet:end --> Samples accumulate; the scoring method is published in
+1. **The record.** <!-- fleet:start -->**12 registered anchors** across 14 corridors in 10 countries, probed every five minutes across four signals — uptime, quote availability, issuer mismatch, TOML integrity. The directory lists 19 routable and 9 health-only operators.<!-- fleet:end --> Samples accumulate; the scoring method is published in
    [`docs/ANCHOR_REPUTATION.md`](docs/ANCHOR_REPUTATION.md), and small samples
    are labelled as small rather than averaged into confidence they have not
    earned.
@@ -96,7 +96,7 @@ flow and the Soroban oracle wiring live in
 
 ## Getting Started
 
-**Prerequisites:** Node.js 20+, npm
+**Prerequisites:** Node.js 22+, npm
 
 ```bash
 # Clone the repository
@@ -172,6 +172,7 @@ the stack that needs the variable.
 | `METRICS_RESET_WINDOW_MS`            | No                  | Metrics rolling-window length in milliseconds (default `3600000`, one hour).                                                              |
 | `ORACLE_CONTRACT_ID`                 | Publisher           | Soroban reputation oracle contract address, required by `scripts/init-oracle-registry.ts` and the publisher.                              |
 | `STELLAR_NETWORK`                    | Publisher           | Network the publisher signs against: `mainnet` or `testnet`. No default, since it signs real transactions.                                |
+| `NEXT_PUBLIC_ORACLE_RECORD_NETWORK`  | Record reads        | Network the health record contract lives on: `testnet` (default) or `mainnet`.                                                            |
 | `PUBLISHER_SECRET`                   | Publisher           | Secret key of an account registered as a publisher on the oracle contract, required by the publisher CLI and `/api/publisher/tick`.       |
 
 [`docs/ARCHITECTURE.md` §11](docs/ARCHITECTURE.md#11-environment-variable-schema) is the

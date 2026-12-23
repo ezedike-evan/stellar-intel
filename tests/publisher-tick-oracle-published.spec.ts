@@ -5,7 +5,10 @@ const mocks = vi.hoisted(() => ({
   emitHealthChanges: vi.fn(),
   emitWebhookEvent: vi.fn(),
   runBatch: vi.fn(),
+  emitStatusChanges: vi.fn(),
 }));
+
+vi.mock('@/lib/webhooks/status-diff', () => ({ emitStatusChanges: mocks.emitStatusChanges }));
 
 vi.mock('@/lib/webhooks/health-diff', () => ({ emitHealthChanges: mocks.emitHealthChanges }));
 vi.mock('@/lib/webhooks/emit', () => ({ emitWebhookEvent: mocks.emitWebhookEvent }));
@@ -35,6 +38,7 @@ vi.mock('@/lib/reputation/probeCoverage', () => ({ loadProbeCoverageReport: vi.f
 vi.mock('@/lib/oracle/deployment', () => ({
   resolveOracleContractId: () => 'CTEST',
   TESTNET_ORACLE_CONTRACT_ID: 'CTEST',
+  recordNetwork: () => 'testnet',
 }));
 
 import { GET } from '@/app/api/publisher/tick/route';
@@ -46,6 +50,7 @@ beforeEach(() => {
   mocks.emitHealthChanges.mockReset().mockResolvedValue(0);
   mocks.emitWebhookEvent.mockReset();
   mocks.runBatch.mockReset();
+  mocks.emitStatusChanges.mockReset().mockResolvedValue(0);
 });
 
 afterEach(() => {
@@ -153,5 +158,32 @@ describe('publisher tick: oracle.published webhook (#2191)', () => {
     expect(payload.corridorRatesPublished).toBe(1);
     expect(payload.txHash).toBeNull();
     expect(opts?.idempotencyKey).toBe(`oracle.published:${payload.publishedAt}`);
+  });
+});
+
+describe('publisher tick: anchor.status_changed (#2531)', () => {
+  const signals = [{ anchorId: 'cowrie', status: 'down' }];
+  const batch = (probePayload: unknown) =>
+    mocks.runBatch.mockResolvedValue({ submitted: 0, skipped: 0, txHash: null, probePayload });
+
+  it('hands the tick’s signals and network to the status diff', async () => {
+    batch({ version: 2, signals });
+
+    expect((await GET(request())).status).toBe(200);
+    expect(mocks.emitStatusChanges).toHaveBeenCalledWith(signals, 'testnet');
+  });
+
+  it('does nothing without a probe payload', async () => {
+    batch(null);
+
+    await GET(request());
+    expect(mocks.emitStatusChanges).not.toHaveBeenCalled();
+  });
+
+  it('still returns 200 when the status diff fails', async () => {
+    batch({ version: 2, signals });
+    mocks.emitStatusChanges.mockRejectedValue(new Error('no database'));
+
+    expect((await GET(request())).status).toBe(200);
   });
 });

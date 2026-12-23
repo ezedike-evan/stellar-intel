@@ -1,6 +1,8 @@
 'use client';
 
+import { recordExplorerTxUrl } from '@/lib/oracle/deployment';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -232,9 +234,13 @@ function HealthPanel({ health, anchorName }: { health: HealthView; anchorName: s
       </dl>
 
       <p className="mt-4 border-t border-border pt-3 text-xs text-fg-muted">
-        Health is what we observed by probing {anchorName} every five minutes. Reputation — fill
-        rate, settlement time, slippage — is measured from settled transactions, and this anchor has
-        none yet. It has not performed badly; it has not been observed performing.
+        Health is what we observed by probing {anchorName} on each scheduled sweep (
+        <Link href="/methodology#probe-cadence-heading" className="underline underline-offset-4">
+          how often sweeps run
+        </Link>
+        ). Reputation — fill rate, settlement time, slippage — is measured from settled
+        transactions, and this anchor has none yet. It has not performed badly; it has not been
+        observed performing.
       </p>
     </div>
   );
@@ -384,7 +390,6 @@ function FreshnessBadge({ freshness }: { freshness: FreshnessResult | null }) {
   );
 }
 
-const STELLAR_EXPERT_TX_BASE = 'https://stellar.expert/explorer/public/tx';
 const METHODOLOGY_DOC_URL = '/methodology';
 
 function CompositeScoreBreakdown({
@@ -588,7 +593,7 @@ export function ScorecardCard({
           </p>
           {latestOracleTxHash && (
             <a
-              href={`${STELLAR_EXPERT_TX_BASE}/${latestOracleTxHash}`}
+              href={recordExplorerTxUrl(latestOracleTxHash)}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="View latest oracle transaction on stellar.expert"

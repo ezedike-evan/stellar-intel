@@ -470,3 +470,24 @@ describe('deposit availability is its own signal (#1488)', () => {
     expect(toHealthSummary(health).depositAvailabilityRate).toBe(0.5);
   });
 });
+
+describe('network tagging on AnchorHealth and HealthSummary (#2499)', () => {
+  it('defaults computeAnchorHealth to mainnet and copies testnet into toHealthSummary', () => {
+    const main = computeAnchorHealth([], {
+      anchorId: 'ngnc',
+      domain: 'ngnc.online',
+      now: NOW,
+    });
+    expect(main.network).toBe('mainnet');
+    expect(toHealthSummary(main).network).toBe('mainnet');
+
+    const test = computeAnchorHealth([], {
+      anchorId: 'testanchor',
+      domain: 'testanchor.stellar.org',
+      network: 'testnet',
+      now: NOW,
+    });
+    expect(test.network).toBe('testnet');
+    expect(toHealthSummary(test).network).toBe('testnet');
+  });
+});

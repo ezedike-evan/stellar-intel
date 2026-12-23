@@ -121,3 +121,17 @@ This package is not yet published to PyPI. `.github/workflows/publish-python-sdk
 3. Adds a `pypi` GitHub Environment (referenced by the workflow) if repo rules require one
 
 None of that is something a contributor can or should do on the maintainer's behalf, so the first release is a manual follow-up, not part of this change.
+
+## Read the allowance and the market rate
+
+```python
+from stellarintel import StellarIntelClient
+
+with StellarIntelClient() as client:
+    allowance = client.get_passing_anchors("usdc-brl", max_deviation_bps=300)
+    for verdict in allowance.failing:
+        print(verdict.anchor_id, [reason.code for reason in verdict.reasons])
+    print(client.get_corridor_reference("usdc-brl").price)
+```
+
+The response types are in `v1_models.py`, which is hand-written like `wrapper.py`.

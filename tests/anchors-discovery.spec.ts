@@ -71,24 +71,24 @@ describe('discoverAnchorsForCorridor', () => {
   it('validates the discovered corridor asset, not the anchor primary asset', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const LOOKALIKE = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
-    const ARS_ISSUER = 'GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS';
+    const ARST_ISSUER = 'GCSAZVWXZKWS4XS223M5F54H2B6XPIIXZZGP7KEAIU6YSL5HDRGCI3DG';
     vi.spyOn(StellarToml.Resolver, 'resolve').mockImplementation((domain) =>
       Promise.resolve({
         ...tomlFor(String(domain)),
-        // anclap's primary asset (ARS) is fine; its secondary asset (PEN) is an impostor.
+        // latamex's primary asset (ARST) is fine; its secondary asset (BRLT) is an impostor.
         CURRENCIES: [
-          { code: 'ARS', issuer: ARS_ISSUER },
-          { code: 'PEN', issuer: LOOKALIKE },
+          { code: 'ARST', issuer: ARST_ISSUER },
+          { code: 'BRLT', issuer: LOOKALIKE },
         ],
       } as never)
     );
 
-    await discoverAnchorsForCorridor('ars-ars');
+    await discoverAnchorsForCorridor('arst-ars');
     expect(warn).not.toHaveBeenCalled();
 
-    await discoverAnchorsForCorridor('pen-pen');
+    await discoverAnchorsForCorridor('brlt-brl');
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]?.[0]).toContain('anclap advertises a look-alike PEN issuer');
+    expect(warn.mock.calls[0]?.[0]).toContain('latamex advertises a look-alike BRLT issuer');
     expect(warn.mock.calls[0]?.[0]).toContain(LOOKALIKE);
   });
 });

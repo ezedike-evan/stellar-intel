@@ -17,6 +17,7 @@
 
 import { contract, Keypair, Networks } from '@stellar/stellar-sdk';
 import { ANCHORS } from '../constants/anchors';
+import { TESTNET_ANCHORS } from '../constants/testnet-anchors';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -61,9 +62,11 @@ async function main(): Promise<void> {
   console.log(`Network:  ${NETWORK}`);
   console.log(`Contract: ${CONTRACT_ID}`);
   console.log(`Admin:    ${adminKeypair.publicKey()}`);
-  console.log(`Anchors:  ${ANCHORS.map((a) => a.id).join(', ')}\n`);
+  const anchors = NETWORK === 'mainnet' ? ANCHORS : [...ANCHORS, ...TESTNET_ANCHORS];
+  console.log(`List:     ${NETWORK === 'mainnet' ? 'mainnet' : 'mainnet and testnet'} anchors`);
+  console.log(`Anchors:  ${anchors.map((a) => a.id).join(', ')}\n`);
 
-  for (const anchor of ANCHORS) {
+  for (const anchor of anchors) {
     process.stdout.write(`  register_anchor("${anchor.id}") … `);
     try {
       const tx = await client.register_anchor({

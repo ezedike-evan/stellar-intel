@@ -13,7 +13,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback } from 'react';
 import Link from 'next/link';
-import { ANCHORS, CORRIDORS } from '@/constants';
+import { ANCHORS, CORRIDORS, roleCounts } from '@/constants';
 import { getLiveCorridors } from '@/lib/stellar/anchors';
 import { AnchorCard } from '@/components/anchors/AnchorCard';
 import { Leaderboard } from '@/components/offramp/Leaderboard';
@@ -50,6 +50,8 @@ function AnchorsContentInner() {
   // `activeCorridor` from `Corridor | undefined` to `Corridor` for the type checker.
   if (!activeCorridor) return null;
 
+  const { watched, routable } = roleCounts(ANCHORS);
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
       <header>
@@ -59,13 +61,11 @@ function AnchorsContentInner() {
           performed on the corridors it is registered for.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-          {/* Was a green "N live anchors" pill. Nothing on this page establishes
-              that an anchor is live — that is what the probe record decides, and
-              a registered anchor with no successful probe is exactly the case
-              this product exists to surface. "Registered" is the claim the
-              registry can actually support. */}
+          {/* The registry can support watched/routable counts: watched anchors are
+              probed and recorded; routable anchors also serve at least one corridor
+              over SEP-6 or SEP-24. */}
           <p className="text-fg-muted font-mono text-xs tracking-wide">
-            {ANCHORS.length} registered
+            {watched} watched · {routable} routable
           </p>
           <Link
             href="/anchors/standings"
