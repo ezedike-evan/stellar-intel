@@ -6,7 +6,19 @@ import type { StellarNetwork } from './network';
 // publisher package's standalone tsconfig does not resolve. Mirrors
 // `types/reputation.ts` exactly; keep in sync when that type evolves.
 export type ProbeKind =
-  'uptime' | 'quote' | 'issuer-mismatch' | 'toml-integrity' | 'sep31-info' | 'deposit';
+  | 'uptime'
+  | 'quote'
+  | 'issuer-mismatch'
+  | 'toml-integrity'
+  | 'sep31-info'
+  | 'deposit'
+  | 'withdraw'
+  | 'withdraw-fee'
+  | 'sep10'
+  | 'sep45'
+  | 'tls-expiry'
+  | 'toml-content-type'
+  | 'price';
 export type ProbeFailureType =
   'dns' | 'tls' | 'http' | 'timeout' | 'mismatch' | 'integrity' | 'unknown';
 export interface ProbeLedgerRow {
@@ -18,6 +30,8 @@ export interface ProbeLedgerRow {
   failureType: ProbeFailureType | null;
   error: string | null;
   probedAt: string;
+  value?: number | null;
+  schemaVersion?: number;
 }
 
 export type QueryExecutor = (
@@ -238,7 +252,20 @@ function mapProbeRowRecord(r: Record<string, unknown>): ProbeLedgerRow {
   const error = errorRaw == null ? null : String(errorRaw);
   const probedAtRaw = r['probed_at'] ?? r['probedAt'] ?? r['ProbedAt'] ?? new Date().toISOString();
   const probedAt = String(probedAtRaw);
-  return { domain, kind, corridor, reachable, latencyMs, failureType, error, probedAt };
+  const value = r['value'] == null ? null : Number(r['value']);
+  const schemaVersion = Number(r['schema_version'] ?? r['schemaVersion'] ?? 1);
+  return {
+    domain,
+    kind,
+    corridor,
+    reachable,
+    latencyMs,
+    failureType,
+    error,
+    probedAt,
+    value,
+    schemaVersion,
+  };
 }
 
 /**
@@ -258,7 +285,8 @@ export async function fetchProbeSamples(
   let rows: Record<string, unknown>[] = [];
   try {
     const result = await executor(
-      `SELECT domain, kind, corridor, reachable, latency_ms, failure_type, error, probed_at
+      `SELECT domain, kind, corridor, reachable, latency_ms, failure_type, error, probed_at,
+              value, schema_version
          FROM probe_samples
         WHERE probed_at >= $1
         ORDER BY probed_at ASC`,

@@ -11,13 +11,14 @@
  * probe is deterministic under test and never hits the network there.
  */
 
+import { PROBE_SCHEMA_VERSION } from '@/types/reputation';
 import { getLogger } from '@/lib/logger';
 import { resolveToml, validateTomlIntegrity, type TomlResult } from '@/lib/stellar/sep1';
 import { assertSep38Capable, getSep38Price, getSep38Prices } from '@/lib/stellar/sep38';
 import { getSep24Info, type Sep24InfoResponse } from '@/lib/stellar/sep24';
 import { getSep31Info, sep31ReceiveAssets } from '@/lib/stellar/sep31';
 import { getCorridorById } from '@/lib/stellar/anchors';
-import { referenceMidPrice } from '@/lib/fx/reference-mid';
+import { cachedReferenceMidPrice } from '@/lib/fx/reference-mid';
 import { verifyAssetOnChain } from '@/lib/stellar/horizon';
 import {
   DEGRADE_AFTER_FAILURES,
@@ -57,6 +58,8 @@ export interface ProbeSample {
   error?: string;
   /** Corridor ID this sample measured; present on quote-latency samples, absent on uptime samples. */
   corridor?: string;
+  /** Numeric measurement; see `ProbeLedgerRow.value`. */
+  value?: number | null;
 }
 
 /** Persistence sink for probe samples. */
@@ -1300,6 +1303,8 @@ export class DurableProbeStore implements ProbeSampleStore {
       failureType: sample.failureType ?? null,
       error: sample.error ?? null,
       probedAt: new Date(sample.at).toISOString(),
+      value: sample.value ?? null,
+      schemaVersion: PROBE_SCHEMA_VERSION,
     };
     this.pending.push(
       this.sink.recordProbeSample(row).then(
@@ -1549,7 +1554,7 @@ export interface Sep38PricesProbeDeps {
   now?: () => number;
   /**
    * Market reference for the sell asset in a corridor's payout currency, stored
-   * with each sample. Defaults to `referenceMidPrice`. Called once per anchor and
+   * with each sample. Defaults to `cachedReferenceMidPrice`. Called once per anchor and
    * corridor; a failure stores null and never skips the row.
    */
   referenceMid?: (
@@ -1582,7 +1587,7 @@ export async function probeSep38Prices(
   const fetchToml = deps?.resolveToml ?? resolveToml;
   const getPrices = deps?.getPrices ?? getSep38Prices;
   const now = deps?.now ?? Date.now;
-  const getReferenceMid = deps?.referenceMid ?? referenceMidPrice;
+  const getReferenceMid = deps?.referenceMid ?? cachedReferenceMidPrice;
 
   const rows: QuoteHistoryRow[] = [];
   for (const anchor of anchors) {

@@ -2,7 +2,8 @@ import { NetworkBadge } from '@/components/anchors/NetworkBadge';
 import type { AnchorNetwork } from '@/types';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { STELLAR_EXPERT_URL, ANCHOR_ROLE_DESCRIPTIONS } from '@/constants';
+import { ANCHOR_ROLE_DESCRIPTIONS } from '@/constants';
+import { recordExplorerTxUrl } from '@/lib/oracle/deployment';
 import type { AnchorRole } from '@/constants/anchors';
 import { AnchorRoleBadge } from '@/components/anchors/AnchorRoleBadge';
 import type { Bucket } from '@/lib/reputation/buckets';
@@ -109,7 +110,7 @@ export function AnchorProfile({
           {data.oracleTxId ? (
             <a
               data-testid="anchor-oracle-link"
-              href={`${STELLAR_EXPERT_URL}/tx/${data.oracleTxId}`}
+              href={recordExplorerTxUrl(data.oracleTxId)}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-3 inline-flex items-center rounded-lg border border-border bg-accent-subtle px-3 py-2 font-mono text-sm text-accent hover:bg-accent-subtle"

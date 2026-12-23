@@ -1,0 +1,1403 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`OpenAPI Full Orbit routes (#2511) > resolves $ref and strips prose for GET /api/publisher/health > resolves operation for GET /api/publisher/health 1`] = `
+{
+  "description": "",
+  "responses": {
+    "200": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "lastBatchSize": {
+                "type": [
+                  "number",
+                  "null",
+                ],
+              },
+              "lastError": {
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "lastRun": {
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "staleSinceMs": {
+                "type": [
+                  "number",
+                  "null",
+                ],
+              },
+            },
+            "required": [
+              "lastRun",
+              "lastBatchSize",
+              "lastError",
+              "staleSinceMs",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "429": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "code": {
+                "description": "",
+                "type": "string",
+              },
+              "message": {
+                "description": "",
+                "type": "string",
+              },
+              "retryAfter": {
+                "description": "",
+                "type": "number",
+              },
+            },
+            "required": [
+              "code",
+              "message",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+  },
+  "summary": "",
+  "tags": [
+    "System",
+  ],
+}
+`;
+
+exports[`OpenAPI Full Orbit routes (#2511) > resolves $ref and strips prose for GET /api/v1/anchor-health/ledger > resolves operation for GET /api/v1/anchor-health/ledger 1`] = `
+{
+  "description": "",
+  "parameters": [
+    {
+      "description": "",
+      "in": "query",
+      "name": "date",
+      "required": false,
+      "schema": {
+        "description": "",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": "string",
+      },
+    },
+    {
+      "description": "",
+      "in": "query",
+      "name": "network",
+      "required": false,
+      "schema": {
+        "description": "",
+        "enum": [
+          "mainnet",
+          "testnet",
+        ],
+        "type": "string",
+      },
+    },
+  ],
+  "responses": {
+    "200": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "commit": {
+                "description": "",
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "ledger": {
+                "description": "",
+                "properties": {
+                  "anchors": {
+                    "additionalProperties": {
+                      "properties": {
+                        "consecutiveFailures": {
+                          "type": "number",
+                        },
+                        "degraded": {
+                          "type": "boolean",
+                        },
+                        "lastCheckedAt": {
+                          "type": [
+                            "string",
+                            "null",
+                          ],
+                        },
+                        "lastError": {
+                          "type": [
+                            "string",
+                            "null",
+                          ],
+                        },
+                        "lastStatus": {
+                          "type": "string",
+                        },
+                        "switchedOff": {
+                          "description": "",
+                          "type": "boolean",
+                        },
+                      },
+                      "required": [
+                        "consecutiveFailures",
+                        "degraded",
+                        "lastCheckedAt",
+                        "lastStatus",
+                        "lastError",
+                      ],
+                      "type": "object",
+                    },
+                    "description": "",
+                    "type": "object",
+                  },
+                  "thresholdNights": {
+                    "description": "",
+                    "type": "number",
+                  },
+                  "updatedAt": {
+                    "description": "",
+                    "type": [
+                      "string",
+                      "null",
+                    ],
+                  },
+                },
+                "required": [
+                  "thresholdNights",
+                  "updatedAt",
+                  "anchors",
+                ],
+                "type": "object",
+              },
+              "network": {
+                "description": "",
+                "enum": [
+                  "mainnet",
+                  "testnet",
+                ],
+                "type": "string",
+              },
+              "requestedDate": {
+                "description": "",
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "source": {
+                "description": "",
+                "enum": [
+                  "committed",
+                  "git-history",
+                ],
+                "type": "string",
+              },
+              "version": {
+                "description": "",
+                "type": "string",
+              },
+            },
+            "required": [
+              "network",
+              "version",
+              "requestedDate",
+              "source",
+              "commit",
+              "ledger",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "400": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "code": {
+                "description": "",
+                "type": "string",
+              },
+              "message": {
+                "description": "",
+                "type": "string",
+              },
+              "retryAfter": {
+                "description": "",
+                "type": "number",
+              },
+            },
+            "required": [
+              "code",
+              "message",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "404": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+    "429": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+    "502": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+  },
+  "security": [
+    {},
+    {
+      "callerKey": [],
+    },
+  ],
+  "summary": "",
+  "tags": [
+    "Anchors",
+  ],
+}
+`;
+
+exports[`OpenAPI Full Orbit routes (#2511) > resolves $ref and strips prose for GET /api/v1/anchors/{id}/health > resolves operation for GET /api/v1/anchors/{id}/health 1`] = `
+{
+  "description": "",
+  "parameters": [
+    {
+      "description": "",
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+        "description": "",
+        "minLength": 1,
+        "type": "string",
+      },
+    },
+    {
+      "description": "",
+      "in": "query",
+      "name": "network",
+      "required": false,
+      "schema": {
+        "description": "",
+        "enum": [
+          "mainnet",
+          "testnet",
+        ],
+        "type": "string",
+      },
+    },
+  ],
+  "responses": {
+    "200": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "anchorId": {
+                "description": "",
+                "type": "string",
+              },
+              "consecutiveFailures": {
+                "description": "",
+                "type": "number",
+              },
+              "degraded": {
+                "description": "",
+                "type": "boolean",
+              },
+              "lastCheckedAt": {
+                "description": "",
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "lastError": {
+                "description": "",
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "network": {
+                "description": "",
+                "enum": [
+                  "mainnet",
+                  "testnet",
+                ],
+                "type": "string",
+              },
+              "stale": {
+                "description": "",
+                "type": "boolean",
+              },
+              "status": {
+                "description": "",
+                "enum": [
+                  "ok",
+                  "fail",
+                  "unknown",
+                  "stale",
+                ],
+                "type": "string",
+              },
+              "switchedOff": {
+                "description": "",
+                "type": "boolean",
+              },
+            },
+            "required": [
+              "anchorId",
+              "network",
+              "status",
+              "consecutiveFailures",
+              "degraded",
+              "lastCheckedAt",
+              "lastError",
+              "stale",
+              "switchedOff",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "400": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "code": {
+                "description": "",
+                "type": "string",
+              },
+              "message": {
+                "description": "",
+                "type": "string",
+              },
+              "retryAfter": {
+                "description": "",
+                "type": "number",
+              },
+            },
+            "required": [
+              "code",
+              "message",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "404": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+    "429": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "error": {
+                "type": "string",
+              },
+              "retryAfter": {
+                "type": "number",
+              },
+            },
+            "required": [
+              "error",
+              "retryAfter",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+  },
+  "security": [
+    {},
+    {
+      "callerKey": [],
+    },
+  ],
+  "summary": "",
+  "tags": [
+    "Anchors",
+  ],
+}
+`;
+
+exports[`OpenAPI Full Orbit routes (#2511) > resolves $ref and strips prose for GET /api/v1/anchors/{id}/price-history > resolves operation for GET /api/v1/anchors/{id}/price-history 1`] = `
+{
+  "description": "",
+  "parameters": [
+    {
+      "description": "",
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+        "description": "",
+        "minLength": 1,
+        "type": "string",
+      },
+    },
+    {
+      "description": "",
+      "in": "query",
+      "name": "corridor",
+      "required": false,
+      "schema": {
+        "description": "",
+        "type": "string",
+      },
+    },
+    {
+      "description": "",
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+        "description": "",
+        "example": 7,
+        "maximum": 90,
+        "minimum": 1,
+        "type": "integer",
+      },
+    },
+  ],
+  "responses": {
+    "200": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "anchorId": {
+                "type": "string",
+              },
+              "corridor": {
+                "type": "string",
+              },
+              "points": {
+                "items": {
+                  "properties": {
+                    "deviationBps": {
+                      "description": "",
+                      "type": [
+                        "number",
+                        "null",
+                      ],
+                    },
+                    "observedAt": {
+                      "type": "string",
+                    },
+                    "price": {
+                      "type": "string",
+                    },
+                    "referenceMid": {
+                      "description": "",
+                      "type": [
+                        "string",
+                        "null",
+                      ],
+                    },
+                    "source": {
+                      "type": "string",
+                    },
+                    "totalPrice": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "observedAt",
+                    "price",
+                    "totalPrice",
+                    "source",
+                    "referenceMid",
+                    "deviationBps",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "anchorId",
+              "corridor",
+              "points",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "400": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "code": {
+                "description": "",
+                "type": "string",
+              },
+              "message": {
+                "description": "",
+                "type": "string",
+              },
+              "retryAfter": {
+                "description": "",
+                "type": "number",
+              },
+            },
+            "required": [
+              "code",
+              "message",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "404": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+    "429": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+    "503": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+  },
+  "security": [
+    {},
+    {
+      "callerKey": [],
+    },
+  ],
+  "summary": "",
+  "tags": [
+    "Anchors",
+  ],
+}
+`;
+
+exports[`OpenAPI Full Orbit routes (#2511) > resolves $ref and strips prose for GET /api/v1/anchors/census > resolves operation for GET /api/v1/anchors/census 1`] = `
+{
+  "description": "",
+  "parameters": [
+    {
+      "description": "",
+      "in": "query",
+      "name": "tier",
+      "required": false,
+      "schema": {
+        "description": "",
+        "enum": [
+          "routable",
+          "health-only",
+          "listed",
+        ],
+        "type": "string",
+      },
+    },
+    {
+      "description": "",
+      "in": "query",
+      "name": "fiat",
+      "required": false,
+      "schema": {
+        "description": "",
+        "enum": [
+          "fiat",
+          "crypto-only",
+          "unknown",
+        ],
+        "type": "string",
+      },
+    },
+    {
+      "description": "",
+      "in": "query",
+      "name": "network",
+      "required": false,
+      "schema": {
+        "description": "",
+        "enum": [
+          "mainnet",
+          "testnet",
+        ],
+        "type": "string",
+      },
+    },
+  ],
+  "responses": {
+    "200": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "counts": {
+                "properties": {
+                  "excluded": {
+                    "type": "number",
+                  },
+                  "healthOnly": {
+                    "type": "number",
+                  },
+                  "listed": {
+                    "type": "number",
+                  },
+                  "routable": {
+                    "type": "number",
+                  },
+                },
+                "required": [
+                  "routable",
+                  "healthOnly",
+                  "listed",
+                  "excluded",
+                ],
+                "type": "object",
+              },
+              "generatedAt": {
+                "type": [
+                  "string",
+                  "null",
+                ],
+              },
+              "network": {
+                "description": "",
+                "enum": [
+                  "mainnet",
+                  "testnet",
+                ],
+                "type": "string",
+              },
+              "rows": {
+                "items": {
+                  "properties": {
+                    "capabilities": {
+                      "description": "",
+                      "properties": {
+                        "sep10": {
+                          "type": "boolean",
+                        },
+                        "sep12": {
+                          "type": "boolean",
+                        },
+                        "sep24": {
+                          "type": "boolean",
+                        },
+                        "sep31": {
+                          "type": "boolean",
+                        },
+                        "sep38": {
+                          "type": "boolean",
+                        },
+                        "sep45": {
+                          "type": "boolean",
+                        },
+                        "sep6": {
+                          "type": "boolean",
+                        },
+                      },
+                      "required": [
+                        "sep6",
+                        "sep10",
+                        "sep12",
+                        "sep24",
+                        "sep31",
+                        "sep38",
+                        "sep45",
+                      ],
+                      "type": [
+                        "object",
+                        "null",
+                      ],
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                    },
+                    "depositAssets": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                    "domain": {
+                      "type": "string",
+                    },
+                    "fiat": {
+                      "enum": [
+                        "fiat",
+                        "crypto-only",
+                        "unknown",
+                      ],
+                      "type": "string",
+                    },
+                    "fiatAssets": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                    "listedAnchorId": {
+                      "type": [
+                        "string",
+                        "null",
+                      ],
+                    },
+                    "listedKind": {
+                      "enum": [
+                        "issuer",
+                        "crypto-rails",
+                        null,
+                      ],
+                      "type": [
+                        "string",
+                        "null",
+                      ],
+                    },
+                    "network": {
+                      "description": "",
+                      "enum": [
+                        "mainnet",
+                        "testnet",
+                      ],
+                      "type": "string",
+                    },
+                    "receiveAssets": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                    "registeredAnchorId": {
+                      "description": "",
+                      "type": [
+                        "string",
+                        "null",
+                      ],
+                    },
+                    "seps": {
+                      "properties": {
+                        "sep10": {
+                          "type": "boolean",
+                        },
+                        "sep24": {
+                          "type": "boolean",
+                        },
+                        "sep31": {
+                          "type": "boolean",
+                        },
+                        "sep38": {
+                          "type": "boolean",
+                        },
+                        "sep6": {
+                          "type": "boolean",
+                        },
+                      },
+                      "required": [
+                        "sep6",
+                        "sep24",
+                        "sep31",
+                        "sep38",
+                        "sep10",
+                      ],
+                      "type": "object",
+                    },
+                    "sources": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                    "tier": {
+                      "enum": [
+                        "routable",
+                        "health-only",
+                        "listed",
+                      ],
+                      "type": "string",
+                    },
+                    "withdrawAssets": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "domain",
+                    "network",
+                    "tier",
+                    "seps",
+                    "withdrawAssets",
+                    "depositAssets",
+                    "receiveAssets",
+                    "sources",
+                    "registeredAnchorId",
+                    "listedAnchorId",
+                    "listedKind",
+                    "capabilities",
+                    "fiat",
+                    "fiatAssets",
+                    "checkedAt",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+            },
+            "required": [
+              "generatedAt",
+              "network",
+              "counts",
+              "rows",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "400": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "code": {
+                "description": "",
+                "type": "string",
+              },
+              "message": {
+                "description": "",
+                "type": "string",
+              },
+              "retryAfter": {
+                "description": "",
+                "type": "number",
+              },
+            },
+            "required": [
+              "code",
+              "message",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "429": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+  },
+  "security": [
+    {},
+    {
+      "callerKey": [],
+    },
+  ],
+  "summary": "",
+  "tags": [
+    "Anchors",
+  ],
+}
+`;
+
+exports[`OpenAPI Full Orbit routes (#2511) > resolves $ref and strips prose for GET /api/v1/anchors/passing > resolves operation for GET /api/v1/anchors/passing 1`] = `
+{
+  "description": "",
+  "parameters": [
+    {
+      "description": "",
+      "in": "query",
+      "name": "corridor",
+      "required": true,
+      "schema": {
+        "description": "",
+        "type": "string",
+      },
+    },
+    {
+      "in": "query",
+      "name": "maxStalenessSeconds",
+      "required": false,
+      "schema": {
+        "maximum": 604800,
+        "minimum": 60,
+        "type": "integer",
+      },
+    },
+    {
+      "in": "query",
+      "name": "maxDeviationBps",
+      "required": false,
+      "schema": {
+        "maximum": 10000,
+        "minimum": 0,
+        "type": "integer",
+      },
+    },
+  ],
+  "responses": {
+    "200": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "corridor": {
+                "type": "string",
+              },
+              "evaluatedAt": {
+                "type": "string",
+              },
+              "failing": {
+                "items": {
+                  "$ref": "#/components/schemas/AllowanceVerdict",
+                },
+                "type": "array",
+              },
+              "passing": {
+                "items": {
+                  "properties": {
+                    "anchorId": {
+                      "type": "string",
+                    },
+                    "checks": {
+                      "properties": {
+                        "clean": {
+                          "type": "boolean",
+                        },
+                        "fairlyPriced": {
+                          "type": "boolean",
+                        },
+                        "fresh": {
+                          "type": "boolean",
+                        },
+                      },
+                      "required": [
+                        "clean",
+                        "fresh",
+                        "fairlyPriced",
+                      ],
+                      "type": "object",
+                    },
+                    "evaluatedAt": {
+                      "type": "string",
+                    },
+                    "passes": {
+                      "description": "",
+                      "type": "boolean",
+                    },
+                    "reasons": {
+                      "items": {
+                        "properties": {
+                          "code": {
+                            "description": "",
+                            "enum": [
+                              "ANCHOR_UNKNOWN",
+                              "ANCHOR_UNHEALTHY",
+                              "RECORD_STALE",
+                              "PRICE_OFF_MARKET",
+                              "PRICE_UNKNOWN",
+                            ],
+                            "type": "string",
+                          },
+                          "detail": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "code",
+                          "detail",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "record": {
+                      "properties": {
+                        "anchorId": {
+                          "type": "string",
+                        },
+                        "checkedAt": {
+                          "type": [
+                            "string",
+                            "null",
+                          ],
+                        },
+                        "priceCorridor": {
+                          "type": [
+                            "string",
+                            "null",
+                          ],
+                        },
+                        "priceDeviationBps": {
+                          "type": [
+                            "number",
+                            "null",
+                          ],
+                        },
+                        "status": {
+                          "enum": [
+                            "ok",
+                            "degraded",
+                            "down",
+                            "unknown",
+                          ],
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "anchorId",
+                        "status",
+                        "checkedAt",
+                        "priceDeviationBps",
+                        "priceCorridor",
+                      ],
+                      "type": [
+                        "object",
+                        "null",
+                      ],
+                    },
+                    "source": {
+                      "description": "",
+                      "enum": [
+                        "offchain",
+                      ],
+                      "type": "string",
+                    },
+                    "thresholds": {
+                      "properties": {
+                        "maxDeviationBps": {
+                          "type": "number",
+                        },
+                        "maxStalenessSeconds": {
+                          "type": "number",
+                        },
+                      },
+                      "required": [
+                        "maxStalenessSeconds",
+                        "maxDeviationBps",
+                      ],
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "anchorId",
+                    "passes",
+                    "reasons",
+                    "checks",
+                    "record",
+                    "thresholds",
+                    "evaluatedAt",
+                    "source",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
+              "thresholds": {
+                "properties": {
+                  "maxDeviationBps": {
+                    "type": "number",
+                  },
+                  "maxStalenessSeconds": {
+                    "type": "number",
+                  },
+                },
+                "required": [
+                  "maxStalenessSeconds",
+                  "maxDeviationBps",
+                ],
+                "type": "object",
+              },
+            },
+            "required": [
+              "corridor",
+              "evaluatedAt",
+              "thresholds",
+              "passing",
+              "failing",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "400": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "code": {
+                "description": "",
+                "type": "string",
+              },
+              "message": {
+                "description": "",
+                "type": "string",
+              },
+              "retryAfter": {
+                "description": "",
+                "type": "number",
+              },
+            },
+            "required": [
+              "code",
+              "message",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "429": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+  },
+  "security": [
+    {},
+    {
+      "callerKey": [],
+    },
+  ],
+  "summary": "",
+  "tags": [
+    "Anchors",
+  ],
+}
+`;
+
+exports[`OpenAPI Full Orbit routes (#2511) > resolves $ref and strips prose for GET /api/v1/corridors/{corridor}/reference > resolves operation for GET /api/v1/corridors/{corridor}/reference 1`] = `
+{
+  "description": "",
+  "parameters": [
+    {
+      "description": "",
+      "in": "path",
+      "name": "corridor",
+      "required": true,
+      "schema": {
+        "description": "",
+        "minLength": 1,
+        "type": "string",
+      },
+    },
+  ],
+  "responses": {
+    "200": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "asOfMinute": {
+                "description": "",
+                "type": "string",
+              },
+              "corridor": {
+                "description": "",
+                "type": "string",
+              },
+              "detail": {
+                "description": "",
+                "type": "string",
+              },
+              "fetchedAt": {
+                "description": "",
+                "type": "string",
+              },
+              "fiat": {
+                "description": "",
+                "type": "string",
+              },
+              "price": {
+                "description": "",
+                "type": "number",
+              },
+              "sellAsset": {
+                "description": "",
+                "type": "string",
+              },
+              "source": {
+                "description": "",
+                "enum": [
+                  "fx",
+                  "sdex+fx",
+                ],
+                "type": "string",
+              },
+            },
+            "required": [
+              "corridor",
+              "sellAsset",
+              "fiat",
+              "price",
+              "source",
+              "detail",
+              "fetchedAt",
+              "asOfMinute",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "400": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "code": {
+                "description": "",
+                "type": "string",
+              },
+              "message": {
+                "description": "",
+                "type": "string",
+              },
+              "retryAfter": {
+                "description": "",
+                "type": "number",
+              },
+            },
+            "required": [
+              "code",
+              "message",
+            ],
+            "type": "object",
+          },
+        },
+      },
+      "description": "",
+    },
+    "429": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+    "502": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/ApiError",
+          },
+        },
+      },
+      "description": "",
+    },
+  },
+  "security": [
+    {},
+    {
+      "callerKey": [],
+    },
+  ],
+  "summary": "",
+  "tags": [
+    "Rates",
+  ],
+}
+`;

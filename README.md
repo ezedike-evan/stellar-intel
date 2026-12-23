@@ -172,6 +172,7 @@ the stack that needs the variable.
 | `METRICS_RESET_WINDOW_MS`            | No                  | Metrics rolling-window length in milliseconds (default `3600000`, one hour).                                                              |
 | `ORACLE_CONTRACT_ID`                 | Publisher           | Soroban reputation oracle contract address, required by `scripts/init-oracle-registry.ts` and the publisher.                              |
 | `STELLAR_NETWORK`                    | Publisher           | Network the publisher signs against: `mainnet` or `testnet`. No default, since it signs real transactions.                                |
+| `NEXT_PUBLIC_ORACLE_RECORD_NETWORK`  | Record reads        | Network the health record contract lives on: `testnet` (default) or `mainnet`.                                                            |
 | `PUBLISHER_SECRET`                   | Publisher           | Secret key of an account registered as a publisher on the oracle contract, required by the publisher CLI and `/api/publisher/tick`.       |
 
 [`docs/ARCHITECTURE.md` §11](docs/ARCHITECTURE.md#11-environment-variable-schema) is the

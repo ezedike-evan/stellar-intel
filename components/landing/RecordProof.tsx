@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { tryGetReputationStore } from '@/lib/reputation/store';
+import { cadenceParts, tryLoadProbeCadence } from '@/lib/reputation/cadence';
 import { loadProbeCoverageReport } from '@/lib/reputation/probeCoverage';
 
 /**
@@ -48,8 +49,15 @@ export async function RecordProof() {
       label: 'observed, of ' + report.anchors.length + ' registered',
     },
     { value: '4', unit: 'signals', label: 'uptime · quote · issuer · toml' },
-    { value: '5', unit: 'minutes', label: 'between probes' },
   ];
+
+  const cadence = await tryLoadProbeCadence();
+  if (typeof cadence?.medianIntervalMs === 'number') {
+    figures.push({
+      ...cadenceParts(cadence.medianIntervalMs),
+      label: 'median between sweeps, last 7 days',
+    });
+  }
 
   return (
     <section aria-labelledby="record-proof-heading" className="border-border border-t pt-8">

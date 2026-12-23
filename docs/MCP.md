@@ -22,7 +22,9 @@ The entry points expose the full tool set:
 | `intel.probe.coverage`    | ✓                   | ✓              | ✓                             |
 | `intel.leaderboard`       | ✓                   | ✓              | ✓                             |
 | `intel.corridors`         | ✓                   | ✓              | ✓                             |
+| `intel.record.contract`   | ✓                   | ✓              | ✓                             |
 | `intel.anchor.passes`     | ✓                   | ✓              | ✓                             |
+| `intel.anchors.passing`   | ✓                   | ✓              | ✓                             |
 | `intel.onramp.quote`      | ✓                   | ✓              | ✓                             |
 | `intel.onramp.prepare`    | ✓                   | ✓              | ✓                             |
 
@@ -110,6 +112,8 @@ Every tool call on the hosted endpoint requires a specific scope. Keys and short
 | `intel.leaderboard`       | `quotes:read`   | Reputation leaderboard across anchors                                  |
 | `intel.corridors`         | `quotes:read`   | Supported corridors, assets, and active anchors                        |
 | `intel.anchor.passes`     | `quotes:read`   | Whether an anchor passes the cash-out allowance check now, and why not |
+| `intel.anchors.passing`   | `quotes:read`   | Which anchors on a corridor pass the allowance check, with reasons     |
+| `intel.record.contract`   | `quotes:read`   | Where the on-chain health record lives and how to read it              |
 | `intel.onramp.quote`      | `quotes:read`   | Indicative quotes and fees for fiat-to-crypto deposits                 |
 | `intel.onramp.prepare`    | `intents:write` | Build an unsigned on-ramp deposit intent                               |
 
@@ -531,3 +535,16 @@ an intent rather than assembling the tool calls itself:
 ```bash
 npm run test -- tests/mcp-offramp.spec.ts tests/mcp-e2e.spec.ts tests/mcp-http-e2e.spec.ts
 ```
+
+## Allowance check
+
+An anchor passes when its record is:
+
+- **clean**: its health status is `ok`;
+- **fresh**: checked within `maxStalenessSeconds` (default 3600);
+- **fairly priced**: its quote is within `maxDeviationBps` of market (default 500).
+
+Reason codes: `ANCHOR_UNKNOWN`, `ANCHOR_UNHEALTHY`, `RECORD_STALE`,
+`PRICE_OFF_MARKET`, `PRICE_UNKNOWN`. The verdict is computed off chain today
+(`source: "offchain"`); `intel.record.contract` says how to read the on-chain
+record.

@@ -59,6 +59,14 @@ export const SIGNAL_BY_PROBE_KIND: Record<ProbeKind, HealthSignalKey | null> = {
   'toml-integrity': 'tomlIntegrity',
   'sep31-info': null,
   deposit: 'depositAvailability',
+  // Reported in the ledger, never scored. #2432 (FO035) maps `withdraw` to its own reported signal.
+  withdraw: null,
+  'withdraw-fee': null,
+  sep10: null,
+  sep45: null,
+  'tls-expiry': null,
+  'toml-content-type': null,
+  price: null,
 };
 
 /**

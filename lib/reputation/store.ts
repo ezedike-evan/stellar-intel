@@ -6,6 +6,7 @@ import type {
   ProbeLedgerRow,
   QuoteHistoryRow,
 } from '@/types/reputation';
+import { PROBE_SCHEMA_VERSION } from '@/types/reputation';
 import { QuoteHistoryRowSchema } from './schema';
 import { SqliteReputationStore } from './sqlite';
 import { PostgresReputationStore, type SqlExecutor } from './postgres';
@@ -185,7 +186,11 @@ export class InMemoryReputationStore implements ReputationStore {
   }
 
   async recordProbeSample(row: ProbeLedgerRow): Promise<void> {
-    this.probeSamples.push({ ...row });
+    this.probeSamples.push({
+      ...row,
+      value: row.value ?? null,
+      schemaVersion: row.schemaVersion ?? PROBE_SCHEMA_VERSION,
+    });
   }
 
   async queryProbeSamples(domain?: string, filter?: ProbeSampleQuery): Promise<ProbeLedgerRow[]> {
