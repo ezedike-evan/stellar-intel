@@ -7,7 +7,7 @@ exports[`HomePage > matches snapshot 1`] = `
   <script
     type="application/ld+json"
   >
-    {"@context":"https://schema.org","@type":"FinancialProduct","name":"Stellar Intel","description":"A public health and reputation record for Stellar off-ramp anchors. Every registered anchor is probed every five minutes across four signals, with the scoring method published.","url":"https://stellar-intel.vercel.app","applicationCategory":"FinanceApplication"}
+    {"@context":"https://schema.org","@type":"FinancialProduct","name":"Stellar Intel","description":"A public health and reputation record for Stellar off-ramp anchors. Every registered anchor is probed on a recurring schedule across four signals, with the measured cadence and the scoring method published.","url":"https://stellar-intel.vercel.app","applicationCategory":"FinanceApplication"}
   </script>
   <section
     aria-labelledby="hero-heading"
@@ -23,7 +23,8 @@ exports[`HomePage > matches snapshot 1`] = `
           aria-hidden="true"
           class="bg-control-border inline-block h-px w-6"
         />
-        probed every 5 minutes · 4 signals
+        probed on a schedule
+         · 4 signals
       </p>
       <h1
         class="type-display"
@@ -45,7 +46,7 @@ exports[`HomePage > matches snapshot 1`] = `
       >
         A directory records what an anchor declares about itself, and stays correct until that anchor's deployment changes without the listing changing with it. This is the other half: 
         twelve
-         registered off-ramp anchors, probed on a clock, with the scoring method published and small samples labelled as small.
+         registered off-ramp anchors, probed on a recurring schedule, with the scoring method published and small samples labelled as small.
       </p>
       <div
         class="mt-10 flex flex-wrap items-center gap-3"
@@ -655,7 +656,7 @@ exports[`HomePage > matches snapshot 1`] = `
           <p
             class="text-secondary-text text-base sm:col-span-7"
           >
-            Every registered anchor, every five minutes, across four signals: did the endpoint answer, does stellar.toml still parse, does the issuer still match the asset on-chain, was a quote available.
+            Every registered anchor, on every probe sweep, across four signals: did the endpoint answer, does stellar.toml still parse, does the issuer still match the asset on-chain, was a quote available. How often sweeps actually run is measured and published on the method page.
           </p>
         </li>
         <li

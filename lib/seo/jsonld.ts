@@ -106,6 +106,8 @@ export interface DatasetJsonLdOptions {
   license: string;
   /** ISO 8601 timestamp when this markup was generated (`dateModified`). */
   dateModified: string;
+  /** The organization the dataset is about, when it is about one. */
+  about?: { name: string; url: string };
 }
 
 /** Collapse markdown to the plain text that belongs in JSON-LD. */
@@ -204,6 +206,7 @@ export function buildDatasetJsonLd(options: DatasetJsonLdOptions): Record<string
     updateFrequency,
     license,
     dateModified,
+    about,
   } = options;
 
   const hasSufficientSamples = totalSamples >= JSONLD_MIN_SUFFICIENT_SAMPLES;
@@ -267,6 +270,10 @@ export function buildDatasetJsonLd(options: DatasetJsonLdOptions): Record<string
   // fabricated date interval is worse than omitting the field.
   if (temporalCoverage !== null) {
     jsonLd.temporalCoverage = temporalCoverage;
+  }
+
+  if (about) {
+    jsonLd.about = { '@type': 'Organization', name: about.name, url: about.url };
   }
 
   return jsonLd;
@@ -398,7 +405,7 @@ export function getWebSiteJsonLd(siteUrl: string = DEFAULT_SITE_URL): WebSiteSch
     name: 'Stellar Intel',
     url,
     description:
-      'Every registered Stellar off-ramp anchor, probed every five minutes across four signals — uptime, quote availability, issuer mismatch, TOML integrity.',
+      'Every registered Stellar off-ramp anchor, probed on a recurring schedule across four signals — uptime, quote availability, issuer mismatch, TOML integrity.',
     publisher: {
       '@type': 'Organization',
       name: 'Stellar Intel',

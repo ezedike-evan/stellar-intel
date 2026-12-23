@@ -96,15 +96,25 @@ export const PROBE_KINDS = [
   'toml-integrity',
   'sep31-info',
   'deposit',
+  'withdraw',
+  'withdraw-fee',
+  'sep10',
+  'sep45',
+  'tls-expiry',
+  'toml-content-type',
+  'price',
 ] as const;
 export type ProbeKind = (typeof PROBE_KINDS)[number];
+
+/** Version stamped on probe ledger rows written now. */
+export const PROBE_SCHEMA_VERSION = 2;
 
 export interface ProbeLedgerRow {
   /** Anchor home domain that was probed. */
   domain: string;
-  /** Which check this row represents: stellar.toml reachability, a SEP-38 quote round-trip, an issuer-mismatch comparison, a toml-integrity validation, a SEP-31 receive-capability check, or SEP-24 deposit availability. */
+  /** Which check this row represents: stellar.toml reachability, a SEP-38 quote round-trip, an issuer-mismatch comparison, a toml-integrity validation, a SEP-31 receive-capability check, SEP-24 deposit availability, or one of `withdraw`, `withdraw-fee`, `sep10`, `sep45`, `tls-expiry`, `toml-content-type` and `price`. */
   kind: ProbeKind;
-  /** Corridor ID (e.g. 'usdc-ngn') for `quote` rows; `deposit:<CODE>` (one row per deposit asset) for `deposit` rows; null for `uptime`/`issuer-mismatch`/`toml-integrity` rows. */
+  /** Corridor ID (e.g. 'usdc-ngn') for `quote` rows; `deposit:<CODE>` (one row per deposit asset) for `deposit` rows; `withdraw:<CODE>` for `withdraw`; `withdraw-fee:<CODE>` for `withdraw-fee`; the corridor id (e.g. `usdc-brl`) for `price`; null for `uptime`/`issuer-mismatch`/`toml-integrity`/`sep10`/`sep45`/`tls-expiry`/`toml-content-type` rows. */
   corridor: string | null;
   /** True when the probe succeeded (toml resolved, a quote was returned, the issuer matched, or the toml validated clean). */
   reachable: boolean;
@@ -116,6 +126,10 @@ export interface ProbeLedgerRow {
   error: string | null;
   /** ISO 8601 timestamp of the probe. */
   probedAt: string;
+  /** Numeric measurement whose unit depends on `kind`: whole days of certificate validity left for `tls-expiry`, signed basis points from the market mid for `price`, fee per 100 units for `withdraw-fee`; null for every other kind. */
+  value?: number | null;
+  /** 1 for rows written before FO045; `PROBE_SCHEMA_VERSION` for rows written since. */
+  schemaVersion?: number;
 }
 
 /** p50/p95 latency over a rolling window of an anchor+corridor's reachable quote samples. */

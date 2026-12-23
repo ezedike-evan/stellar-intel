@@ -1,3 +1,4 @@
+import { shortCadenceLabel, tryLoadProbeCadence } from '@/lib/reputation/cadence';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Hero } from '@/components/landing/Hero';
@@ -18,7 +19,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://stellar-intel.verc
 // /offramp, /anchors, and /history, previously all inherited that one title.
 const TITLE = 'Stellar Intel — off-ramp anchor health record';
 const DESCRIPTION =
-  'Live health and reputation records for every registered Stellar off-ramp anchor — probed every five minutes and scored on fill rate, slippage, and settlement time.';
+  'Live health and reputation records for every registered Stellar off-ramp anchor — probed on a recurring schedule, with the measured cadence published, and scored on fill rate, slippage, and settlement time.';
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -52,7 +53,7 @@ const STRUCTURED_DATA = {
   // routes across the Stellar network in real time." Three of those four are
   // not in the product at all.
   description:
-    'A public health and reputation record for Stellar off-ramp anchors. Every registered anchor is probed every five minutes across four signals, with the scoring method published.',
+    'A public health and reputation record for Stellar off-ramp anchors. Every registered anchor is probed on a recurring schedule across four signals, with the measured cadence and the scoring method published.',
   url: SITE_URL,
   applicationCategory: 'FinanceApplication',
 };
@@ -76,12 +77,13 @@ const STRUCTURED_DATA = {
  * quote server at all. It is replaced by a plain numbered sequence with copy
  * that survives contact with the network.
  */
-// The page reads the probe ledger for RecordProof, so it revalidates on the
-// same five-minute cadence the probes run on rather than hitting the database
-// per request. Matches /anchors and /anchors/standings.
+// The page reads the probe ledger (RecordProof and the hero's cadence label), so
+// it is rebuilt at most every 300 seconds rather than per request. That is the
+// page's refresh interval, not how often anchors are probed.
 export const revalidate = 300;
 
 export default async function HomePage() {
+  const cadence = await tryLoadProbeCadence();
   const stats = registryStats();
   const fleet = fleetToday(getAnchorHealthLedger(), ANCHORS, new Date());
 
@@ -95,7 +97,7 @@ export default async function HomePage() {
         }}
       />
 
-      <Hero />
+      <Hero cadenceLabel={shortCadenceLabel(cadence)} />
 
       {/* Evidence, immediately after the claim. The hero says the anchors are
           probed on a clock; this is the ledger saying how long that has been
@@ -186,7 +188,7 @@ export default async function HomePage() {
               {
                 n: '01',
                 title: 'Probe',
-                body: 'Every registered anchor, every five minutes, across four signals: did the endpoint answer, does stellar.toml still parse, does the issuer still match the asset on-chain, was a quote available.',
+                body: 'Every registered anchor, on every probe sweep, across four signals: did the endpoint answer, does stellar.toml still parse, does the issuer still match the asset on-chain, was a quote available. How often sweeps actually run is measured and published on the method page.',
               },
               {
                 n: '02',

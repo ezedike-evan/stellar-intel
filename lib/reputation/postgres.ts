@@ -5,6 +5,7 @@ import type {
   QuoteHistoryRow,
   QuoteSource,
 } from '@/types/reputation';
+import { PROBE_SCHEMA_VERSION } from '@/types/reputation';
 import { QuoteHistoryRowSchema } from './schema';
 import type {
   DeliveredUpdate,
@@ -59,7 +60,9 @@ const CREATE_TABLE_SQL = `
     latency_ms    DOUBLE PRECISION NOT NULL,
     failure_type  TEXT,
     error         TEXT,
-    probed_at     TIMESTAMPTZ NOT NULL
+    probed_at     TIMESTAMPTZ NOT NULL,
+    value          DOUBLE PRECISION,
+    schema_version INTEGER NOT NULL DEFAULT 1
   );
   CREATE INDEX IF NOT EXISTS idx_probe_samples_domain ON probe_samples (domain);
   CREATE INDEX IF NOT EXISTS idx_probe_samples_domain_corridor ON probe_samples (domain, corridor);
@@ -103,6 +106,10 @@ export const MIGRATE_DIRECTION_SQL = `
 export const MIGRATE_QUOTE_REFERENCE_SQL =
   'ALTER TABLE quote_history ADD COLUMN IF NOT EXISTS reference_mid TEXT, ADD COLUMN IF NOT EXISTS reference_source TEXT;';
 
+// Tables created before FO045 lack these; older rows read as version 1.
+export const MIGRATE_PROBE_SCHEMA_SQL =
+  'ALTER TABLE probe_samples ADD COLUMN IF NOT EXISTS value DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS schema_version INTEGER NOT NULL DEFAULT 1;';
+
 function asString(v: unknown): string | null {
   return v == null ? null : String(v);
 }
@@ -143,6 +150,8 @@ function fromProbeDb(r: Record<string, unknown>): ProbeLedgerRow {
     failureType: (r['failure_type'] as ProbeLedgerRow['failureType']) ?? null,
     error: (r['error'] as string) ?? null,
     probedAt: new Date(r['probed_at'] as string).toISOString(),
+    value: r['value'] == null ? null : Number(r['value']),
+    schemaVersion: r['schema_version'] == null ? 1 : Number(r['schema_version']),
   };
 }
 
@@ -173,6 +182,7 @@ export class PostgresReputationStore implements ReputationStore {
         .query(CREATE_TABLE_SQL)
         .then(() => this.sql.query(MIGRATE_ATTESTATION_SQL))
         .then(() => this.sql.query(MIGRATE_DIRECTION_SQL))
+        .then(() => this.sql.query(MIGRATE_PROBE_SCHEMA_SQL))
         .then(() => this.sql.query(MIGRATE_QUOTE_REFERENCE_SQL))
         .then(() => undefined)
         .catch((err: unknown) => {
@@ -278,8 +288,9 @@ export class PostgresReputationStore implements ReputationStore {
   async recordProbeSample(row: ProbeLedgerRow): Promise<void> {
     await this.init();
     await this.sql.query(
-      `INSERT INTO probe_samples (domain, kind, corridor, reachable, latency_ms, failure_type, error, probed_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      `INSERT INTO probe_samples (domain, kind, corridor, reachable, latency_ms, failure_type, error, probed_at,
+         value, schema_version)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         row.domain,
         row.kind,
@@ -289,6 +300,8 @@ export class PostgresReputationStore implements ReputationStore {
         row.failureType,
         row.error,
         row.probedAt,
+        row.value ?? null,
+        row.schemaVersion ?? PROBE_SCHEMA_VERSION,
       ]
     );
   }
