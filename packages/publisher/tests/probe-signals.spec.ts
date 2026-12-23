@@ -727,6 +727,53 @@ describe('runBatch — probe signals (D070)', () => {
     expect(sdkMocks.publishProbeSignals).toHaveBeenCalledTimes(1);
   });
 
+  it('publishes probe signals when no outcomes are queued (#2453)', async () => {
+    const probeRows = ['a.example', 'b.example'].map((domain) => makeProbeRow({ domain }));
+    const { executor, updates } = makeOutcomeExecutor([], probeRows);
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    const result = await runBatch({
+      ...BASE_CONFIG,
+      executor,
+      probeSignals: { loadProbeSamples: async () => probeRows },
+    });
+
+    expect(sdkMocks.publishProbeSignals).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ submitted: 0, txHash: null, probeSignalsPublished: 2 });
+    expect(sdkMocks.submitOutcome).not.toHaveBeenCalled();
+    expect(updates).toHaveLength(0);
+    vi.restoreAllMocks();
+  });
+
+  it('publishes nothing on an empty queue when the gate blocks', async () => {
+    const onAlert = vi.fn();
+    const { executor } = makeOutcomeExecutor([]);
+
+    const result = await runBatch({
+      ...BASE_CONFIG,
+      executor,
+      onAlert,
+      gate: { network: 'mainnet', loadCoverage: async () => null, overrideEnabled: false },
+      probeSignals: { loadProbeSamples: async () => [makeProbeRow({ domain: 'a.example' })] },
+    });
+
+    expect(result.gate?.allowed).toBe(false);
+    expect(onAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'publish_gate_blocked' })
+    );
+    expect(sdkMocks.publishProbeSignals).not.toHaveBeenCalled();
+  });
+
+  it('leaves an empty tick unchanged without probeSignals', async () => {
+    const { executor } = makeOutcomeExecutor([]);
+
+    await expect(runBatch({ ...BASE_CONFIG, executor })).resolves.toEqual({
+      submitted: 0,
+      skipped: 0,
+      txHash: null,
+    });
+  });
+
   it('empty-probe-data path: publishes outcomes only and logs that probe signals were skipped', async () => {
     const { executor } = makeOutcomeExecutor([SAMPLE_OUTCOME], []);
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
