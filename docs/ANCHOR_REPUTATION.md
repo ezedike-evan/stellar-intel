@@ -1,6 +1,6 @@
 # Anchor Reputation
 
-**Last reviewed:** 2026-11-21
+**Last reviewed:** 2026-12-22
 
 Every quote, fill, failure, and settlement latency an anchor produces is recorded
 as an **outcome**. Outcomes aggregate into a public, user-verifiable score. The
@@ -108,6 +108,55 @@ Two further rules follow from the renormalisation, and both are deliberate:
 the two surfaces cannot disagree. A streak whose last observation is older than
 yesterday is reported as `0` — an anchor last probed a week ago is not on a
 seven-day run.
+
+## Price check
+
+An anchor's quoted rate is compared with a market reference.
+
+**Reference mid** (`lib/fx/reference-mid.ts`, `referenceMidPrice`):
+
+- USDC is taken as 1 USD and converted with the USD to fiat rate (`source: 'fx'`).
+- A fiat-pegged asset uses the rate from its peg to the fiat (`source: 'fx'`).
+- Any other asset uses the SDEX order book mid against USDC, then USD to fiat
+  (`source: 'sdex+fx'`). A spread wider than `MAX_SPREAD_RATIO` (5%) is refused.
+
+**Two FX sources** (`lib/fx/rates.ts`): open.er-api and currency-api. Either one
+alone is enough. When both answer and differ by more than
+`FX_MAX_SOURCE_DISAGREEMENT` (3%), neither is used and there is no reference.
+Each source is cached for 10 minutes.
+
+**Deviation** (`lib/fx/deviation.ts`): `(quoted - reference) / reference` in
+basis points. Negative means the user receives less than market. For a recorded
+SEP-38 price the quoted rate is `1 / total_price`, fees included. Example: a
+`total_price` of 0.185 USDC per BRL is 5.405 BRL per USDC; against a reference
+of 5.8 that is -681 bps.
+
+**Limits applied:**
+
+- `OFF_MARKET_DEVIATION_BPS` (2000): a quote beyond it is marked off market and
+  not ranked as best.
+- `DEFAULT_ALLOWANCE_THRESHOLDS.maxDeviationBps` (500,
+  `lib/reputation/allowance.ts`): beyond it the allowance check refuses the
+  anchor. With no deviation at all, it refuses with `PRICE_UNKNOWN`.
+
+**On every probe run** (`probePriceDeviation`, `lib/reputation/probe.ts`): each
+SEP-38 anchor's `/price` for 100 units is compared with the reference mid, per
+corridor, as `buy_amount / sell_amount` (`priceDeviationBps`,
+`lib/reputation/price-sanity.ts`). The signed basis points are stored in the
+`value` of a `price` probe row, and a row beyond `PRICE_DEVIATION_LIMIT_BPS`
+(500, `lib/reputation/thresholds.ts`) is recorded as a mismatch. When there is no
+reference the row has no value and is not held against the anchor. These rows do
+not change any score.
+
+**Inverted quotes** (`detectQuoteInversion`, `lib/reputation/price-sanity.ts`):
+SEP-38 `price` is sell units per buy unit, so the buy amount should be near
+`sell / price`. A quote is inverted when `buy_amount` is within 2% of
+`sell_amount x price` and more than 50% away from `sell / price`. Zeam's capture
+for 100 USDC to BRL (`price` 0.17, `buy_amount` 17, where about 588 was
+expected) is recorded as `quote inverted: ...`, even without a reference rate.
+
+**What this cannot see:** fees charged outside the quote, the difference between
+an indicative and a firm quote, and corridors with no FX source.
 
 ## Composite score
 

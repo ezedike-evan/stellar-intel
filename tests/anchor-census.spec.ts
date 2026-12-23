@@ -4,6 +4,7 @@ import census from '@/constants/anchor-census-rows.json';
 import { ANCHORS } from '@/constants/anchors';
 import { LISTED_ANCHORS } from '@/constants/listed-anchors';
 import type { AnchorCensus } from '@/types';
+import { KNOWN_IMPERSONATORS } from '../scripts/lib/impersonation.mjs';
 
 // #1322 (ANC054) — the committed census file must always satisfy the
 // `AnchorCensus` shape from types/index.ts, even before the re-crawl workflow
@@ -76,8 +77,7 @@ describe('constants/anchor-census-rows.json', () => {
   });
 
   it('points only at anchors that exist', () => {
-    const registered = data.rows.flatMap((row) => row.registeredAnchorId ?? []);
-    expect(new Set(registered).size).toBe(registered.length);
+    // One anchor can have two rows: its home domain and its service domain.
     for (const row of data.rows) {
       if (row.registeredAnchorId) {
         const anchor = ANCHORS.find((a) => a.id === row.registeredAnchorId);
@@ -90,10 +90,34 @@ describe('constants/anchor-census-rows.json', () => {
     }
   });
 
-  it('calls a row routable only with a registered anchor and a withdraw rail', () => {
+  // Not every routable anchor is registered here, so registration is not required.
+  it('calls a row routable only with a transfer rail', () => {
     for (const row of data.rows.filter((r) => r.tier === 'routable')) {
-      expect(row.registeredAnchorId).toBeTruthy();
       expect(row.seps.sep6 || row.seps.sep24).toBe(true);
     }
+  });
+
+  it('carries capabilities that agree with its SEP flags, and a fiat verdict', () => {
+    for (const row of data.rows) {
+      expect(['fiat', 'crypto-only', 'unknown']).toContain(row.fiat);
+      expect(row).toHaveProperty('capabilities');
+      for (const [sep, supported] of Object.entries(row.seps)) {
+        if (row.capabilities) {
+          expect(row.capabilities[sep as keyof typeof row.seps]).toBe(supported);
+        }
+      }
+    }
+  });
+
+  it('is committed filled, with counts that match its rows', () => {
+    expect(new Date(census.generatedAt).toISOString()).toBe(census.generatedAt);
+    expect(census.rows.length).toBeGreaterThan(0);
+    const { routable, healthOnly, listed } = census.counts;
+    expect(routable + healthOnly + listed).toBe(census.rows.length);
+  });
+
+  it('publishes working anchors only, and no known impersonator', () => {
+    expect(census.rows.filter((r) => r.tier === 'listed')).toEqual([]);
+    expect(census.rows.filter((r) => KNOWN_IMPERSONATORS.has(r.domain))).toEqual([]);
   });
 });

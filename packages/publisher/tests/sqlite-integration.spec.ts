@@ -283,6 +283,9 @@ describe('runBatch against SQLite', () => {
         p50_latency_ms: 200,
         p95_latency_ms: 400,
         drift_flag_count: 0,
+        price_deviation_bps: undefined,
+        status: 0,
+        checked_at_ms: expect.any(BigInt),
       });
     });
 

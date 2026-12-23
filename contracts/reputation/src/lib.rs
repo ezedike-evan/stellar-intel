@@ -1,8 +1,12 @@
 #![no_std]
+// The client and args types `contractimpl` generates repeat each entrypoint's
+// arguments and do not inherit a method-level allow.
+#![allow(clippy::too_many_arguments)]
 use soroban_sdk::{contract, contracterror, contractimpl, Address, BytesN, Env, String, Vec};
 
 pub mod admin;
 pub mod aggregate;
+pub mod anchor_accounts;
 pub mod anchors;
 pub mod corridor_rate;
 pub mod corridors;
@@ -16,6 +20,8 @@ pub mod score;
 pub mod storage;
 pub mod upgrade;
 pub mod volume_savings;
+
+pub use probe_signals::AnchorStatus;
 
 #[contracterror]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -39,6 +45,10 @@ pub enum Error {
     UpgradeNotReady = 17,
     UpgradeHashMismatch = 18,
     LimitReached = 19,
+    /// `checked_at_ms` is older than the record already stored for this anchor.
+    StaleProbeSignals = 20,
+    /// This account is already mapped to another anchor.
+    AnchorAccountTaken = 21,
 }
 
 #[contract]
@@ -407,7 +417,15 @@ impl ReputationContract {
     /// Publisher-only. Write the latest probe signals for `anchor_id` (uptime in
     /// basis points, p50/p95 latency in ms, current SEP drift flag count),
     /// replacing any earlier record. `p50 == 0 && p95 == 0` means "no reachable
-    /// samples". `OutOfRange` if `uptime_bps` exceeds 10000 or p50 exceeds p95.
+    /// samples". `price_deviation_bps` is the quote's signed distance from the
+    /// market mid, or `None` when unknown. `OutOfRange` if `uptime_bps` exceeds
+    /// 10000, p50 exceeds p95, or the deviation is outside -10000..=10000, or
+    /// `status` is `Ok` while `uptime_bps` is 0, or `checked_at_ms` is zero or
+    /// more than a minute ahead of the ledger; `StaleProbeSignals` if it is
+    /// older than the stored record. Contracts only see ledger time in whole
+    /// seconds (CAP-88 adds milliseconds to the header alone), so the probe
+    /// time comes from the publisher.
+    #[allow(clippy::too_many_arguments)]
     pub fn publish_probe_signals(
         env: Env,
         publisher: Address,
@@ -416,6 +434,9 @@ impl ReputationContract {
         p50_latency_ms: u32,
         p95_latency_ms: u32,
         drift_flag_count: u32,
+        price_deviation_bps: Option<i32>,
+        status: AnchorStatus,
+        checked_at_ms: u64,
     ) -> Result<(), Error> {
         probe_signals::publish(
             &env,
@@ -425,6 +446,9 @@ impl ReputationContract {
             p50_latency_ms,
             p95_latency_ms,
             drift_flag_count,
+            price_deviation_bps,
+            status,
+            checked_at_ms,
         )?;
         storage::extend_instance(&env);
         Ok(())
@@ -433,6 +457,58 @@ impl ReputationContract {
     /// The latest probe signals for `anchor_id`, or `None` if never published.
     pub fn get_probe_signals(env: Env, anchor_id: String) -> Option<probe_signals::ProbeSignals> {
         probe_signals::get(&env, anchor_id)
+    }
+
+    /// The status, price deviation and probe time for `anchor_id`. `None`
+    /// means never probed or not yet migrated; a consumer must treat it as
+    /// unknown and refuse.
+    pub fn get_status(env: Env, anchor_id: String) -> Option<probe_signals::AnchorStatusView> {
+        probe_signals::get_status(&env, anchor_id)
+    }
+
+    /// Admin-only. Map a payment account to an anchor. To rotate, set the new
+    /// account then remove the old one.
+    pub fn set_anchor_account(
+        env: Env,
+        caller: Address,
+        anchor_id: String,
+        account: Address,
+    ) -> Result<(), Error> {
+        admin::require_admin(&env, &caller)?;
+        anchor_accounts::set(&env, &caller, anchor_id, account)?;
+        storage::extend_instance(&env);
+        Ok(())
+    }
+
+    /// Admin-only. Remove a payment account's mapping; fine if it has none.
+    pub fn remove_anchor_account(env: Env, caller: Address, account: Address) -> Result<(), Error> {
+        admin::require_admin(&env, &caller)?;
+        anchor_accounts::remove(&env, &caller, account);
+        storage::extend_instance(&env);
+        Ok(())
+    }
+
+    /// The anchor `account` belongs to, if mapped.
+    pub fn get_anchor_for_account(env: Env, account: Address) -> Option<String> {
+        anchor_accounts::get(&env, account)
+    }
+
+    /// Anyone may pay to keep a mapping alive.
+    pub fn bump_anchor_account(env: Env, account: Address) {
+        anchor_accounts::bump(&env, account);
+    }
+
+    /// Admin-only. Move up to 50 legacy probe records to the current layout.
+    /// Conservative: `Down` when uptime was 0, otherwise `Degraded`, never
+    /// `Ok`, with no price deviation.
+    pub fn migrate_probe_signals_v2(
+        env: Env,
+        caller: Address,
+        anchor_ids: Vec<String>,
+    ) -> Result<u32, Error> {
+        let migrated = migration::migrate_probe_signals(&env, &caller, anchor_ids)?;
+        storage::extend_instance(&env);
+        Ok(migrated)
     }
 
     /// Read the latest published rate for `corridor`, or `None` if unset.

@@ -32,6 +32,17 @@ export const MULTI_PART_SUFFIXES = [
 export const LOOKALIKE_SUFFIXES = ['co.com', 'com.co', 'com.de'];
 
 /**
+ * Domains seen posing as an institution in ways the heuristics below miss: fake
+ * US regulators and fake ETF tokens. Never published in the census.
+ */
+export const KNOWN_IMPERSONATORS = new Set([
+  'cftc.gov.com.bz',
+  'sec.usa.com.im',
+  'etfs.broker',
+  'currency.etfs.broker',
+]);
+
+/**
  * Known financial brand names observed impersonated on look-alike suffixes.
  * Keep sorted; every addition needs a census example.
  */

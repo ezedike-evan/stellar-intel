@@ -21,7 +21,7 @@ const SITE_NAME = 'Stellar Intel';
 // works without anyone's cooperation.
 const SITE_TITLE = 'Stellar Intel — a public health record for Stellar off-ramp anchors';
 const SITE_DESCRIPTION =
-  'Every registered Stellar off-ramp anchor, probed every five minutes across four signals — uptime, quote availability, issuer mismatch, TOML integrity — with the scoring method published and small samples labelled as small.';
+  'Every registered Stellar off-ramp anchor, probed on a recurring schedule across four signals — uptime, quote availability, issuer mismatch, TOML integrity — with the measured cadence and the scoring method published and small samples labelled as small.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

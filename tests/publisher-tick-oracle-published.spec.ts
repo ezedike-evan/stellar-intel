@@ -35,6 +35,7 @@ vi.mock('@/lib/reputation/probeCoverage', () => ({ loadProbeCoverageReport: vi.f
 vi.mock('@/lib/oracle/deployment', () => ({
   resolveOracleContractId: () => 'CTEST',
   TESTNET_ORACLE_CONTRACT_ID: 'CTEST',
+  recordNetwork: () => 'testnet',
 }));
 
 import { GET } from '@/app/api/publisher/tick/route';

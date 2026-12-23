@@ -31,7 +31,28 @@ export const TESTNET_ANCHORS: readonly Anchor[] = [
     seps: ['sep6', 'sep10', 'sep24', 'sep31', 'sep38'],
     network: 'testnet',
   },
+  // For Warden's `broken-anchor` refusal demo: every probe of it really fails,
+  // so its record reads as down. Its payment-account mapping on the record
+  // contract is set by the maintainer (#2448).
+  {
+    id: 'testnet-broken-anchor',
+    name: 'Broken reference anchor (testnet)',
+    homeDomain: 'broken-anchor.invalid',
+    corridors: [],
+    assetCode: 'USDC',
+    assetIssuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
+    seps: ['sep24'],
+    network: 'testnet',
+    knownBad: true,
+  },
 ];
+
+/** RFC 2606 reserves `.invalid`: it never resolves and nobody can register it. */
+export const KNOWN_BAD_DOMAIN_SUFFIX = '.invalid';
+
+export function isKnownBad(anchor: Pick<Anchor, 'knownBad'>): boolean {
+  return anchor.knownBad === true;
+}
 
 /** The network an anchor operates on. Absent means mainnet. */
 export function anchorNetwork(anchor: Pick<Anchor, 'network'>): AnchorNetwork {

@@ -63,12 +63,22 @@ export async function loadProbeCadence(
   return measureProbeCadence(rows, { now });
 }
 
-function duration(ms: number): string {
+/** A duration as a whole number of minutes, or of hours from two hours up. */
+export function cadenceParts(ms: number): { value: string; unit: string } {
   const [value, unit] =
-    ms < 2 * HOUR_MS
-      ? [Math.round(ms / MINUTE_MS), 'minute']
-      : [Math.round((ms / HOUR_MS) * 10) / 10, 'hour'];
-  return `${value} ${unit}${value === 1 ? '' : 's'}`;
+    ms < 2 * HOUR_MS ? [Math.round(ms / MINUTE_MS), 'minute'] : [Math.round(ms / HOUR_MS), 'hour'];
+  return { value: String(value), unit: value === 1 ? unit : `${unit}s` };
+}
+
+function duration(ms: number): string {
+  const { value, unit } = cadenceParts(ms);
+  return `${value} ${unit}`;
+}
+
+/** A short line for a headline, or null when nothing has been measured. */
+export function shortCadenceLabel(c: ProbeCadence | null): string | null {
+  if (c === null || c.medianIntervalMs === null) return null;
+  return `checked about every ${duration(c.medianIntervalMs)}`;
 }
 
 export function describeCadence(c: ProbeCadence): string {
