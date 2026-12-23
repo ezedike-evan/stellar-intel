@@ -21,6 +21,7 @@ import { loadAllowanceCheckView } from '@/lib/reputation/allowance-view';
 import { ExecutionSlaCard } from '@/components/anchors/ExecutionSlaCard';
 import { StatusTimeline } from '@/components/anchors/StatusTimeline';
 import { buildExecutionSlaReport } from '@/lib/reputation/execution-sla';
+import { anchorNetwork } from '@/constants/testnet-anchors';
 import { flags } from '@/lib/flags';
 import { buildDatasetJsonLd, serializeJsonLd } from '@/lib/seo/jsonld';
 import { loadCorpusCoverage } from '@/lib/reputation/coverage';
@@ -191,6 +192,7 @@ export default async function AnchorDetailPage({
     disputes,
     oracleTxId: lastPublished?.oracleTxHash ?? null,
     refunds,
+    network: anchorNetwork(anchor),
   };
 
   // Behind a flag until anchors have settlement volume (SLA006). Built from the
