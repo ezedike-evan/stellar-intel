@@ -3,7 +3,7 @@ import type { AnchorNetwork } from '@/types';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ANCHOR_ROLE_DESCRIPTIONS } from '@/constants';
-import { recordExplorerTxUrl } from '@/lib/oracle/deployment';
+import { recordExplorerTxUrl, recordNetwork } from '@/lib/oracle/deployment';
 import type { AnchorRole } from '@/constants/anchors';
 import { AnchorRoleBadge } from '@/components/anchors/AnchorRoleBadge';
 import type { Bucket } from '@/lib/reputation/buckets';
@@ -121,6 +121,9 @@ export function AnchorProfile({
           ) : (
             <p className="mt-3 text-sm text-fg-muted">No oracle transaction yet.</p>
           )}
+          <p className="mt-3 text-sm text-fg-muted">
+            Health record published on Stellar {recordNetwork()}.
+          </p>
         </article>
       </div>
 
