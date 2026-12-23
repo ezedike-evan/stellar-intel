@@ -15,6 +15,13 @@
 //! wrappers (`ReputationReader`) so consumer contracts don't have to
 //! remember tuple field order for every read entrypoint.
 //!
+//! # Check before paying
+//!
+//! ```ignore
+//! let view = ReputationReader::new(&env, oracle)
+//!     .check_allowance(anchor_id, &AllowancePolicy::default())?;
+//! ```
+//!
 //! # Example
 //!
 //! ```ignore
@@ -171,26 +178,6 @@ pub enum AnchorStatus {
 pub struct AnchorStatusView {
     pub status: AnchorStatus,
     pub price_deviation_bps: Option<i32>,
-    pub checked_at_ms: u64,
-    pub updated_at: u64,
-}
-
-/// An anchor's recorded status. Mirrors the status #2445 adds to the contract;
-/// #2447 is to declare the on-chain layout.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AnchorStatus {
-    Ok = 0,
-    Degraded = 1,
-    Down = 2,
-}
-
-/// The part of an anchor's record the allowance judges.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct AnchorStatusView {
-    pub status: AnchorStatus,
-    /// Signed distance of the anchor's price from the market, in basis points.
-    pub price_deviation_bps: Option<i32>,
-    /// When the anchor was probed, in milliseconds.
     pub checked_at_ms: u64,
     pub updated_at: u64,
 }
@@ -394,6 +381,20 @@ impl<'a> ReputationReader<'a> {
     /// The anchor id a payment account belongs to, if the oracle maps it.
     pub fn anchor_for_account(&self, account: Address) -> Option<String> {
         self.client.get_anchor_for_account(&account)
+    }
+
+    /// The one call to make just before paying an anchor: reads its status and
+    /// applies [`evaluate_allowance`] at the current ledger time, returning the
+    /// view on success. A missing record is refused, never treated as ok.
+    pub fn check_allowance(
+        &self,
+        anchor_id: String,
+        policy: &AllowancePolicy,
+    ) -> Result<AnchorStatusView, Refusal> {
+        let view = self.status(anchor_id);
+        let now = self.client.env.ledger().timestamp();
+        evaluate_allowance(view.as_ref(), now, policy)?;
+        view.ok_or(Refusal::AnchorUnknown)
     }
 
     /// Read the latest published rate for a corridor.

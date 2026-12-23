@@ -67,6 +67,7 @@ top of this crate.
 | `corridor_score_v2(anchor_id, corridor)`         | `get_score_for_corridor_v2`    | `CorridorScoreV2 { composite_bps, fill_rate_bps, slippage_bps, settle_seconds_p50, sample_size }`                               |
 | `probe_signals(anchor_id)`                       | `get_probe_signals`            | `Option<ProbeSignals>` — uptime, p50/p95 latency and drift flag count; `None` if never probed                                   |
 | `status(anchor_id)`                              | `get_status`                   | `Option<AnchorStatusView>`: status, price deviation and probe time in one read; `None` means unknown                            |
+| `check_allowance(anchor_id, policy)`             | `get_status`                   | `Result<AnchorStatusView, Refusal>`: whether the anchor may be paid right now                                                   |
 | `corridor_rate_fresh(corridor, max_age_seconds)` | `get_corridor_rate_fresh`      | `Option<CorridorRate>` — `None` if never published or older than `max_age_seconds`; prefer it to `corridor_rate` for settlement |
 | `read_aggregate(anchor_id, window)`              | derived from `recent_outcomes` | `ReputationAggregate` — client-side success-rate score, no reliance on published metrics                                        |
 | `score_bps(anchor_id, window)`                   | derived from `read_aggregate`  | Just the score, in basis points.                                                                                                |
@@ -84,9 +85,10 @@ MIT
 ## Check before paying
 
 ```rust,ignore
-use stellar_intel_reputation::{evaluate_allowance, AllowancePolicy};
+use stellar_intel_reputation::{AllowancePolicy, ReputationReader};
 
-evaluate_allowance(view.as_ref(), env.ledger().timestamp(), &AllowancePolicy::default())?;
+let view = ReputationReader::new(&env, oracle)
+    .check_allowance(anchor_id, &AllowancePolicy::default())?;
 ```
 
 It refuses with `AnchorUnknown`, `AnchorUnhealthy`, `RecordStale`,
