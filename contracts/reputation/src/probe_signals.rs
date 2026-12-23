@@ -62,7 +62,14 @@ pub struct ProbeSignals {
     /// consumer must treat as unknown, not as fair.
     pub price_deviation_bps: Option<i32>,
     pub status: AnchorStatus,
+    /// Unix time in milliseconds when the publisher's probe ran. Set by the
+    /// publisher, bounded by ledger time. Use this, not `updated_at`, to judge
+    /// freshness.
+    pub checked_at_ms: u64,
 }
+
+/// How far ahead of the ledger a publisher's probe clock may run.
+pub const MAX_CLOCK_SKEW_MS: u64 = 60_000;
 
 const MAX_BPS: u32 = 10_000;
 const MAX_DEVIATION_BPS: i32 = 10_000;
@@ -83,6 +90,7 @@ pub fn publish(
     drift_flag_count: u32,
     price_deviation_bps: Option<i32>,
     status: AnchorStatus,
+    checked_at_ms: u64,
 ) -> Result<(), Error> {
     publishers::require_publisher(env, publisher)?;
     anchors::require_registered(env, &anchor_id)?;
@@ -97,6 +105,28 @@ pub fn publish(
     if status == AnchorStatus::Ok && uptime_bps == 0 {
         return Err(Error::OutOfRange);
     }
+    if checked_at_ms == 0 {
+        return Err(Error::OutOfRange);
+    }
+    let latest_ms = env
+        .ledger()
+        .timestamp()
+        .checked_mul(1000)
+        .ok_or(Error::ArithmeticOverflow)?
+        .checked_add(MAX_CLOCK_SKEW_MS)
+        .ok_or(Error::ArithmeticOverflow)?;
+    if checked_at_ms > latest_ms {
+        return Err(Error::OutOfRange);
+    }
+    let key = DataKey::ProbeSignalsV2(anchor_id.clone());
+    let previous: Option<ProbeSignals> = env.storage().persistent().get(&key);
+    // Equal is accepted: a retried write of the same probe.
+    if previous
+        .as_ref()
+        .is_some_and(|p| checked_at_ms < p.checked_at_ms)
+    {
+        return Err(Error::StaleProbeSignals);
+    }
 
     let record = ProbeSignals {
         uptime_bps,
@@ -107,8 +137,8 @@ pub fn publish(
         publisher: publisher.clone(),
         price_deviation_bps,
         status,
+        checked_at_ms,
     };
-    let key = DataKey::ProbeSignalsV2(anchor_id.clone());
     env.storage().persistent().set(&key, &record);
     storage::extend_persistent(env, &key);
 

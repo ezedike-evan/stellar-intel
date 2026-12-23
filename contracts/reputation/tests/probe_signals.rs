@@ -5,7 +5,13 @@ use reputation::{
     probe_signals::ProbeSignalsV1, storage::DataKey, Error, ReputationContract,
     ReputationContractClient,
 };
-use soroban_sdk::{testutils::Address as _, Address, Env, String};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger as _},
+    Address, Env, String,
+};
+
+const NOW: u64 = 1_766_000_000;
+const NOW_MS: u64 = NOW * 1000;
 
 struct Fixture<'a> {
     client: ReputationContractClient<'a>,
@@ -16,6 +22,7 @@ struct Fixture<'a> {
 
 fn setup(env: &Env) -> Fixture<'_> {
     env.mock_all_auths();
+    env.ledger().set_timestamp(NOW);
     let admin = Address::generate(env);
     let contract_id = env.register(ReputationContract, (admin.clone(), admin.clone()));
     let client = ReputationContractClient::new(env, &contract_id);
@@ -45,6 +52,7 @@ fn publisher_can_publish_and_read() {
         &2u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 
     let stored = f.client.get_probe_signals(&f.anchor).unwrap();
@@ -71,6 +79,7 @@ fn non_publisher_is_rejected() {
         &0u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 
     assert_eq!(res, Err(Ok(Error::PublisherUnauthorized)));
@@ -92,6 +101,7 @@ fn revoked_publisher_is_rejected() {
         &0u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 
     assert_eq!(res, Err(Ok(Error::PublisherUnauthorized)));
@@ -111,6 +121,7 @@ fn uptime_over_10000_rejected() {
         &0u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 
     assert_eq!(res, Err(Ok(Error::OutOfRange)));
@@ -126,6 +137,7 @@ fn uptime_over_10000_rejected() {
         &0u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 }
 
@@ -143,6 +155,7 @@ fn p50_above_p95_rejected() {
         &0u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 
     assert_eq!(res, Err(Ok(Error::OutOfRange)));
@@ -157,6 +170,7 @@ fn p50_above_p95_rejected() {
         &0u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 }
 
@@ -175,6 +189,7 @@ fn zero_latency_sentinel_accepted() {
         &3u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 
     let stored = f.client.get_probe_signals(&f.anchor).unwrap();
@@ -211,6 +226,7 @@ fn publish_overwrites_previous() {
         &1u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
     f.client.publish_probe_signals(
         &f.publisher,
@@ -221,6 +237,7 @@ fn publish_overwrites_previous() {
         &0u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 
     let stored = f.client.get_probe_signals(&f.anchor).unwrap();
@@ -243,6 +260,7 @@ fn an_unregistered_anchor_is_rejected() {
         &0u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 
     assert_eq!(res, Err(Ok(Error::AnchorNotRegistered)));
@@ -259,6 +277,7 @@ fn publish_with_deviation(f: &Fixture<'_>, deviation: Option<i32>) -> Result<(),
         &0u32,
         &deviation,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     ) {
         Ok(_) => Ok(()),
         Err(e) => Err(e.unwrap()),
@@ -317,6 +336,7 @@ fn publish_status(f: &Fixture<'_>, uptime: u32, status: AnchorStatus) -> Result<
         &0u32,
         &None,
         &status,
+        &NOW_MS,
     ) {
         Ok(_) => Ok(()),
         Err(e) => Err(e.unwrap()),
@@ -354,4 +374,54 @@ fn status_discriminants_are_fixed() {
     assert_eq!(AnchorStatus::Ok as u32, 0);
     assert_eq!(AnchorStatus::Degraded as u32, 1);
     assert_eq!(AnchorStatus::Down as u32, 2);
+}
+
+fn publish_at(f: &Fixture<'_>, checked_at_ms: u64) -> Result<(), Error> {
+    match f.client.try_publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &9800u32,
+        &120u32,
+        &450u32,
+        &0u32,
+        &None,
+        &AnchorStatus::Ok,
+        &checked_at_ms,
+    ) {
+        Ok(_) => Ok(()),
+        Err(e) => Err(e.unwrap()),
+    }
+}
+
+#[test]
+fn probe_time_is_bounded_by_ledger_time() {
+    let env = Env::default();
+    let f = setup(&env);
+
+    assert_eq!(publish_at(&f, 0), Err(Error::OutOfRange));
+    assert_eq!(publish_at(&f, NOW_MS - 5_000), Ok(()));
+    assert_eq!(publish_at(&f, NOW_MS + 60_001), Err(Error::OutOfRange));
+    assert_eq!(publish_at(&f, NOW_MS + 60_000), Ok(()));
+}
+
+#[test]
+fn an_older_probe_cannot_replace_a_newer_one() {
+    let env = Env::default();
+    let f = setup(&env);
+    assert_eq!(publish_at(&f, NOW_MS), Ok(()));
+
+    assert_eq!(publish_at(&f, NOW_MS - 1), Err(Error::StaleProbeSignals));
+    let stored = f.client.get_probe_signals(&f.anchor).unwrap();
+    assert_eq!(stored.checked_at_ms, NOW_MS);
+    // A retried write of the same probe is fine.
+    assert_eq!(publish_at(&f, NOW_MS), Ok(()));
+}
+
+#[test]
+fn an_overflowing_ledger_time_is_an_error_not_a_panic() {
+    let env = Env::default();
+    let f = setup(&env);
+    env.ledger().set_timestamp(u64::MAX / 999);
+
+    assert_eq!(publish_at(&f, 1), Err(Error::ArithmeticOverflow));
 }

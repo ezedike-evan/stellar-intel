@@ -104,6 +104,7 @@ fn fuzz_publish_probe_signals_range_and_persistence() {
             &drift,
             &None,
             &AnchorStatus::Degraded,
+            &(env.ledger().timestamp() * 1000),
         );
 
         if expected_ok {
@@ -172,6 +173,7 @@ fn fuzz_publish_probe_signals_unauthorized_and_unregistered() {
         &1u32,
         &None,
         &AnchorStatus::Degraded,
+        &(env.ledger().timestamp() * 1000),
     );
     let baseline = f.client.get_probe_signals(&f.anchor);
 
@@ -194,6 +196,7 @@ fn fuzz_publish_probe_signals_unauthorized_and_unregistered() {
             &drift,
             &None,
             &AnchorStatus::Degraded,
+            &(env.ledger().timestamp() * 1000),
         );
         assert_eq!(
             unauth,
@@ -218,6 +221,7 @@ fn fuzz_publish_probe_signals_unauthorized_and_unregistered() {
             &drift,
             &None,
             &AnchorStatus::Degraded,
+            &(env.ledger().timestamp() * 1000),
         );
         assert_eq!(
             unreg,

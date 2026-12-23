@@ -4,9 +4,12 @@ use reputation::AnchorStatus;
 use reputation::{Error, ReputationContract, ReputationContractClient};
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, Events},
+    testutils::{Address as _, Events, Ledger as _},
     vec, Address, Env, IntoVal, String,
 };
+
+const NOW: u64 = 1_766_000_000;
+const NOW_MS: u64 = NOW * 1000;
 
 struct Fixture<'a> {
     client: ReputationContractClient<'a>,
@@ -17,6 +20,7 @@ struct Fixture<'a> {
 
 fn setup(env: &Env) -> Fixture<'_> {
     env.mock_all_auths();
+    env.ledger().set_timestamp(NOW);
     let admin = Address::generate(env);
     let contract_id = env.register(ReputationContract, (admin.clone(), admin.clone()));
     let client = ReputationContractClient::new(env, &contract_id);
@@ -166,6 +170,7 @@ fn publish_probe_signals_emits_one_event() {
         &2u32,
         &None,
         &AnchorStatus::Degraded,
+        &NOW_MS,
     );
 
     assert_eq!(
