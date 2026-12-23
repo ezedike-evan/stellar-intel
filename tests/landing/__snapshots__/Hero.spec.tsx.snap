@@ -15,7 +15,8 @@ exports[`Hero > matches the visual snapshot with live rate + leaderboard data 1`
         aria-hidden="true"
         class="bg-control-border inline-block h-px w-6"
       />
-      probed every 5 minutes · 4 signals
+      probed on a schedule
+       · 4 signals
     </p>
     <h1
       class="type-display"
@@ -37,7 +38,7 @@ exports[`Hero > matches the visual snapshot with live rate + leaderboard data 1`
     >
       A directory records what an anchor declares about itself, and stays correct until that anchor's deployment changes without the listing changing with it. This is the other half: 
       twelve
-       registered off-ramp anchors, probed on a clock, with the scoring method published and small samples labelled as small.
+       registered off-ramp anchors, probed on a recurring schedule, with the scoring method published and small samples labelled as small.
     </p>
     <div
       class="mt-10 flex flex-wrap items-center gap-3"

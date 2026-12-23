@@ -10,7 +10,7 @@ and served over stdio (the default) or streamable HTTP.
 ## Status
 
 `createServer()` (`src/server.ts`) stands up the MCP server and registers
-eleven tools (the off-ramp and discovery tools plus `intel.onramp.quote` and
+fourteen tools (the off-ramp and discovery tools plus `intel.onramp.quote` and
 `intel.onramp.prepare`), backed directly by
 [`lib/mcp/offramp.ts`](https://github.com/ezedike-evan/stellar-intel/blob/main/lib/mcp/offramp.ts)
 in the main app (imported at build time — see below), so this package and the
@@ -33,6 +33,10 @@ share the exact same logic:
   to Horizon; Stellar Intel never signs anything — the calling agent's own
   wallet signs the intent hash and the transaction before calling this tool.
   It is the only tool in this server marked destructive in `tools/list`.
+- `intel.anchor.passes` — whether an anchor passes the cash-out allowance check
+  now, with reasons.
+- `intel.anchors.passing` — which anchors on a corridor pass it.
+- `intel.record.contract` — where the on-chain health record lives.
 - `intel.corridors` — lists every corridor Stellar Intel currently surfaces,
   with its id, display name, source asset, destination fiat currency, country,
   and the anchors that serve it. Call this before any tool that takes a corridor

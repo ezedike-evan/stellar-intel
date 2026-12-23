@@ -6,6 +6,8 @@ import { retiredWithdrawalAssets } from '@/components/anchors/RetiredWithdrawalN
 import { AnchorRoleBadge } from '@/components/anchors/AnchorRoleBadge';
 import type { Anchor } from '@/types';
 import { Badge } from '@/components/ui/Badge';
+import { NetworkBadge } from '@/components/anchors/NetworkBadge';
+import { anchorNetwork } from '@/constants/testnet-anchors';
 
 const DISPLAYED_SEPS = ['sep6', 'sep24', 'sep31', 'sep38'] as const;
 
@@ -46,6 +48,9 @@ export function AnchorCard({ anchor }: { anchor: Anchor }) {
           <h3 className="truncate text-base font-medium">{anchor.name}</h3>
           <p className="text-fg-muted mt-1 truncate font-mono text-xs">{anchor.homeDomain}</p>
           <AnchorRoleBadge role={anchorRole(anchor)} className="ml-auto shrink-0" />
+          <span className="mt-1 block">
+            <NetworkBadge network={anchorNetwork(anchor)} />
+          </span>
         </div>
       </div>
 

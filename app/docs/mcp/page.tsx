@@ -478,12 +478,108 @@ npx tsx scripts/mcp/server.ts`}
             />
           </div>
         </div>
+
+        <div className="rounded-xl border border-border p-5">
+          <h3 className="flex items-center gap-2 text-lg font-semibold text-primary-text">
+            <span className="rounded bg-accent-subtle px-2 py-0.5 text-xs font-medium text-accent">
+              TOOL
+            </span>
+            intel.anchor.passes
+          </h3>
+          <p className="mt-2 text-sm text-secondary-text">
+            Whether one anchor passes the cash-out allowance check right now: clean, fresh and
+            fairly priced. Call it just before paying.
+          </p>
+
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <h4 className="mb-2 text-sm font-medium text-primary-text">Input</h4>
+              <CodeBlock language="json" code={`{ "anchor": "zeam" }`} />
+            </div>
+            <div>
+              <h4 className="mb-2 text-sm font-medium text-primary-text">Output (abridged)</h4>
+              <CodeBlock
+                language="json"
+                code={`{
+  "anchorId": "zeam",
+  "passes": false,
+  "reasons": [
+    { "code": "PRICE_OFF_MARKET", "detail": "quote is -9690 bps from market on usdc-brl, limit 500" }
+  ],
+  "checks": { "clean": true, "fresh": true, "fairlyPriced": false },
+  "source": "offchain"
+}`}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border p-5">
+          <h3 className="flex items-center gap-2 text-lg font-semibold text-primary-text">
+            <span className="rounded bg-accent-subtle px-2 py-0.5 text-xs font-medium text-accent">
+              TOOL
+            </span>
+            intel.anchors.passing
+          </h3>
+          <p className="mt-2 text-sm text-secondary-text">
+            Which anchors on a corridor pass that check, best priced first, and why the others do
+            not. Use it to choose whom to pay.
+          </p>
+
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <h4 className="mb-2 text-sm font-medium text-primary-text">Input</h4>
+              <CodeBlock language="json" code={`{ "corridor": "usdc-brl" }`} />
+            </div>
+            <div>
+              <h4 className="mb-2 text-sm font-medium text-primary-text">Output (abridged)</h4>
+              <CodeBlock
+                language="json"
+                code={`{
+  "corridor": "usdc-brl",
+  "passing": [{ "anchorId": "anchor-a", "passes": true, "reasons": [] }],
+  "failing": [{ "anchorId": "zeam", "passes": false, "reasons": [{ "code": "PRICE_OFF_MARKET" }] }]
+}`}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border p-5">
+          <h3 className="flex items-center gap-2 text-lg font-semibold text-primary-text">
+            <span className="rounded bg-accent-subtle px-2 py-0.5 text-xs font-medium text-accent">
+              TOOL
+            </span>
+            intel.record.contract
+          </h3>
+          <p className="mt-2 text-sm text-secondary-text">
+            Where the on-chain anchor health record lives and how to read it yourself. Takes no
+            input.
+          </p>
+
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <h4 className="mb-2 text-sm font-medium text-primary-text">Input</h4>
+              <CodeBlock language="json" code={`{}`} />
+            </div>
+            <div>
+              <h4 className="mb-2 text-sm font-medium text-primary-text">Output (abridged)</h4>
+              <CodeBlock
+                language="json"
+                code={`{
+  "network": "testnet",
+  "contractId": "CCZ54NTEOVL2DKWCGJA5XHTHOGRDS7JHFKYWEC6QH2IMZLYNM3FBFKDG"
+}`}
+              />
+            </div>
+          </div>
+        </div>
       </section>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold text-primary-text">Prompts</h2>
         <p className="text-secondary-text">
-          The server also registers two prompts, so an agent can start from an intent instead of
+          The server also registers three prompts, so an agent can start from an intent instead of
           assembling the tool calls itself.
         </p>
         <div className="rounded-xl border border-border p-5">
@@ -500,6 +596,15 @@ npx tsx scripts/mcp/server.ts`}
           <p className="mt-2 text-sm text-secondary-text">
             Arguments <code>{'{ from, to, amount, sender, recipient }'}</code>. Walks quote →
             prepare → execute, leaving the signature to the agent.
+          </p>
+        </div>
+        <div className="rounded-xl border border-border p-5">
+          <h3 className="text-lg font-semibold text-primary-text">
+            intel.allowance.check-before-pay
+          </h3>
+          <p className="mt-2 text-sm text-secondary-text">
+            Arguments <code>{'{ from, to, amount }'}</code>. Shortlists passing anchors, quotes,
+            re-checks just before paying, and stops with reasons when nothing passes.
           </p>
         </div>
       </section>

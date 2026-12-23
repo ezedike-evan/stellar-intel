@@ -827,6 +827,16 @@ registry.registerPath({
                 price: z.string(),
                 totalPrice: z.string(),
                 source: z.string(),
+                referenceMid: z
+                  .string()
+                  .nullable()
+                  .describe('Market reference rate stored with the sample, or null'),
+                deviationBps: z
+                  .number()
+                  .nullable()
+                  .describe(
+                    'Signed basis points of the fiat received per unit sold, fees included, against the reference mid at that moment; negative means below market; null when no reference was stored'
+                  ),
               })
             ),
           }),
@@ -2249,6 +2259,9 @@ const CorridorReferenceSchema = registry.register(
       .describe('fx = a fiat reference rate; sdex+fx = a Stellar order-book mid converted with it'),
     detail: z.string().describe('How the price was derived, in words'),
     fetchedAt: z.string().describe('When the reference was read (ISO 8601)'),
+    asOfMinute: z
+      .string()
+      .describe('Start of the UTC minute the reference was looked up in (ISO 8601)'),
   })
 );
 
@@ -2468,6 +2481,81 @@ registry.registerPath({
     },
     400: {
       description: 'Invalid `tier`, `fiat` or `network` value',
+      content: { 'application/json': { schema: ApiErrorSchema } },
+    },
+    429: RATE_LIMITED_429,
+  },
+});
+
+const AllowanceVerdictResponseSchema = registry.register(
+  'AllowanceVerdict',
+  z.object({
+    anchorId: z.string(),
+    passes: z.boolean().describe('True only when the record is clean, fresh and fairly priced'),
+    reasons: z.array(
+      z.object({
+        code: z
+          .enum([
+            'ANCHOR_UNKNOWN',
+            'ANCHOR_UNHEALTHY',
+            'RECORD_STALE',
+            'PRICE_OFF_MARKET',
+            'PRICE_UNKNOWN',
+          ])
+          .describe('Why the anchor does not pass'),
+        detail: z.string(),
+      })
+    ),
+    checks: z.object({ clean: z.boolean(), fresh: z.boolean(), fairlyPriced: z.boolean() }),
+    record: z
+      .object({
+        anchorId: z.string(),
+        status: z.enum(['ok', 'degraded', 'down', 'unknown']),
+        checkedAt: z.string().nullable(),
+        priceDeviationBps: z.number().nullable(),
+        priceCorridor: z.string().nullable(),
+      })
+      .nullable(),
+    thresholds: z.object({ maxStalenessSeconds: z.number(), maxDeviationBps: z.number() }),
+    evaluatedAt: z.string(),
+    source: z.literal('offchain').describe('The verdict is computed off chain'),
+  })
+);
+
+const CorridorAllowanceResponseSchema = registry.register(
+  'CorridorAllowance',
+  z.object({
+    corridor: z.string(),
+    evaluatedAt: z.string(),
+    thresholds: z.object({ maxStalenessSeconds: z.number(), maxDeviationBps: z.number() }),
+    passing: z.array(AllowanceVerdictResponseSchema),
+    failing: z.array(AllowanceVerdictResponseSchema),
+  })
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/v1/anchors/passing',
+  summary: 'List the anchors on a corridor that pass the allowance check',
+  description:
+    'Which anchors on a corridor the cash-out allowance would let an agent pay now, best priced ' +
+    'first, and why the others are refused. Required scope: quotes:read.',
+  tags: ['Anchors'],
+  security: [{}, { callerKey: [] }],
+  request: {
+    query: z.object({
+      corridor: z.string().describe('Corridor id, e.g. usdc-brl'),
+      maxStalenessSeconds: z.number().int().min(60).max(604800).optional(),
+      maxDeviationBps: z.number().int().min(0).max(10000).optional(),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Passing and failing anchors with reasons',
+      content: { 'application/json': { schema: CorridorAllowanceResponseSchema } },
+    },
+    400: {
+      description: 'Missing or unknown corridor, or a threshold out of range',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
     429: RATE_LIMITED_429,

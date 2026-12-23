@@ -1,5 +1,5 @@
 import { ANCHORS } from '@/constants/anchors';
-import { getAnchorHealth } from '@/lib/stellar/anchors';
+import { getAnchorHealth, isValidCorridorId } from '@/lib/stellar/anchors';
 import { resolveCorridorRates } from '@/lib/api/rates-resolver';
 import { tryGetReputationStore, type ReputationStore } from '@/lib/reputation/store';
 import type { RateComparison } from '@/types';
@@ -205,5 +205,56 @@ export async function loadAllowanceRecord(
     checkedAt,
     priceDeviationBps: worstDeviationBps,
     priceCorridor: worstCorridor,
+  };
+}
+
+export interface CorridorAllowance {
+  corridor: string;
+  evaluatedAt: string;
+  thresholds: AllowanceThresholds;
+  passing: AllowanceVerdict[];
+  failing: AllowanceVerdict[];
+}
+
+export class UnknownCorridorError extends Error {}
+
+const absDeviation = (verdict: AllowanceVerdict) =>
+  Math.abs(verdict.record?.priceDeviationBps ?? Infinity);
+
+/**
+ * Every registered anchor on a corridor, split into those the allowance would
+ * let an agent pay now (best priced first) and those it would not.
+ */
+export async function evaluateCorridorAllowance(
+  corridorId: string,
+  thresholds: AllowanceThresholds = DEFAULT_ALLOWANCE_THRESHOLDS,
+  deps: AllowanceDeps = {}
+): Promise<CorridorAllowance> {
+  const corridor = corridorId.toLowerCase();
+  if (!isValidCorridorId(corridor)) {
+    throw new UnknownCorridorError(`${corridorId} is not a known corridor`);
+  }
+
+  // The registry rather than getAnchorsByCorridorId: a degraded anchor has to
+  // appear as failing, with its reason.
+  const anchors = ANCHORS.filter((a) => a.corridors.includes(corridor));
+  const now = (deps.now ?? Date.now)();
+  const verdicts = await Promise.all(
+    anchors.map(async (a) =>
+      evaluateAllowance(
+        a.id,
+        await loadAllowanceRecord(a.id, { corridorId: corridor }, deps),
+        thresholds,
+        now
+      )
+    )
+  );
+
+  return {
+    corridor,
+    evaluatedAt: new Date(now).toISOString(),
+    thresholds,
+    passing: verdicts.filter((v) => v.passes).sort((a, b) => absDeviation(a) - absDeviation(b)),
+    failing: verdicts.filter((v) => !v.passes),
   };
 }

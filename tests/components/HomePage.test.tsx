@@ -121,15 +121,20 @@ describe('HomePage', () => {
 
   it('subcopy leads with the probe/reputation framing', async () => {
     const { getByText } = render(await HomePage());
-    expect(getByText(/registered off-ramp anchors, probed on a clock/i)).toBeTruthy();
+    expect(getByText(/registered off-ramp anchors, probed on a recurring schedule/i)).toBeTruthy();
+  });
+
+  it('promises no probe interval anywhere on the page', async () => {
+    const { container } = render(await HomePage());
+    expect(container.textContent).not.toMatch(/five minutes|5 minutes/i);
   });
 
   it('keeps no intent framing above the fold', async () => {
     const { getByRole, getByText } = render(await HomePage());
     expect(getByRole('heading', { level: 1 }).textContent).not.toMatch(/intent/i);
-    expect(getByText(/registered off-ramp anchors, probed on a clock/i).textContent).not.toMatch(
-      /intent/i
-    );
+    expect(
+      getByText(/registered off-ramp anchors, probed on a recurring schedule/i).textContent
+    ).not.toMatch(/intent/i);
   });
 
   it('keeps the intent framing further down the page', async () => {

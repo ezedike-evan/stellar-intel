@@ -3,6 +3,9 @@ import Link from 'next/link';
 import defaultCensus from '@/constants/anchor-census-rows.json';
 import { Badge } from '@/components/ui/Badge';
 import { LISTED_ANCHORS } from '@/constants/listed-anchors';
+import { TESTNET_ANCHORS, anchorNetwork, isKnownBad } from '@/constants/testnet-anchors';
+import { NetworkBadge } from '@/components/anchors/NetworkBadge';
+import type { Anchor } from '@/types';
 import { directoryStatus, type DirectoryStatus } from '@/lib/stellar/anchors';
 import type { AnchorCensus, ListedAnchor, ListedAnchorKind, ListedCryptoRail } from '@/types';
 
@@ -28,6 +31,8 @@ interface PageProps {
   census?: AnchorCensus;
   /** The listed operators to show; the committed registry when omitted. */
   listed?: readonly ListedAnchor[];
+  /** The testnet reference anchors to show; the committed registry when omitted. */
+  testnet?: readonly Anchor[];
 }
 
 const TIER_FILTERS = [
@@ -647,6 +652,64 @@ export default async function AnchorDirectoryPage(props: PageProps) {
             </table>
           </div>
         )}
+      </section>
+
+      <section aria-labelledby="testnet-heading" className="mt-16">
+        <h2 id="testnet-heading" className="text-primary-text text-lg font-semibold">
+          Testnet reference anchors
+        </h2>
+        <p className="text-secondary-text mt-2 max-w-prose text-sm text-pretty">
+          Used only by the Full Orbit testnet demo. Never quoted or routed, and never counted in any
+          mainnet figure on this site.
+        </p>
+        <div className="mt-6 overflow-x-auto">
+          <table aria-label="Testnet reference anchors" className="w-full text-left text-sm">
+            <caption className="sr-only">Testnet reference anchors</caption>
+            <thead>
+              <tr className="border-border text-fg-muted border-b font-mono text-xs">
+                {['Name', 'Domain', 'Network', 'Notes'].map((column) => (
+                  <th key={column} scope="col" className="py-3 pr-4 font-normal">
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(props.testnet ?? TESTNET_ANCHORS).map((anchor) => (
+                <tr key={anchor.id} className="border-border border-b align-top">
+                  <th scope="row" className="text-primary-text py-4 pr-4 font-medium">
+                    {anchor.name}
+                  </th>
+                  <td className="text-secondary-text py-4 pr-4 font-mono text-xs break-all">
+                    {isKnownBad(anchor) ? (
+                      anchor.homeDomain
+                    ) : (
+                      <a
+                        href={`https://${anchor.homeDomain}/.well-known/stellar.toml`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-accent focus-visible:ring-accent focus-visible:ring-offset-background underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                      >
+                        {anchor.homeDomain}
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </a>
+                    )}
+                  </td>
+                  <td className="py-4 pr-4">
+                    <NetworkBadge network={anchorNetwork(anchor)} />
+                  </td>
+                  <td className="py-4 pr-4">
+                    {isKnownBad(anchor) ? (
+                      <Badge variant="danger">Known-bad reference</Badge>
+                    ) : (
+                      <span className="text-fg-muted">&mdash;</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );
