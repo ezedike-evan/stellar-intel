@@ -535,3 +535,16 @@ an intent rather than assembling the tool calls itself:
 ```bash
 npm run test -- tests/mcp-offramp.spec.ts tests/mcp-e2e.spec.ts tests/mcp-http-e2e.spec.ts
 ```
+
+## Allowance check
+
+An anchor passes when its record is:
+
+- **clean**: its health status is `ok`;
+- **fresh**: checked within `maxStalenessSeconds` (default 3600);
+- **fairly priced**: its quote is within `maxDeviationBps` of market (default 500).
+
+Reason codes: `ANCHOR_UNKNOWN`, `ANCHOR_UNHEALTHY`, `RECORD_STALE`,
+`PRICE_OFF_MARKET`, `PRICE_UNKNOWN`. The verdict is computed off chain today
+(`source: "offchain"`); `intel.record.contract` says how to read the on-chain
+record.
