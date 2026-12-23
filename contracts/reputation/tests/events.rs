@@ -1,5 +1,6 @@
 //! Publisher writes emit one event each; rejected writes emit none (#1387).
 
+use reputation::AnchorStatus;
 use reputation::{Error, ReputationContract, ReputationContractClient};
 use soroban_sdk::{
     symbol_short,
@@ -164,6 +165,7 @@ fn publish_probe_signals_emits_one_event() {
         &450u32,
         &2u32,
         &None,
+        &AnchorStatus::Degraded,
     );
 
     assert_eq!(

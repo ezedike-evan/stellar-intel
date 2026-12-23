@@ -1,4 +1,7 @@
 #![no_std]
+// The client and args types `contractimpl` generates repeat each entrypoint's
+// arguments and do not inherit a method-level allow.
+#![allow(clippy::too_many_arguments)]
 use soroban_sdk::{contract, contracterror, contractimpl, Address, BytesN, Env, String, Vec};
 
 pub mod admin;
@@ -16,6 +19,8 @@ pub mod score;
 pub mod storage;
 pub mod upgrade;
 pub mod volume_savings;
+
+pub use probe_signals::AnchorStatus;
 
 #[contracterror]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -409,7 +414,8 @@ impl ReputationContract {
     /// replacing any earlier record. `p50 == 0 && p95 == 0` means "no reachable
     /// samples". `price_deviation_bps` is the quote's signed distance from the
     /// market mid, or `None` when unknown. `OutOfRange` if `uptime_bps` exceeds
-    /// 10000, p50 exceeds p95, or the deviation is outside -10000..=10000.
+    /// 10000, p50 exceeds p95, or the deviation is outside -10000..=10000, or
+    /// `status` is `Ok` while `uptime_bps` is 0.
     #[allow(clippy::too_many_arguments)]
     pub fn publish_probe_signals(
         env: Env,
@@ -420,6 +426,7 @@ impl ReputationContract {
         p95_latency_ms: u32,
         drift_flag_count: u32,
         price_deviation_bps: Option<i32>,
+        status: AnchorStatus,
     ) -> Result<(), Error> {
         probe_signals::publish(
             &env,
@@ -430,6 +437,7 @@ impl ReputationContract {
             p95_latency_ms,
             drift_flag_count,
             price_deviation_bps,
+            status,
         )?;
         storage::extend_instance(&env);
         Ok(())
