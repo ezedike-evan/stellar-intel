@@ -827,6 +827,16 @@ registry.registerPath({
                 price: z.string(),
                 totalPrice: z.string(),
                 source: z.string(),
+                referenceMid: z
+                  .string()
+                  .nullable()
+                  .describe('Market reference rate stored with the sample, or null'),
+                deviationBps: z
+                  .number()
+                  .nullable()
+                  .describe(
+                    'Signed basis points of the fiat received per unit sold, fees included, against the reference mid at that moment; negative means below market; null when no reference was stored'
+                  ),
               })
             ),
           }),

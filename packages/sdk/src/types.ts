@@ -146,6 +146,8 @@ export interface AnchorPricePoint {
   price: string;
   totalPrice: string;
   source: string;
+  referenceMid: string | null;
+  deviationBps: number | null;
 }
 
 /**

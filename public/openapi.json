@@ -4108,13 +4108,29 @@
                           },
                           "source": {
                             "type": "string"
+                          },
+                          "referenceMid": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Market reference rate stored with the sample, or null"
+                          },
+                          "deviationBps": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "Signed basis points of the fiat received per unit sold, fees included, against the reference mid at that moment; negative means below market; null when no reference was stored"
                           }
                         },
                         "required": [
                           "observedAt",
                           "price",
                           "totalPrice",
-                          "source"
+                          "source",
+                          "referenceMid",
+                          "deviationBps"
                         ]
                       }
                     }
