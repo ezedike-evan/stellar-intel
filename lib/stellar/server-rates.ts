@@ -168,7 +168,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 }
 
 /** Fetches a /price, trying each supported context until one is accepted. */
-async function fetchPriceAcrossContexts(
+export async function fetchPriceAcrossContexts(
   quoteServer: string,
   sellAsset: string,
   buyAsset: string,

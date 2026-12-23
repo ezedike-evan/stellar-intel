@@ -16,6 +16,12 @@ function makeAnchor(seps: NonNullable<Anchor['seps']>): Anchor {
 }
 
 describe('AnchorCard', () => {
+  it('labels a mainnet anchor', () => {
+    render(<AnchorCard anchor={makeAnchor(['sep24'])} />);
+
+    expect(screen.getByText('Mainnet')).toBeInTheDocument();
+  });
+
   it('renders a SEP-31 badge when the anchor advertises sep31', () => {
     render(<AnchorCard anchor={makeAnchor(['sep24', 'sep31', 'sep38'])} />);
 

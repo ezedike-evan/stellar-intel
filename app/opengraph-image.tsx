@@ -13,6 +13,9 @@ import { ImageResponse } from 'next/og';
 // rather than read from tokens because this renders in a separate Satori
 // context with no access to the stylesheet; they are the same values as the
 // `.dark` block in app/globals.css and must be updated together.
+//
+// Social platforms cache this card for days to weeks, so it states no probe
+// interval. The measured cadence is on /methodology.
 
 export const alt = 'Stellar Intel — a public health record for Stellar off-ramp anchors';
 export const size = { width: 1200, height: 630 };
@@ -43,7 +46,7 @@ export default function OpengraphImage() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <div style={{ width: 40, height: 1, background: BORDER }} />
         <div style={{ display: 'flex', fontSize: 24, letterSpacing: 2, color: MUTED }}>
-          probed every 5 minutes · 4 signals
+          probed on a schedule · 4 signals
         </div>
       </div>
 

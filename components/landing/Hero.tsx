@@ -24,7 +24,7 @@ const HERO_AMOUNT = '100';
  * The leaderboard that used to sit here was a second copy of the
  * `LeaderboardTeaser` section rendered further down the same page.
  */
-export function Hero() {
+export function Hero({ cadenceLabel = null }: { cadenceLabel?: string | null } = {}) {
   const { rates, isLoading } = useAnchorRates(HERO_CORRIDOR_ID, HERO_AMOUNT);
   const bestRate =
     rates?.rates.find((rate) => rate.anchorId === rates.bestRateId) ?? rates?.rates[0] ?? null;
@@ -38,7 +38,7 @@ export function Hero() {
       <div className="lg:col-span-7">
         <p className="text-fg-muted mb-6 flex flex-wrap items-center gap-2 font-mono text-xs tracking-wide">
           <span className="bg-control-border inline-block h-px w-6" aria-hidden="true" />
-          probed every 5 minutes · 4 signals
+          {cadenceLabel ?? 'probed on a schedule'} · 4 signals
         </p>
 
         {/* Each line is a block rather than a <br />, so a narrow viewport wraps
@@ -51,8 +51,8 @@ export function Hero() {
         <p className="text-secondary-text measure mt-6 text-base sm:text-lg">
           A directory records what an anchor declares about itself, and stays correct until that
           anchor&apos;s deployment changes without the listing changing with it. This is the other
-          half: {ANCHOR_COUNT_WORD} registered off-ramp anchors, probed on a clock, with the scoring
-          method published and small samples labelled as small.
+          half: {ANCHOR_COUNT_WORD} registered off-ramp anchors, probed on a recurring schedule,
+          with the scoring method published and small samples labelled as small.
         </p>
 
         <div className="mt-10 flex flex-wrap items-center gap-3">
