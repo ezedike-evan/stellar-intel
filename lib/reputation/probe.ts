@@ -11,6 +11,8 @@
  * probe is deterministic under test and never hits the network there.
  */
 
+import { readCertificate, type CertificateInfo } from '@/lib/reputation/tls';
+import { TLS_EXPIRY_WARN_DAYS } from '@/lib/reputation/thresholds';
 import { PROBE_SCHEMA_VERSION } from '@/types/reputation';
 import { getLogger } from '@/lib/logger';
 import { resolveToml, validateTomlIntegrity, type TomlResult } from '@/lib/stellar/sep1';
@@ -1698,4 +1700,63 @@ export async function probeSep38Prices(
     }
   }
   return rows;
+}
+
+// ─── TLS-expiry probe (FO038) ────────────────────────────────────────────────
+
+export interface TlsExpiryProbeDeps {
+  readCertificate?: (host: string) => Promise<CertificateInfo>;
+  now?: () => number;
+}
+
+/** One sample per domain: whole days of certificate validity left, in `value`. */
+export async function probeTlsExpiry(
+  domain: string,
+  store: ProbeSampleStore,
+  deps: TlsExpiryProbeDeps = {}
+): Promise<ProbeSample> {
+  const read = deps.readCertificate ?? ((host: string) => readCertificate(host));
+  const now = deps.now ?? Date.now;
+  const start = now();
+
+  let problem: { error: string; failureType: ProbeFailureType } | null = null;
+  let value: number | null = null;
+  try {
+    const cert = await read(domain);
+    const days = cert.daysRemaining;
+    value = days;
+    let message: string | null = null;
+    if (days < 0) {
+      message = `certificate expired ${-days} days ago (valid to ${cert.validTo})`;
+    } else if (days < TLS_EXPIRY_WARN_DAYS) {
+      message = `certificate expires in ${days} days (valid to ${cert.validTo})`;
+    } else if (!cert.authorized) {
+      message = `certificate not trusted: ${cert.authorizationError}`;
+    }
+    if (message) problem = { error: message, failureType: 'tls' };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    problem = { error: message, failureType: classifyFailure(message) };
+  }
+
+  const sample: ProbeSample = {
+    domain,
+    reachable: problem === null,
+    latencyMs: now() - start,
+    at: start,
+    value,
+    failureType: problem?.failureType ?? null,
+    ...(problem ? { error: problem.error } : {}),
+  };
+  store.record(sample);
+  return sample;
+}
+
+export async function probeAllAnchorTls(
+  store: ProbeSampleStore,
+  deps?: TlsExpiryProbeDeps,
+  anchors: readonly Anchor[] = ANCHORS
+): Promise<ProbeSample[]> {
+  const domains = [...new Set(anchors.map((a) => a.serviceDomain ?? a.homeDomain))];
+  return Promise.all(domains.map((domain) => probeTlsExpiry(domain, store, deps)));
 }
