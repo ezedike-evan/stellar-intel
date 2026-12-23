@@ -7,6 +7,7 @@ const BASE_DATA: AnchorProfileData = {
   id: 'my-anchor',
   name: 'My Anchor',
   homeDomain: 'myanchor.com',
+  role: 'routable',
   score: 0.95,
   sampleSize: 50,
   corridors: [],

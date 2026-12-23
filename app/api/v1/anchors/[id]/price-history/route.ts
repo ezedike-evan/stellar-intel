@@ -1,5 +1,6 @@
 import type { NextRequest, NextResponse } from 'next/server';
 import { withV1 } from '@/lib/api/v1';
+import { quoteDeviationBps } from '@/lib/fx/deviation';
 import { tryGetReputationStore } from '@/lib/reputation/store';
 import { getAnchorById, recordedCorridorIds } from '@/lib/stellar/anchors';
 
@@ -16,6 +17,8 @@ export interface PriceHistoryPoint {
   price: string;
   totalPrice: string;
   source: string;
+  referenceMid: string | null;
+  deviationBps: number | null;
 }
 
 /**
@@ -103,6 +106,8 @@ export async function GET(
           price: r.price,
           totalPrice: r.totalPrice,
           source: r.source,
+          referenceMid: r.referenceMid ?? null,
+          deviationBps: quoteDeviationBps(r.totalPrice, r.referenceMid),
         })),
         MAX_POINTS
       );

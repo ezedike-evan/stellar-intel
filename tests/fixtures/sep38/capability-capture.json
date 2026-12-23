@@ -64,6 +64,7 @@
       "homeDomain": "sofizpay.com",
       "tomlHttp": 200,
       "anchorQuoteServer": null
-    }
+    },
+    "mykobo": { "homeDomain": "mykobo.co", "tomlHttp": 200, "anchorQuoteServer": null }
   }
 }

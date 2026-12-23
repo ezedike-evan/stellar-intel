@@ -368,7 +368,7 @@ sequenceDiagram
   Route->>Store: Insert row into outcome_log (attested = TRUE)
   Route-->>Client: 201 Created { ok: true, intentHash, attested: true }
 
-  loop Every 5 minutes
+  loop On each scheduled tick (see /methodology for the measured cadence)
     Cron->>Pub: Trigger tick
     Pub->>Store: Select reconciled, unpublished outcomes
     Pub->>Pub: Canonicalize outcome batch & sign with publisher key
@@ -525,6 +525,9 @@ and read reputation — with zero held keys.
 | `intel.probe.coverage`    | Reports whether probe history is trustworthy yet: fleetThresholdMet, daysUntilFleetThreshold, and per-anchor continuous days.                     | ✓                   |
 | `intel.leaderboard`       | Returns anchors ranked by composite reputation score (fill rate, settlement speed, slippage).                                                     | ✓                   |
 | `intel.corridors`         | Lists every corridor Stellar Intel currently surfaces, with its id, display name, source asset, destination fiat currency, country, and anchors.  | ✓                   |
+| `intel.anchor.passes`     | Whether an anchor passes the cash-out allowance check now, with reasons.                                                                          | ✓                   |
+| `intel.anchors.passing`   | Which anchors on a corridor pass that check, and why the others do not.                                                                           | ✓                   |
+| `intel.record.contract`   | Where the on-chain health record lives and how to read it.                                                                                        | ✓                   |
 
 ### Agent-safety invariants
 

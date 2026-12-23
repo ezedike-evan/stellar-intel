@@ -3,6 +3,9 @@
 /** Asset codes whose rate path is guarded by an opt-in deployment flag. */
 export type FeatureGatedAnchorAssetCode = 'USDT';
 
+/** The Stellar network an anchor operates on. */
+export type AnchorNetwork = 'mainnet' | 'testnet';
+
 /** A Stellar anchor that supports SEP-24 withdrawals and/or deposits. */
 export interface Anchor {
   id: string;
@@ -35,6 +38,11 @@ export interface Anchor {
    */
   sep31Corridors?: string[];
   /**
+   * Watch-only (health-only tier): probed, scored and shown, never quoted or routed.
+   * Requires `corridors: []` and no `unverifiedCorridors`.
+   */
+  watchOnly?: true;
+  /**
    * corridors this anchor served and is now switched off on. Never quoted, routed or
    * started; kept so records already made on them still resolve. Must NOT also appear
    * in corridors, and needs retiredNotice and retiredSourceUrl.
@@ -44,6 +52,21 @@ export interface Anchor {
   retiredNotice?: string;
   /** The public page retiredNotice is attributed to. */
   retiredSourceUrl?: string;
+  /** Network the anchor operates on. Absent means mainnet. Only constants/testnet-anchors.ts may set 'testnet'. */
+  network?: AnchorNetwork;
+  /**
+   * What the link to retiredSourceUrl is called. Default "Read <name>' notice", which is
+   * right only when the page is the operator's own; set it when the page is our own record.
+   */
+  retiredSourceLabel?: string;
+  /**
+   * true when the anchor is switched off AND its health checks are too: the nightly
+   * integrity probe, the hourly data-health probe and the live anchor tests skip it and say
+   * so, and its ledger entry keeps the last real observation. Only for an anchor whose own
+   * endpoints cannot be probed (unreachable, or refusing us). An anchor whose endpoints still
+   * answer, like nTokens, keeps being probed. Needs retiredCorridors. Delete it to resume.
+   */
+  healthChecksOff?: boolean;
   /**
    * false when the anchor's own /info deposit map is empty/disabled for its asset;
    * default (undefined) means enabled.
@@ -59,6 +82,16 @@ export interface Anchor {
  * routable, health-only, or merely listed — not just the ones registered in
  * constants/anchors.ts.
  */
+export interface CensusCapabilities {
+  sep6: boolean;
+  sep10: boolean;
+  sep12: boolean;
+  sep24: boolean;
+  sep31: boolean;
+  sep38: boolean;
+  sep45: boolean;
+}
+
 export interface AnchorCensusRow {
   domain: string;
   tier: 'routable' | 'health-only' | 'listed';
@@ -69,6 +102,10 @@ export interface AnchorCensusRow {
     sep38: boolean;
     sep10: boolean;
   };
+  /** Optional: a census committed before the survey recorded these lacks them. */
+  capabilities?: CensusCapabilities | null;
+  fiat?: 'fiat' | 'crypto-only' | 'unknown';
+  fiatAssets?: string[];
   withdrawAssets: string[];
   depositAssets: string[];
   receiveAssets: string[];
@@ -169,6 +206,12 @@ export interface AnchorRate {
    * live /info; see Anchor.unverifiedCorridors.
    */
   unverifiedPayout?: boolean;
+  /** Signed bps of `exchangeRate` against the reference mid; absent when none was available. */
+  marketDeviationBps?: number;
+  /** Fiat per unit of the sold asset used as that reference. */
+  marketReferenceRate?: number;
+  /** True when the quote is too far from the reference to be trusted; see `isOffMarket`. */
+  offMarket?: boolean;
   /** Reference source for indicative estimates ('fx' for fiat peg, 'sdex+fx' for SDEX mid converted via FX). */
   referenceSource?: 'fx' | 'sdex+fx';
   /** Human-readable explanation of how the reference price was derived. */

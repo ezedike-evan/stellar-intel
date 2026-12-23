@@ -1,0 +1,12 @@
+{
+  "_comment": "Hand-captured 2026-12-22 against MyKobo's own advertised endpoints for the watch-only entry (FO015). Nothing could be captured: the transfer host does not resolve.",
+  "capturedAt": "2026-12-22T14:58:59.000Z",
+  "anchorId": "mykobo",
+  "homeDomain": "mykobo.co",
+  "registeredAssetCode": "EURC",
+  "transferServer": "https://stellar.mykobo.co/sep6",
+  "transferServerSep0024": "https://stellar.mykobo.co/sep24",
+  "reachable": false,
+  "supportsDeposit": null,
+  "reason": "stellar.mykobo.co has no DNS record (checked 2026-12-22), so deposit support could not be determined."
+}
