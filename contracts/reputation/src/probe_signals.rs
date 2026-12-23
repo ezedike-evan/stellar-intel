@@ -13,6 +13,19 @@ use soroban_sdk::{contracttype, Address, Env, String};
 use crate::storage::{self, DataKey};
 use crate::{anchors, events, publishers, Error};
 
+/// The publisher's verdict on an anchor. Only `Ok` is safe to pay.
+#[contracttype]
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AnchorStatus {
+    /// Passing its checks: safe to pay.
+    Ok = 0,
+    /// Failing some checks: do not pay without a human looking.
+    Degraded = 1,
+    /// Not answering: do not pay.
+    Down = 2,
+}
+
 /// Legacy layout stored under `DataKey::ProbeSignals`. Read only by the
 /// migration (#2450); never written.
 #[contracttype]
@@ -48,6 +61,7 @@ pub struct ProbeSignals {
     /// market. `None` means no usable quote or reference this round, which a
     /// consumer must treat as unknown, not as fair.
     pub price_deviation_bps: Option<i32>,
+    pub status: AnchorStatus,
 }
 
 const MAX_BPS: u32 = 10_000;
@@ -68,6 +82,7 @@ pub fn publish(
     p95_latency_ms: u32,
     drift_flag_count: u32,
     price_deviation_bps: Option<i32>,
+    status: AnchorStatus,
 ) -> Result<(), Error> {
     publishers::require_publisher(env, publisher)?;
     anchors::require_registered(env, &anchor_id)?;
@@ -76,6 +91,10 @@ pub fn publish(
         return Err(Error::OutOfRange);
     }
     if price_deviation_bps.is_some_and(|v| !(-MAX_DEVIATION_BPS..=MAX_DEVIATION_BPS).contains(&v)) {
+        return Err(Error::OutOfRange);
+    }
+    // An anchor that answered no probe cannot be ok.
+    if status == AnchorStatus::Ok && uptime_bps == 0 {
         return Err(Error::OutOfRange);
     }
 
@@ -87,6 +106,7 @@ pub fn publish(
         updated_at: env.ledger().timestamp(),
         publisher: publisher.clone(),
         price_deviation_bps,
+        status,
     };
     let key = DataKey::ProbeSignalsV2(anchor_id.clone());
     env.storage().persistent().set(&key, &record);

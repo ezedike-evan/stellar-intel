@@ -1,5 +1,6 @@
 //! Seeded randomized fuzz tests for `publish_probe_signals` (#2509).
 
+use reputation::AnchorStatus;
 use reputation::{Error, ReputationContract, ReputationContractClient};
 use soroban_sdk::{
     testutils::{Address as _, Ledger as _},
@@ -102,6 +103,7 @@ fn fuzz_publish_probe_signals_range_and_persistence() {
             &p95,
             &drift,
             &None,
+            &AnchorStatus::Degraded,
         );
 
         if expected_ok {
@@ -169,6 +171,7 @@ fn fuzz_publish_probe_signals_unauthorized_and_unregistered() {
         &250u32,
         &1u32,
         &None,
+        &AnchorStatus::Degraded,
     );
     let baseline = f.client.get_probe_signals(&f.anchor);
 
@@ -190,6 +193,7 @@ fn fuzz_publish_probe_signals_unauthorized_and_unregistered() {
             &p95,
             &drift,
             &None,
+            &AnchorStatus::Degraded,
         );
         assert_eq!(
             unauth,
@@ -213,6 +217,7 @@ fn fuzz_publish_probe_signals_unauthorized_and_unregistered() {
             &valid_p95,
             &drift,
             &None,
+            &AnchorStatus::Degraded,
         );
         assert_eq!(
             unreg,

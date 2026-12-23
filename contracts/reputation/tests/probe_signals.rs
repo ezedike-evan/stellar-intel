@@ -1,5 +1,6 @@
 //! Per-anchor probe signals (#1398).
 
+use reputation::AnchorStatus;
 use reputation::{
     probe_signals::ProbeSignalsV1, storage::DataKey, Error, ReputationContract,
     ReputationContractClient,
@@ -43,6 +44,7 @@ fn publisher_can_publish_and_read() {
         &450u32,
         &2u32,
         &None,
+        &AnchorStatus::Degraded,
     );
 
     let stored = f.client.get_probe_signals(&f.anchor).unwrap();
@@ -61,7 +63,14 @@ fn non_publisher_is_rejected() {
     let stranger = Address::generate(&env);
 
     let res = f.client.try_publish_probe_signals(
-        &stranger, &f.anchor, &9800u32, &120u32, &450u32, &0u32, &None,
+        &stranger,
+        &f.anchor,
+        &9800u32,
+        &120u32,
+        &450u32,
+        &0u32,
+        &None,
+        &AnchorStatus::Degraded,
     );
 
     assert_eq!(res, Err(Ok(Error::PublisherUnauthorized)));
@@ -82,6 +91,7 @@ fn revoked_publisher_is_rejected() {
         &450u32,
         &0u32,
         &None,
+        &AnchorStatus::Degraded,
     );
 
     assert_eq!(res, Err(Ok(Error::PublisherUnauthorized)));
@@ -100,6 +110,7 @@ fn uptime_over_10000_rejected() {
         &450u32,
         &0u32,
         &None,
+        &AnchorStatus::Degraded,
     );
 
     assert_eq!(res, Err(Ok(Error::OutOfRange)));
@@ -114,6 +125,7 @@ fn uptime_over_10000_rejected() {
         &450u32,
         &0u32,
         &None,
+        &AnchorStatus::Degraded,
     );
 }
 
@@ -130,6 +142,7 @@ fn p50_above_p95_rejected() {
         &450u32,
         &0u32,
         &None,
+        &AnchorStatus::Degraded,
     );
 
     assert_eq!(res, Err(Ok(Error::OutOfRange)));
@@ -143,6 +156,7 @@ fn p50_above_p95_rejected() {
         &450u32,
         &0u32,
         &None,
+        &AnchorStatus::Degraded,
     );
 }
 
@@ -152,8 +166,16 @@ fn zero_latency_sentinel_accepted() {
     let f = setup(&env);
 
     // Probed, never reachable: no latency to report.
-    f.client
-        .publish_probe_signals(&f.publisher, &f.anchor, &0u32, &0u32, &0u32, &3u32, &None);
+    f.client.publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &0u32,
+        &0u32,
+        &0u32,
+        &3u32,
+        &None,
+        &AnchorStatus::Degraded,
+    );
 
     let stored = f.client.get_probe_signals(&f.anchor).unwrap();
     assert_eq!(
@@ -188,6 +210,7 @@ fn publish_overwrites_previous() {
         &200u32,
         &1u32,
         &None,
+        &AnchorStatus::Degraded,
     );
     f.client.publish_probe_signals(
         &f.publisher,
@@ -197,6 +220,7 @@ fn publish_overwrites_previous() {
         &160u32,
         &0u32,
         &None,
+        &AnchorStatus::Degraded,
     );
 
     let stored = f.client.get_probe_signals(&f.anchor).unwrap();
@@ -218,6 +242,7 @@ fn an_unregistered_anchor_is_rejected() {
         &450u32,
         &0u32,
         &None,
+        &AnchorStatus::Degraded,
     );
 
     assert_eq!(res, Err(Ok(Error::AnchorNotRegistered)));
@@ -233,6 +258,7 @@ fn publish_with_deviation(f: &Fixture<'_>, deviation: Option<i32>) -> Result<(),
         &450u32,
         &0u32,
         &deviation,
+        &AnchorStatus::Degraded,
     ) {
         Ok(_) => Ok(()),
         Err(e) => Err(e.unwrap()),
@@ -279,4 +305,53 @@ fn a_legacy_record_reads_as_none_and_does_not_trap() {
     });
 
     assert_eq!(f.client.get_probe_signals(&f.anchor), None);
+}
+
+fn publish_status(f: &Fixture<'_>, uptime: u32, status: AnchorStatus) -> Result<(), Error> {
+    match f.client.try_publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &uptime,
+        &0u32,
+        &0u32,
+        &0u32,
+        &None,
+        &status,
+    ) {
+        Ok(_) => Ok(()),
+        Err(e) => Err(e.unwrap()),
+    }
+}
+
+#[test]
+fn status_round_trips_and_overwrites() {
+    let env = Env::default();
+    let f = setup(&env);
+
+    for status in [AnchorStatus::Ok, AnchorStatus::Degraded, AnchorStatus::Down] {
+        assert_eq!(publish_status(&f, 9800, status), Ok(()));
+        assert_eq!(
+            f.client.get_probe_signals(&f.anchor).unwrap().status,
+            status
+        );
+    }
+}
+
+#[test]
+fn no_uptime_is_never_ok() {
+    let env = Env::default();
+    let f = setup(&env);
+
+    assert_eq!(
+        publish_status(&f, 0, AnchorStatus::Ok),
+        Err(Error::OutOfRange)
+    );
+    assert_eq!(publish_status(&f, 0, AnchorStatus::Down), Ok(()));
+}
+
+#[test]
+fn status_discriminants_are_fixed() {
+    assert_eq!(AnchorStatus::Ok as u32, 0);
+    assert_eq!(AnchorStatus::Degraded as u32, 1);
+    assert_eq!(AnchorStatus::Down as u32, 2);
 }
