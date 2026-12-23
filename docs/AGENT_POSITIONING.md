@@ -1,6 +1,6 @@
 # Agent Positioning: Stellar Intel vs. ROZO
 
-**Last reviewed:** 2026-12-18
+**Last reviewed:** 2026-12-23
 
 Both surfaces are consumed by AI agents over MCP, and both touch
 cross-border money movement — but they abstract different problems. An
@@ -48,8 +48,11 @@ with no install required.
 
 ## The cash-out allowance flow
 
-1. **The agent** asks `intel.anchors.passing` for anchors passing on its
-   corridor, or calls `intel.anchor.passes` to check one anchor.
+1. **The agent** asks `intel.anchors.passing` (argument `corridor`, e.g.
+   `usdc-brl`) for the anchors that pass, or calls `intel.anchor.passes`
+   (argument `anchor`) to check one. Both take optional `maxStalenessSeconds`
+   (default 3600) and `maxDeviationBps` (default 500). The verdict is computed
+   off chain today, by [`lib/reputation/allowance.ts`](../lib/reputation/allowance.ts).
 2. **The agent** selects an anchor and requests payment through the user's
    Warden allowance, a smart account the user controls.
 3. **Warden** runs `__check_auth` and reads the anchor's on-chain health record.
@@ -57,9 +60,9 @@ with no install required.
    within the allowance's threshold.
 4. **The user's account** pays the anchor directly. Stellar Intel never holds
    the user's keys or funds ([non-custody boundary](NON_CUSTODY.md)).
-5. **The agent or user** can verify the record by retrieving its contract ID
-   with the contract-ID tool and looking up the ID in the
-   [Stellar Expert explorer](https://stellar.expert/explorer/public).
+5. **The agent or user** can verify the record: `intel.record.contract` (no
+   arguments) returns the network, contract id, RPC endpoint, a
+   `stellar.expert` explorer link and a command that reads the record directly.
 
 Stellar Intel publishes the health record; Warden enforces the allowance
 against it; the user holds the keys and controls the account. The MCP tools are
