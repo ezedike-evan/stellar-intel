@@ -16,6 +16,9 @@ import { ScorecardCard } from '@/components/offramp/ScorecardCard';
 import { QuoteGapCard } from '@/components/anchors/QuoteGapCard';
 import { PriceDeviationChart } from '@/components/anchors/PriceDeviationChart';
 import { RetiredWithdrawalNotice } from '@/components/anchors/RetiredWithdrawalNotice';
+import { TlsExpiryNotice } from '@/components/anchors/TlsExpiryNotice';
+import { loadTlsExpiry } from '@/lib/reputation/tls-expiry-view';
+import { TLS_EXPIRY_WARN_DAYS } from '@/lib/reputation/thresholds';
 import { AllowanceCheckBadge } from '@/components/anchors/AllowanceCheckBadge';
 import { loadAllowanceCheckView } from '@/lib/reputation/allowance-view';
 import { ExecutionSlaCard } from '@/components/anchors/ExecutionSlaCard';
@@ -122,6 +125,7 @@ export default async function AnchorDetailPage({
 
   const rows = await loadAnchorRows(anchor.id);
   const allowance = await loadAllowanceCheckView(anchor.id);
+  const tls = await loadTlsExpiry(anchor);
   const quotes = await loadAnchorQuotes(anchor.id, recordedCorridorIds(anchor)[0]);
   const marketDeviation = summarizeMarketDeviation(quotes);
   const priceCorridor = recordedCorridorIds(anchor)[0];
@@ -221,7 +225,19 @@ export default async function AnchorDetailPage({
         // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <AnchorProfile data={profileData} notice={<RetiredWithdrawalNotice anchor={anchor} />} />
+      <AnchorProfile
+        data={profileData}
+        notice={
+          <>
+            <RetiredWithdrawalNotice anchor={anchor} />
+            <TlsExpiryNotice
+              domain={anchor.serviceDomain ?? anchor.homeDomain}
+              view={tls}
+              warnBelowDays={TLS_EXPIRY_WARN_DAYS}
+            />
+          </>
+        }
+      />
       <StatusTimeline days={timeline} />
       <AllowanceCheckBadge view={allowance} />
       <ScorecardCard

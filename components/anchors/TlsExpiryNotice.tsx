@@ -1,7 +1,4 @@
-export interface TlsExpiryView {
-  daysRemaining: number;
-  checkedAt: string;
-}
+import type { TlsExpiryView } from '@/lib/reputation/tls-expiry-view';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
