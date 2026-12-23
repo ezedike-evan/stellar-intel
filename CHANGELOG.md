@@ -11,6 +11,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- Sharing an anchor page now previews that anchor's own card, with its corridors and last nightly check, and each anchor page carries Dataset structured data (#2495).
 - Reference rates are looked up once per UTC minute, and concurrent requests for the FX table share one fetch (#2486). `GET /api/v1/corridors/{corridor}/reference` now returns `asOfMinute`.
 - `/anchors` says so when the anchor health ledger is older than 48 hours or has never been written (#2471). `StaleLedgerBanner` (`components/anchors/StaleLedgerBanner.tsx`) shows "Health data may be out of date" with the ledger's age in days and its UTC date, using the existing `status-unknown` tokens, and renders nothing while the ledger is fresh. `lib/stellar/health-ledger.ts` gains `LEDGER_STALE_AFTER_MS`, `ledgerAgeMs` and `isLedgerStale`.
 - `?network=mainnet|testnet` on `GET /api/v1/anchors/census`, `GET /api/v1/anchor-health/ledger` and `GET /api/v1/anchors/{id}/health` (#2502). It defaults to mainnet, so a testnet record is never returned unless it is asked for; any other value is a 400. The three responses now carry `network`. Asking for an anchor by id on the wrong network is a 404 that names the right one.
