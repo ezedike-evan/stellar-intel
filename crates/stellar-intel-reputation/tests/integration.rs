@@ -202,6 +202,14 @@ impl MockReputationContract {
         })
     }
 
+    pub fn set_anchor_account(env: Env, account: Address, anchor_id: String) {
+        env.storage().persistent().set(&account, &anchor_id);
+    }
+
+    pub fn get_anchor_for_account(env: Env, account: Address) -> Option<String> {
+        env.storage().persistent().get(&account)
+    }
+
     pub fn publish_corridor_rate(
         env: Env,
         publisher: Address,
@@ -693,4 +701,17 @@ fn a_rate_exactly_at_the_limit_is_still_fresh() {
     env.ledger().with_mut(|l| l.timestamp += 120);
 
     assert!(reader.corridor_rate_fresh(corridor, 120).is_some());
+}
+
+#[test]
+fn reads_the_anchor_for_an_account() {
+    let env = Env::default();
+    let (contract_id, account) = setup(&env);
+    let reader = ReputationReader::new(&env, contract_id.clone());
+    assert_eq!(reader.anchor_for_account(account.clone()), None);
+
+    let anchor = String::from_str(&env, "cowrie");
+    MockReputationContractClient::new(&env, &contract_id).set_anchor_account(&account, &anchor);
+
+    assert_eq!(reader.anchor_for_account(account), Some(anchor));
 }
