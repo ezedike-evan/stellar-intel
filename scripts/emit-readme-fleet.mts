@@ -42,7 +42,9 @@ export function renderFleetBlock(
   ];
   if (censusCounts && censusCounts.routable + censusCounts.healthOnly + censusCounts.listed > 0) {
     lines.push(
-      `The directory lists ${censusCounts.routable} routable, ${censusCounts.healthOnly} health-only and ${censusCounts.listed} listed operators.`
+      censusCounts.listed > 0
+        ? `The directory lists ${censusCounts.routable} routable, ${censusCounts.healthOnly} health-only and ${censusCounts.listed} listed operators.`
+        : `The directory lists ${censusCounts.routable} routable and ${censusCounts.healthOnly} health-only operators.`
     );
   }
   return lines.join(' ');
