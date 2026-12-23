@@ -44,24 +44,48 @@ publishers via the admin gate.
 
 One record per anchor, overwritten on each publish.
 
-| Field              | Type      | Unit and bounds                                     |
-| ------------------ | --------- | --------------------------------------------------- |
-| `uptime_bps`       | `u32`     | Share of probes that reached the anchor, 0 to 10000 |
-| `p50_latency_ms`   | `u32`     | Median latency in ms; never above `p95_latency_ms`  |
-| `p95_latency_ms`   | `u32`     | 95th percentile latency in ms                       |
-| `drift_flag_count` | `u32`     | SEP drift flags the anchor currently has            |
-| `updated_at`       | `u64`     | Ledger timestamp of the write                       |
-| `publisher`        | `Address` | Who wrote it                                        |
+| Field                 | Type           | Unit and bounds                                                                                |
+| --------------------- | -------------- | ---------------------------------------------------------------------------------------------- |
+| `uptime_bps`          | `u32`          | Share of probes that reached the anchor, 0 to 10000                                            |
+| `p50_latency_ms`      | `u32`          | Median latency in ms; never above `p95_latency_ms`                                             |
+| `p95_latency_ms`      | `u32`          | 95th percentile latency in ms                                                                  |
+| `drift_flag_count`    | `u32`          | SEP drift flags the anchor currently has                                                       |
+| `updated_at`          | `u64`          | Ledger timestamp of the write, in seconds                                                      |
+| `publisher`           | `Address`      | Who wrote it                                                                                   |
+| `price_deviation_bps` | `Option<i32>`  | Quote against the market mid, -10000 to 10000; negative pays less. `None` is unknown, not fair |
+| `status`              | `AnchorStatus` | `Ok = 0`, `Degraded = 1`, `Down = 2`. Only `Ok` is safe to pay                                 |
+| `checked_at_ms`       | `u64`          | Unix time in ms when the probe ran. Judge freshness with this                                  |
 
-- **Write:** `publish_probe_signals(publisher, anchor_id, uptime_bps, p50_latency_ms, p95_latency_ms, drift_flag_count)`.
-  Publisher only. `AnchorNotRegistered` for an unknown anchor; `OutOfRange` when
-  `uptime_bps` exceeds 10000 or p50 exceeds p95.
-- **Read:** `get_probe_signals(anchor_id) -> Option<ProbeSignals>`. `None` means
-  never published.
+- **Write:** `publish_probe_signals(publisher, anchor_id, uptime_bps, p50_latency_ms, p95_latency_ms, drift_flag_count, price_deviation_bps, status, checked_at_ms)`.
+  Publisher only. `AnchorNotRegistered` for an unknown anchor. `OutOfRange` when
+  `uptime_bps` exceeds 10000, p50 exceeds p95, the deviation is outside its
+  bounds, `status` is `Ok` with zero uptime, or `checked_at_ms` is zero or more
+  than 60 seconds ahead of the ledger. `StaleProbeSignals` when it is older than
+  the stored record's (equal is accepted).
+- **Read:** `get_probe_signals(anchor_id) -> Option<ProbeSignals>` returns the
+  whole record. `get_status(anchor_id) -> Option<AnchorStatusView>` returns
+  `status`, `price_deviation_bps`, `checked_at_ms` and `updated_at` in one read,
+  without extending the TTL. `None` means never published or not yet migrated:
+  treat it as unknown and refuse.
 - `p50_latency_ms == 0 && p95_latency_ms == 0` means the anchor was probed and
   never answered. That differs from `None`, which means it was never probed.
-- A write emits a probe-signals event carrying the publisher, anchor id and
-  `uptime_bps` (`src/events.rs`).
+- Every write emits `("probe", anchor_id)` with `(publisher, uptime_bps)`. A
+  first record or a changed status also emits `("status", anchor_id)` with
+  `(publisher, previous, current)`, where `previous` is `None` the first time
+  (`src/events.rs`).
+
+### Payment accounts — `src/anchor_accounts.rs`, `src/lib.rs`
+
+Which anchor a payment address belongs to.
+
+- `set_anchor_account(caller, anchor_id, account)`: admin only. The anchor must
+  be registered; `AnchorAccountTaken` if the account maps to another anchor. To
+  rotate, set the new account, then remove the old one.
+- `remove_anchor_account(caller, account)`: admin only; fine if unmapped.
+- `get_anchor_for_account(account) -> Option<String>`: anyone.
+- `bump_anchor_account(account)`: anyone may extend the mapping's TTL.
+- Events: `("acct_set", account)` and `("acct_rm", account)`, each with
+  `(caller, anchor_id)`.
 
 ### Anchor registry — `src/anchors.rs`, `src/lib.rs`
 
@@ -125,13 +149,13 @@ Every state-changing entrypoint is gated. There are two gates, and which one
 applies depends on whether the write is an operational data feed or a
 governance action.
 
-| Gate                                                         | Entrypoints                                                                                                                                                                                   |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Publisher** (`publishers::is_authorized` + `require_auth`) | `submit_outcome`, `set_corridor_metrics`, `publish_corridor_rate`, `add_volume_savings`, `publish_probe_signals`                                                                              |
-| **Admin** (`admin::require_admin`)                           | `register_anchor`, `add_publisher`, `revoke_publisher`, `reset_corridor_aggregate`, `reset_volume_savings`, `propose_admin`, `cancel_admin_proposal`, `migrate_corridor_v2`, `migrate_all_v2` |
-| **Candidate self-auth**                                      | `accept_admin`                                                                                                                                                                                |
-| **Upgrade admin**                                            | `propose_upgrade`, `cancel_upgrade`, `upgrade` (7 days after `propose_upgrade`), `propose_upgrade_admin`, `cancel_upgrade_proposal`                                                           |
-| **Upgrade candidate self-auth**                              | `accept_upgrade_admin`                                                                                                                                                                        |
+| Gate                                                         | Entrypoints                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Publisher** (`publishers::is_authorized` + `require_auth`) | `submit_outcome`, `set_corridor_metrics`, `publish_corridor_rate`, `add_volume_savings`, `publish_probe_signals`                                                                                                                                                         |
+| **Admin** (`admin::require_admin`)                           | `register_anchor`, `add_publisher`, `revoke_publisher`, `reset_corridor_aggregate`, `reset_volume_savings`, `propose_admin`, `cancel_admin_proposal`, `migrate_corridor_v2`, `migrate_all_v2`, `set_anchor_account`, `remove_anchor_account`, `migrate_probe_signals_v2` |
+| **Candidate self-auth**                                      | `accept_admin`                                                                                                                                                                                                                                                           |
+| **Upgrade admin**                                            | `propose_upgrade`, `cancel_upgrade`, `upgrade` (7 days after `propose_upgrade`), `propose_upgrade_admin`, `cancel_upgrade_proposal`                                                                                                                                      |
+| **Upgrade candidate self-auth**                              | `accept_upgrade_admin`                                                                                                                                                                                                                                                   |
 
 `set_corridor_metrics`, `migrate_corridor_v2` and `migrate_all_v2` were
 **unguarded** until #907 — they took no caller at all, so any account could
@@ -172,6 +196,12 @@ Migration is admin-gated and idempotent, via `migrate_corridor_v2` (one pair) or
 `migrate_all_v2` (registered anchors × the compiled-in corridor list). The
 runbook, including the corridor-list caveat and what a partial migration means,
 is in [`ORACLE_MIGRATION.md`](ORACLE_MIGRATION.md).
+
+Probe records also have two shapes, and only the current one is readable. After
+an upgrade, `migrate_probe_signals_v2(caller, anchor_ids)` (admin only, at most
+50 ids) rewrites legacy records as `Down` when uptime was 0 and `Degraded`
+otherwise, never `Ok`, with no price deviation. It is idempotent, a newer publish
+wins, and it returns how many it moved.
 
 ## Upgrade & governance
 
