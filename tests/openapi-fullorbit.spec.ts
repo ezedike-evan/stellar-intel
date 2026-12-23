@@ -13,9 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const spec = JSON.parse(
-  readFileSync(resolve(process.cwd(), 'public/openapi.json'), 'utf-8')
-) as {
+const spec = JSON.parse(readFileSync(resolve(process.cwd(), 'public/openapi.json'), 'utf-8')) as {
   paths?: Record<string, Record<string, unknown> | undefined>;
   components?: { schemas?: Record<string, unknown> };
 };
@@ -45,7 +43,7 @@ function resolveRefs(obj: unknown, seen = new Set<string>()): unknown {
     if (typeof ref === 'string' && !seen.has(ref)) {
       seen.add(ref);
       const schemaName = ref.split('/').pop();
-      const schema = spec.components?.schemas?.[schemaName];
+      const schema = schemaName ? spec.components?.schemas?.[schemaName] : undefined;
       if (schema === undefined) return record;
       return resolveRefs(schema, seen);
     }
@@ -82,7 +80,7 @@ function operation(method: string, path: string): unknown {
 }
 
 /** Uppercase the method for clear error messages. */
-function methodName([method]: [string, string]): string {
+function methodName([method]: readonly [string, string]): string {
   return method.toUpperCase();
 }
 
