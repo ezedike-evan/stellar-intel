@@ -1,6 +1,9 @@
 //! Per-anchor probe signals (#1398).
 
-use reputation::{Error, ReputationContract, ReputationContractClient};
+use reputation::{
+    probe_signals::ProbeSignalsV1, storage::DataKey, Error, ReputationContract,
+    ReputationContractClient,
+};
 use soroban_sdk::{testutils::Address as _, Address, Env, String};
 
 struct Fixture<'a> {
@@ -32,8 +35,15 @@ fn publisher_can_publish_and_read() {
     let env = Env::default();
     let f = setup(&env);
 
-    f.client
-        .publish_probe_signals(&f.publisher, &f.anchor, &9800u32, &120u32, &450u32, &2u32);
+    f.client.publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &9800u32,
+        &120u32,
+        &450u32,
+        &2u32,
+        &None,
+    );
 
     let stored = f.client.get_probe_signals(&f.anchor).unwrap();
     assert_eq!(stored.uptime_bps, 9800);
@@ -50,9 +60,9 @@ fn non_publisher_is_rejected() {
     let f = setup(&env);
     let stranger = Address::generate(&env);
 
-    let res = f
-        .client
-        .try_publish_probe_signals(&stranger, &f.anchor, &9800u32, &120u32, &450u32, &0u32);
+    let res = f.client.try_publish_probe_signals(
+        &stranger, &f.anchor, &9800u32, &120u32, &450u32, &0u32, &None,
+    );
 
     assert_eq!(res, Err(Ok(Error::PublisherUnauthorized)));
     assert_eq!(f.client.get_probe_signals(&f.anchor), None);
@@ -71,6 +81,7 @@ fn revoked_publisher_is_rejected() {
         &120u32,
         &450u32,
         &0u32,
+        &None,
     );
 
     assert_eq!(res, Err(Ok(Error::PublisherUnauthorized)));
@@ -88,14 +99,22 @@ fn uptime_over_10000_rejected() {
         &120u32,
         &450u32,
         &0u32,
+        &None,
     );
 
     assert_eq!(res, Err(Ok(Error::OutOfRange)));
     assert_eq!(f.client.get_probe_signals(&f.anchor), None);
 
     // The boundary itself is fine.
-    f.client
-        .publish_probe_signals(&f.publisher, &f.anchor, &10_000u32, &120u32, &450u32, &0u32);
+    f.client.publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &10_000u32,
+        &120u32,
+        &450u32,
+        &0u32,
+        &None,
+    );
 }
 
 #[test]
@@ -110,13 +129,21 @@ fn p50_above_p95_rejected() {
         &451u32,
         &450u32,
         &0u32,
+        &None,
     );
 
     assert_eq!(res, Err(Ok(Error::OutOfRange)));
 
     // Equal is fine.
-    f.client
-        .publish_probe_signals(&f.publisher, &f.anchor, &9800u32, &450u32, &450u32, &0u32);
+    f.client.publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &9800u32,
+        &450u32,
+        &450u32,
+        &0u32,
+        &None,
+    );
 }
 
 #[test]
@@ -126,7 +153,7 @@ fn zero_latency_sentinel_accepted() {
 
     // Probed, never reachable: no latency to report.
     f.client
-        .publish_probe_signals(&f.publisher, &f.anchor, &0u32, &0u32, &0u32, &3u32);
+        .publish_probe_signals(&f.publisher, &f.anchor, &0u32, &0u32, &0u32, &3u32, &None);
 
     let stored = f.client.get_probe_signals(&f.anchor).unwrap();
     assert_eq!(
@@ -153,10 +180,24 @@ fn publish_overwrites_previous() {
     let env = Env::default();
     let f = setup(&env);
 
-    f.client
-        .publish_probe_signals(&f.publisher, &f.anchor, &9000u32, &100u32, &200u32, &1u32);
-    f.client
-        .publish_probe_signals(&f.publisher, &f.anchor, &9900u32, &80u32, &160u32, &0u32);
+    f.client.publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &9000u32,
+        &100u32,
+        &200u32,
+        &1u32,
+        &None,
+    );
+    f.client.publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &9900u32,
+        &80u32,
+        &160u32,
+        &0u32,
+        &None,
+    );
 
     let stored = f.client.get_probe_signals(&f.anchor).unwrap();
     assert_eq!(stored.uptime_bps, 9900);
@@ -176,8 +217,66 @@ fn an_unregistered_anchor_is_rejected() {
         &120u32,
         &450u32,
         &0u32,
+        &None,
     );
 
     assert_eq!(res, Err(Ok(Error::AnchorNotRegistered)));
     assert_eq!(f.client.get_probe_signals(&invented), None);
+}
+
+fn publish_with_deviation(f: &Fixture<'_>, deviation: Option<i32>) -> Result<(), Error> {
+    match f.client.try_publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &9800u32,
+        &120u32,
+        &450u32,
+        &0u32,
+        &deviation,
+    ) {
+        Ok(_) => Ok(()),
+        Err(e) => Err(e.unwrap()),
+    }
+}
+
+#[test]
+fn price_deviation_round_trips_within_range() {
+    let env = Env::default();
+    let f = setup(&env);
+
+    for value in [Some(-85), None, Some(10_000), Some(-10_000)] {
+        assert_eq!(publish_with_deviation(&f, value), Ok(()));
+        let stored = f.client.get_probe_signals(&f.anchor).unwrap();
+        assert_eq!(stored.price_deviation_bps, value);
+    }
+
+    for value in [10_001, -10_001] {
+        assert_eq!(
+            publish_with_deviation(&f, Some(value)),
+            Err(Error::OutOfRange)
+        );
+        let stored = f.client.get_probe_signals(&f.anchor).unwrap();
+        assert_eq!(stored.price_deviation_bps, Some(-10_000));
+    }
+}
+
+#[test]
+fn a_legacy_record_reads_as_none_and_does_not_trap() {
+    let env = Env::default();
+    let f = setup(&env);
+    env.as_contract(&f.client.address, || {
+        env.storage().persistent().set(
+            &DataKey::ProbeSignals(f.anchor.clone()),
+            &ProbeSignalsV1 {
+                uptime_bps: 9800,
+                p50_latency_ms: 1,
+                p95_latency_ms: 2,
+                drift_flag_count: 0,
+                updated_at: 5,
+                publisher: f.publisher.clone(),
+            },
+        );
+    });
+
+    assert_eq!(f.client.get_probe_signals(&f.anchor), None);
 }

@@ -101,6 +101,7 @@ fn fuzz_publish_probe_signals_range_and_persistence() {
             &p50,
             &p95,
             &drift,
+            &None,
         );
 
         if expected_ok {
@@ -160,8 +161,15 @@ fn fuzz_publish_probe_signals_unauthorized_and_unregistered() {
 
     // Seed an initial valid record so we can verify rejected calls leave storage untouched.
     env.ledger().set_timestamp(1_700_000_000);
-    f.client
-        .publish_probe_signals(&f.publisher, &f.anchor, &9_500u32, &100u32, &250u32, &1u32);
+    f.client.publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &9_500u32,
+        &100u32,
+        &250u32,
+        &1u32,
+        &None,
+    );
     let baseline = f.client.get_probe_signals(&f.anchor);
 
     for case in 0..AUTH_AND_UNREGISTERED_CASES {
@@ -181,6 +189,7 @@ fn fuzz_publish_probe_signals_unauthorized_and_unregistered() {
             &p50,
             &p95,
             &drift,
+            &None,
         );
         assert_eq!(
             unauth,
@@ -203,6 +212,7 @@ fn fuzz_publish_probe_signals_unauthorized_and_unregistered() {
             &valid_p50,
             &valid_p95,
             &drift,
+            &None,
         );
         assert_eq!(
             unreg,
