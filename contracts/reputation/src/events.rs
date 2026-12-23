@@ -24,6 +24,8 @@
 //! | Topics                                 | Data                              |
 //! |----------------------------------------|-----------------------------------|
 //! | `("anchor_reg", anchor_id)`            | `caller`                          |
+//! | `("acct_set", account)`                | `(caller, anchor_id)`             |
+//! | `("acct_rm", account)`                 | `(caller, anchor_id)`             |
 //! | `("pub_add", publisher)`               | `caller`                          |
 //! | `("pub_rev", publisher)`               | `caller`                          |
 //! | `("adm_prop", candidate)`              | `caller` (current admin)          |
@@ -223,6 +225,22 @@ pub fn upgraded(env: &Env, upgrade_admin: &Address, new_wasm_hash: &BytesN<32>, 
     env.events().publish(
         (symbol_short!("upgrade"), upgrade_admin.clone()),
         (new_wasm_hash.clone(), new_version),
+    );
+}
+
+/// `account` was mapped to `anchor_id`.
+pub fn anchor_account_set(env: &Env, caller: &Address, account: &Address, anchor_id: &String) {
+    env.events().publish(
+        (symbol_short!("acct_set"), account.clone()),
+        (caller.clone(), anchor_id.clone()),
+    );
+}
+
+/// The mapping from `account` to `anchor_id` was removed.
+pub fn anchor_account_removed(env: &Env, caller: &Address, account: &Address, anchor_id: &String) {
+    env.events().publish(
+        (symbol_short!("acct_rm"), account.clone()),
+        (caller.clone(), anchor_id.clone()),
     );
 }
 

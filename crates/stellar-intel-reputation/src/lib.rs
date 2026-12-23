@@ -76,6 +76,9 @@ pub trait ReputationOracle {
     /// unknown: refuse.
     fn get_status(env: Env, anchor_id: String) -> Option<AnchorStatusView>;
 
+    /// The anchor a payment account belongs to, if mapped.
+    fn get_anchor_for_account(env: Env, account: Address) -> Option<String>;
+
     /// The latest published block-level rate for a corridor, or `None` when
     /// none has been published. `rate` is scaled by 10^`decimals` fiat units
     /// per 1 USDC.
@@ -313,6 +316,11 @@ impl<'a> ReputationReader<'a> {
     /// not yet migrated: treat it as unknown and refuse.
     pub fn status(&self, anchor_id: String) -> Option<AnchorStatusView> {
         self.client.get_status(&anchor_id)
+    }
+
+    /// The anchor id a payment account belongs to, if the oracle maps it.
+    pub fn anchor_for_account(&self, account: Address) -> Option<String> {
+        self.client.get_anchor_for_account(&account)
     }
 
     /// Read the latest published rate for a corridor.

@@ -6,6 +6,7 @@ use soroban_sdk::{contract, contracterror, contractimpl, Address, BytesN, Env, S
 
 pub mod admin;
 pub mod aggregate;
+pub mod anchor_accounts;
 pub mod anchors;
 pub mod corridor_rate;
 pub mod corridors;
@@ -46,6 +47,8 @@ pub enum Error {
     LimitReached = 19,
     /// `checked_at_ms` is older than the record already stored for this anchor.
     StaleProbeSignals = 20,
+    /// This account is already mapped to another anchor.
+    AnchorAccountTaken = 21,
 }
 
 #[contract]
@@ -461,6 +464,38 @@ impl ReputationContract {
     /// unknown and refuse.
     pub fn get_status(env: Env, anchor_id: String) -> Option<probe_signals::AnchorStatusView> {
         probe_signals::get_status(&env, anchor_id)
+    }
+
+    /// Admin-only. Map a payment account to an anchor. To rotate, set the new
+    /// account then remove the old one.
+    pub fn set_anchor_account(
+        env: Env,
+        caller: Address,
+        anchor_id: String,
+        account: Address,
+    ) -> Result<(), Error> {
+        admin::require_admin(&env, &caller)?;
+        anchor_accounts::set(&env, &caller, anchor_id, account)?;
+        storage::extend_instance(&env);
+        Ok(())
+    }
+
+    /// Admin-only. Remove a payment account's mapping; fine if it has none.
+    pub fn remove_anchor_account(env: Env, caller: Address, account: Address) -> Result<(), Error> {
+        admin::require_admin(&env, &caller)?;
+        anchor_accounts::remove(&env, &caller, account);
+        storage::extend_instance(&env);
+        Ok(())
+    }
+
+    /// The anchor `account` belongs to, if mapped.
+    pub fn get_anchor_for_account(env: Env, account: Address) -> Option<String> {
+        anchor_accounts::get(&env, account)
+    }
+
+    /// Anyone may pay to keep a mapping alive.
+    pub fn bump_anchor_account(env: Env, account: Address) {
+        anchor_accounts::bump(&env, account);
     }
 
     /// Read the latest published rate for `corridor`, or `None` if unset.
