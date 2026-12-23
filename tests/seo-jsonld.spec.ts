@@ -283,6 +283,11 @@ describe('getOrganizationJsonLd', () => {
 });
 
 describe('getWebSiteJsonLd', () => {
+  it('promises no probe interval', () => {
+    const website = getWebSiteJsonLd('https://stellar-intel.vercel.app');
+    expect(JSON.stringify(website)).not.toMatch(/five minutes/i);
+  });
+
   it('emits schema.org WebSite with SearchAction potentialAction', () => {
     const website = getWebSiteJsonLd('https://stellar-intel.vercel.app');
     expect(website['@context']).toBe('https://schema.org');
