@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryWebhookStore, _setWebhookStore, getWebhookStore } from '@/lib/webhooks/store';
-import type { DeliveryRecord, WebhookEvent, WebhookEventKind, WebhookSubscription } from '@/lib/webhooks/types';
+import type {
+  DeliveryRecord,
+  WebhookEvent,
+  WebhookEventKind,
+  WebhookSubscription,
+} from '@/lib/webhooks/types';
 
 // Tests for the Postgres-backed webhook store (#1337).
 //
@@ -457,7 +462,10 @@ describe('PostgresWebhookStore (#1337)', () => {
         createdAt: '2026-11-20T12:00:00.000Z',
       });
 
-      const results = await store.listRecentEvents(['anchor.status_changed' as WebhookEventKind], 5);
+      const results = await store.listRecentEvents(
+        ['anchor.status_changed' as WebhookEventKind],
+        5
+      );
 
       const call = db.query.mock.calls.find(([sql]) => String(sql).includes('kind = ANY')) as [
         string,
@@ -500,7 +508,10 @@ describe('PostgresWebhookStore (#1337)', () => {
       });
       await store.recordEvent({ ...FAILED_EVENT, id: 'd' });
 
-      const results = await store.listRecentEvents(['anchor.status_changed' as WebhookEventKind], 2);
+      const results = await store.listRecentEvents(
+        ['anchor.status_changed' as WebhookEventKind],
+        2
+      );
 
       expect(results.map((e) => e.id)).toEqual(['c', 'b']);
     });
@@ -609,7 +620,10 @@ describe('InMemoryWebhookStore.listRecentEvents', () => {
     await store.recordEvent(health);
     await store.recordEvent(newer);
 
-    const byStatus = await store.listRecentEvents(['anchor.status_changed' as WebhookEventKind], 10);
+    const byStatus = await store.listRecentEvents(
+      ['anchor.status_changed' as WebhookEventKind],
+      10
+    );
     expect(byStatus.map((e) => e.id)).toEqual(['3', '1']);
 
     const capped = await store.listRecentEvents(['anchor.status_changed' as WebhookEventKind], 1);
