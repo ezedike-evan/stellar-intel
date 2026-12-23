@@ -9,9 +9,28 @@ import {
   getUsdFxRateDetail,
 } from '@/lib/fx/rates';
 import { referenceMidPrice } from '@/lib/fx/reference-mid';
+import { fetchCorridorRates } from '@/lib/stellar/server-rates';
+import { getAnchorsByCorridorId, getCorridorAsset, getCorridorById } from '@/lib/stellar/anchors';
+import { resolveAnchor } from '@/lib/stellar/sep1';
+import { assertSep38Capable, getSep38Price } from '@/lib/stellar/sep38';
+import { getSep24Info } from '@/lib/stellar/sep24';
+import type { Anchor, Sep1TomlData } from '@/types';
 import { USDC_ASSET } from '@/constants/anchors';
 import openErApi from './fixtures/fx/open-er-api-usd.json';
 import currencyApi from './fixtures/fx/currency-api-usd.json';
+
+vi.mock('@/lib/stellar/anchors', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/stellar/anchors')>()),
+  getAnchorsByCorridorId: vi.fn(),
+  getCorridorById: vi.fn(),
+  getCorridorAsset: vi.fn(),
+}));
+vi.mock('@/lib/stellar/sep1', () => ({ resolveAnchor: vi.fn() }));
+vi.mock('@/lib/stellar/sep38', () => ({ assertSep38Capable: vi.fn(), getSep38Price: vi.fn() }));
+vi.mock('@/lib/stellar/sep24', () => ({ getSep24Info: vi.fn() }));
+vi.mock('@/lib/reputation/scores', () => ({
+  fetchReputationScores: vi.fn().mockResolvedValue(new Map()),
+}));
 
 const PRIMARY_URL = 'https://open.er-api.com/v6/latest/USD';
 
@@ -142,5 +161,82 @@ describe('reference FX fallbacks', () => {
     await expect(
       referenceMidPrice({ code: USDC_ASSET.code, issuer: USDC_ASSET.issuer ?? null }, 'NGN')
     ).rejects.toThrow(FxDisagreementError);
+  });
+});
+
+describe('corridor rates when the reference is in trouble', () => {
+  const originalFetch = global.fetch;
+  const issuer = USDC_ASSET.issuer ?? null;
+  const anchor: Anchor = {
+    id: 'test-anchor',
+    name: 'Test Anchor',
+    homeDomain: 'anchor.example.com',
+    corridors: ['usdc-ngn'],
+    assetCode: 'USDC',
+    assetIssuer: issuer ?? '',
+    seps: ['sep24'],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _clearFxCache();
+    vi.mocked(getAnchorsByCorridorId).mockReturnValue([anchor]);
+    vi.mocked(getCorridorById).mockReturnValue({
+      id: 'usdc-ngn',
+      from: 'USDC',
+      fromIssuer: issuer,
+      fromPeg: 'USD',
+      to: 'NGN',
+      countryCode: 'NG',
+      countryName: 'Nigeria',
+    });
+    vi.mocked(getCorridorAsset).mockReturnValue({ code: 'USDC', issuer, peg: 'USD' });
+    vi.mocked(resolveAnchor).mockResolvedValue({
+      domain: anchor.homeDomain,
+      TRANSFER_SERVER_SEP0024: 'https://anchor.example.com/sep24',
+      TRANSFER_SERVER: null,
+      capabilities: { sep6: false, sep24: true, sep38: false },
+    } as unknown as Sep1TomlData);
+    vi.mocked(assertSep38Capable).mockImplementation(() => {
+      throw new Error('no SEP-38');
+    });
+    vi.mocked(getSep24Info).mockResolvedValue({
+      withdraw: { USDC: { enabled: true, fee_fixed: 2, fee_percent: 0 } },
+    } as unknown as Awaited<ReturnType<typeof getSep24Info>>);
+  });
+  afterEach(() => {
+    global.fetch = originalFetch;
+    _clearFxCache();
+  });
+
+  it('records a SEP-24-only anchor as an error when the sources disagree', async () => {
+    routeFetch({ primary: primaryApart(0.2), secondary: currencyApi });
+    const result = await fetchCorridorRates('usdc-ngn', '100');
+
+    expect(result.rates).toHaveLength(0);
+    expect(result.errors.find((e) => e.anchorId === anchor.id)?.reason).toMatch(/disagree/i);
+  });
+
+  it('still returns a rate when only one source is up', async () => {
+    routeFetch({ primary: 500, secondary: currencyApi });
+    const result = await fetchCorridorRates('usdc-ngn', '100');
+
+    expect(result.rates.map((r) => r.anchorId)).toEqual([anchor.id]);
+  });
+
+  it('returns a SEP-38 quote unchecked when both FX sources are down', async () => {
+    routeFetch({ primary: 500, secondary: 'network' });
+    vi.mocked(assertSep38Capable).mockReturnValue('https://anchor.example.com/sep38');
+    vi.mocked(getSep38Price).mockResolvedValue({
+      buy_amount: '150000',
+      sell_amount: '100',
+      price: '0.000667',
+    } as unknown as Awaited<ReturnType<typeof getSep38Price>>);
+
+    const result = await fetchCorridorRates('usdc-ngn', '100');
+
+    expect(result.rates).toHaveLength(1);
+    expect(result.rates[0]?.source).toBe('sep38');
+    expect(result.rates[0]?.marketDeviationBps).toBeUndefined();
   });
 });
