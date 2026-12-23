@@ -47,6 +47,7 @@ const EXPECTED_TOOLS = [
   'intel.probe.coverage',
   'intel.leaderboard',
   'intel.corridors',
+  'intel.record.contract',
   'intel.anchor.passes',
   'intel.anchors.passing',
   'intel.onramp.quote',
