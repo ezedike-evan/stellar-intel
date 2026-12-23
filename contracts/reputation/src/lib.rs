@@ -456,6 +456,13 @@ impl ReputationContract {
         probe_signals::get(&env, anchor_id)
     }
 
+    /// The status, price deviation and probe time for `anchor_id`. `None`
+    /// means never probed or not yet migrated; a consumer must treat it as
+    /// unknown and refuse.
+    pub fn get_status(env: Env, anchor_id: String) -> Option<probe_signals::AnchorStatusView> {
+        probe_signals::get_status(&env, anchor_id)
+    }
+
     /// Read the latest published rate for `corridor`, or `None` if unset.
     pub fn get_corridor_rate(env: Env, corridor: String) -> Option<corridor_rate::CorridorRate> {
         corridor_rate::get(&env, corridor)

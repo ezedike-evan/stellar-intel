@@ -6,7 +6,7 @@ use reputation::{
     ReputationContractClient,
 };
 use soroban_sdk::{
-    testutils::{Address as _, Ledger as _},
+    testutils::{storage::Persistent as _, Address as _, Ledger as _},
     Address, Env, String,
 };
 
@@ -424,4 +424,60 @@ fn an_overflowing_ledger_time_is_an_error_not_a_panic() {
     env.ledger().set_timestamp(u64::MAX / 999);
 
     assert_eq!(publish_at(&f, 1), Err(Error::ArithmeticOverflow));
+}
+
+#[test]
+fn get_status_follows_the_latest_record() {
+    let env = Env::default();
+    let f = setup(&env);
+    assert_eq!(f.client.get_status(&f.anchor), None);
+
+    for (checked_at, status) in [(NOW_MS - 1, AnchorStatus::Ok), (NOW_MS, AnchorStatus::Down)] {
+        f.client.publish_probe_signals(
+            &f.publisher,
+            &f.anchor,
+            &9800u32,
+            &1u32,
+            &2u32,
+            &0u32,
+            &Some(-85),
+            &status,
+            &checked_at,
+        );
+        let full = f.client.get_probe_signals(&f.anchor).unwrap();
+        let view = f.client.get_status(&f.anchor).unwrap();
+        assert_eq!(
+            (
+                view.status,
+                view.price_deviation_bps,
+                view.checked_at_ms,
+                view.updated_at
+            ),
+            (
+                full.status,
+                full.price_deviation_bps,
+                full.checked_at_ms,
+                full.updated_at
+            )
+        );
+    }
+}
+
+#[test]
+fn get_status_does_not_bump_the_ttl() {
+    let env = Env::default();
+    let f = setup(&env);
+    assert_eq!(publish_at(&f, NOW_MS), Ok(()));
+    let key = DataKey::ProbeSignalsV2(f.anchor.clone());
+    env.ledger().with_mut(|l| l.sequence_number += 1_000);
+    let ttl = || {
+        env.as_contract(&f.client.address, || {
+            env.storage().persistent().get_ttl(&key)
+        })
+    };
+
+    let before = ttl();
+    f.client.get_status(&f.anchor);
+
+    assert_eq!(ttl(), before);
 }
