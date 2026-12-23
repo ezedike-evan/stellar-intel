@@ -15,6 +15,13 @@
 //! wrappers (`ReputationReader`) so consumer contracts don't have to
 //! remember tuple field order for every read entrypoint.
 //!
+//! # Check before paying
+//!
+//! ```ignore
+//! let view = ReputationReader::new(&env, oracle)
+//!     .check_allowance(anchor_id, &AllowancePolicy::default())?;
+//! ```
+//!
 //! # Example
 //!
 //! ```ignore
@@ -175,6 +182,59 @@ pub struct AnchorStatusView {
     pub updated_at: u64,
 }
 
+/// Why an anchor must not be paid.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Refusal {
+    /// There is no record for the anchor.
+    AnchorUnknown,
+    /// Its status is not ok.
+    AnchorUnhealthy,
+    /// It was probed longer ago than the policy allows.
+    RecordStale,
+    /// No price was recorded.
+    PriceUnknown,
+    /// Its price is further from the market than the policy allows.
+    PriceOffMarket,
+}
+
+/// The allowance's limits. The default matches `DEFAULT_ALLOWANCE_THRESHOLDS`
+/// in `lib/reputation/allowance.ts`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AllowancePolicy {
+    pub max_staleness_seconds: u64,
+    pub max_deviation_bps: u32,
+}
+
+impl Default for AllowancePolicy {
+    fn default() -> Self {
+        Self {
+            max_staleness_seconds: 3600,
+            max_deviation_bps: 500,
+        }
+    }
+}
+
+/// Decides whether an anchor may be paid; the first failing check wins. Values
+/// exactly at a limit pass, and a probe time in the future is not stale.
+pub fn evaluate_allowance(
+    view: Option<&AnchorStatusView>,
+    now_seconds: u64,
+    policy: &AllowancePolicy,
+) -> Result<(), Refusal> {
+    let view = view.ok_or(Refusal::AnchorUnknown)?;
+    if view.status != AnchorStatus::Ok {
+        return Err(Refusal::AnchorUnhealthy);
+    }
+    if now_seconds.saturating_sub(view.checked_at_ms / 1000) > policy.max_staleness_seconds {
+        return Err(Refusal::RecordStale);
+    }
+    let deviation = view.price_deviation_bps.ok_or(Refusal::PriceUnknown)?;
+    if deviation.unsigned_abs() > policy.max_deviation_bps {
+        return Err(Refusal::PriceOffMarket);
+    }
+    Ok(())
+}
+
 /// Summary of a reputation slice derived client-side from `recent_outcomes`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReputationAggregate {
@@ -321,6 +381,20 @@ impl<'a> ReputationReader<'a> {
     /// The anchor id a payment account belongs to, if the oracle maps it.
     pub fn anchor_for_account(&self, account: Address) -> Option<String> {
         self.client.get_anchor_for_account(&account)
+    }
+
+    /// The one call to make just before paying an anchor: reads its status and
+    /// applies [`evaluate_allowance`] at the current ledger time, returning the
+    /// view on success. A missing record is refused, never treated as ok.
+    pub fn check_allowance(
+        &self,
+        anchor_id: String,
+        policy: &AllowancePolicy,
+    ) -> Result<AnchorStatusView, Refusal> {
+        let view = self.status(anchor_id);
+        let now = self.client.env.ledger().timestamp();
+        evaluate_allowance(view.as_ref(), now, policy)?;
+        view.ok_or(Refusal::AnchorUnknown)
     }
 
     /// Read the latest published rate for a corridor.

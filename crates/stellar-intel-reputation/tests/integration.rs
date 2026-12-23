@@ -4,8 +4,8 @@ use soroban_sdk::{
     Address, Env, String, Vec,
 };
 use stellar_intel_reputation::{
-    AnchorStatus, AnchorStatusView, CorridorAggregate, CorridorRate, ProbeSignals,
-    ReputationReader, VolumeSavings,
+    AllowancePolicy, AnchorStatus, AnchorStatusView, CorridorAggregate, CorridorRate, ProbeSignals,
+    Refusal, ReputationReader, VolumeSavings,
 };
 
 /// Storage keys for the extra mock entrypoints below (`list_anchors`,
@@ -189,6 +189,23 @@ impl MockReputationContract {
 
     pub fn get_probe_signals(env: Env, anchor_id: String) -> Option<ProbeSignals> {
         env.storage().persistent().get(&MockKey::Probe(anchor_id))
+    }
+
+    pub fn set_status(env: Env, anchor_id: String, checked_at_ms: u64) {
+        let record = ProbeSignals {
+            uptime_bps: 10_000,
+            p50_latency_ms: 1,
+            p95_latency_ms: 2,
+            drift_flag_count: 0,
+            updated_at: env.ledger().timestamp(),
+            publisher: env.current_contract_address(),
+            price_deviation_bps: Some(12),
+            status: AnchorStatus::Ok,
+            checked_at_ms,
+        };
+        env.storage()
+            .persistent()
+            .set(&MockKey::Probe(anchor_id), &record);
     }
 
     pub fn get_status(env: Env, anchor_id: String) -> Option<AnchorStatusView> {
@@ -714,4 +731,32 @@ fn reads_the_anchor_for_an_account() {
     MockReputationContractClient::new(&env, &contract_id).set_anchor_account(&account, &anchor);
 
     assert_eq!(reader.anchor_for_account(account), Some(anchor));
+}
+
+#[test]
+fn check_allowance_passes_a_fresh_ok_anchor_and_refuses_the_rest() {
+    let env = Env::default();
+    let (contract_id, _) = setup(&env);
+    let reader = ReputationReader::new(&env, contract_id.clone());
+    let anchor = String::from_str(&env, "cowrie");
+    let policy = AllowancePolicy::default();
+    MockReputationContractClient::new(&env, &contract_id).set_status(&anchor, &1_800_000_000_000);
+    env.ledger().set_timestamp(1_800_000_005);
+
+    assert_eq!(
+        reader
+            .check_allowance(anchor.clone(), &policy)
+            .map(|view| view.status),
+        Ok(AnchorStatus::Ok)
+    );
+    assert_eq!(
+        reader.check_allowance(String::from_str(&env, "nobody"), &policy),
+        Err(Refusal::AnchorUnknown)
+    );
+
+    env.ledger().set_timestamp(1_800_003_601);
+    assert_eq!(
+        reader.check_allowance(anchor, &policy),
+        Err(Refusal::RecordStale)
+    );
 }
