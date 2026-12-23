@@ -1,3 +1,8 @@
+import {
+  evaluateCorridorAllowance,
+  DEFAULT_ALLOWANCE_THRESHOLDS,
+  UnknownCorridorError,
+} from '@/lib/reputation/allowance';
 import { GraphQLError } from 'graphql';
 import {
   ANCHORS,
@@ -49,6 +54,31 @@ function resolveAnchor(_root: unknown, args: { id: string }) {
 function resolveAnchors(_root: unknown, args: { corridorId?: string | null }) {
   const anchors = args.corridorId ? getAnchorsByCorridorId(args.corridorId) : ANCHORS;
   return anchors.map(toGraphAnchor);
+}
+
+async function resolvePassing(
+  _root: unknown,
+  args: { corridor: string; maxStalenessSeconds?: number | null; maxDeviationBps?: number | null }
+) {
+  const bad = (message: string) =>
+    new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+
+  const maxStalenessSeconds =
+    args.maxStalenessSeconds ?? DEFAULT_ALLOWANCE_THRESHOLDS.maxStalenessSeconds;
+  const maxDeviationBps = args.maxDeviationBps ?? DEFAULT_ALLOWANCE_THRESHOLDS.maxDeviationBps;
+  if (maxStalenessSeconds < 60 || maxStalenessSeconds > 604800) {
+    throw bad('maxStalenessSeconds must be from 60 to 604800');
+  }
+  if (maxDeviationBps < 0 || maxDeviationBps > 10000) {
+    throw bad('maxDeviationBps must be from 0 to 10000');
+  }
+
+  try {
+    return await evaluateCorridorAllowance(args.corridor, { maxStalenessSeconds, maxDeviationBps });
+  } catch (err) {
+    if (err instanceof UnknownCorridorError) throw bad(err.message);
+    throw err;
+  }
 }
 
 async function resolveRates(
@@ -172,6 +202,7 @@ export const resolvers = {
     anchor: resolveAnchor,
     anchors: resolveAnchors,
     rates: resolveRates,
+    passing: resolvePassing,
     health: resolveHealth,
     anchorSla: resolveAnchorSla,
   },

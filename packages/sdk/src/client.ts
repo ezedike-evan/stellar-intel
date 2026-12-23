@@ -8,6 +8,7 @@ import type {
   AdjudicationLogResponse,
   RefundGateMetrics,
   AnchorCensusResponse,
+  CorridorAllowance,
   AnchorHealth,
   AnchorHealthLedgerArtifact,
   AnchorPriceHistory,
@@ -290,6 +291,20 @@ export class StellarIntelClient {
    * Every surveyed anchor — routable, health-only, or merely listed — not only
    * the anchors registered for routing. Pass `tier` to filter to one bucket.
    */
+  async getPassingAnchors(
+    corridorId: string,
+    options: { maxStalenessSeconds?: number; maxDeviationBps?: number } = {}
+  ): Promise<CorridorAllowance> {
+    const query = new URLSearchParams({ corridor: corridorId });
+    for (const [key, value] of Object.entries(options)) {
+      if (value !== undefined) query.set(key, String(value));
+    }
+    return this.request<CorridorAllowance>({
+      method: 'GET',
+      path: `/api/v1/anchors/passing?${query.toString()}`,
+    });
+  }
+
   async getAnchorCensus(
     tier?: 'routable' | 'health-only' | 'listed'
   ): Promise<AnchorCensusResponse> {

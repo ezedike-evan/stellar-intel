@@ -6,7 +6,52 @@
  * exact same lib/ functions REST uses (see lib/graphql/resolvers.ts).
  */
 export const typeDefs = /* GraphQL */ `
+  type AllowanceReason {
+    code: String!
+    detail: String!
+  }
+
+  type AllowanceChecks {
+    clean: Boolean!
+    fresh: Boolean!
+    fairlyPriced: Boolean!
+  }
+
+  type AllowanceThresholds {
+    maxStalenessSeconds: Int!
+    maxDeviationBps: Int!
+  }
+
+  type AllowanceRecord {
+    anchorId: ID!
+    status: String!
+    checkedAt: String
+    priceDeviationBps: Int
+    priceCorridor: String
+  }
+
+  type AllowanceVerdict {
+    anchorId: ID!
+    passes: Boolean!
+    reasons: [AllowanceReason!]!
+    checks: AllowanceChecks!
+    record: AllowanceRecord
+    thresholds: AllowanceThresholds!
+    evaluatedAt: String!
+    source: String!
+  }
+
+  type CorridorAllowance {
+    corridor: ID!
+    evaluatedAt: String!
+    thresholds: AllowanceThresholds!
+    passing: [AllowanceVerdict!]!
+    failing: [AllowanceVerdict!]!
+  }
+
   type Query {
+    "Which anchors on a corridor pass the cash-out allowance check now, and why the others do not."
+    passing(corridor: ID!, maxStalenessSeconds: Int, maxDeviationBps: Int): CorridorAllowance!
     "A single anchor by id. Returns null if the id is unknown."
     anchor(id: ID!): Anchor
     "Anchors serving a corridor, or every known anchor when corridorId is omitted."

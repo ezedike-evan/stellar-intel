@@ -56,6 +56,11 @@ describe('Route OpenGraph images (#1065)', () => {
     await assertValidPng(res);
   });
 
+  it('serves /anchors/[id] OG image for an anchor with no corridors', async () => {
+    const res = await AnchorDetailOg({ params: Promise.resolve({ id: 'ntokens' }) });
+    await assertValidPng(res);
+  });
+
   it('serves /anchors/standings OG image with standard dimensions', async () => {
     expect(standingsSize).toEqual({ width: 1200, height: 630 });
     expect(standingsType).toBe('image/png');
