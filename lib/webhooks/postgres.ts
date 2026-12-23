@@ -142,6 +142,19 @@ export class PostgresWebhookStore implements WebhookStore {
     return row ? (JSON.parse(row['body'] as string) as WebhookEvent) : null;
   }
 
+  async listRecentEvents(
+    kinds: readonly WebhookEventKind[],
+    limit: number
+  ): Promise<WebhookEvent[]> {
+    await ensureSchema();
+    const rawLimit = Math.max(1, Math.min(500, limit));
+    const { rows } = await getSqlExecutor().query(
+      `SELECT body FROM webhook_events WHERE kind = ANY($1::text[]) ORDER BY created_at DESC LIMIT $2`,
+      [kinds, rawLimit]
+    );
+    return rows.map((row) => JSON.parse(row['body'] as string) as WebhookEvent);
+  }
+
   async saveSubscription(sub: WebhookSubscription): Promise<void> {
     await ensureSchema();
     // Upsert, matching the in-memory store's Map.set.
