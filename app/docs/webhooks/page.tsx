@@ -81,7 +81,7 @@ export const EVENTS: { kind: string; description: string; emitted: boolean }[] =
   {
     kind: 'anchor.status_changed',
     description: "An anchor's record status moves between ok, degraded and down",
-    emitted: false,
+    emitted: true,
   },
 ];
 

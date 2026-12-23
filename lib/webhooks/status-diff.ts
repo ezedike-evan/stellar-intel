@@ -9,7 +9,7 @@ export interface StatusChange {
   to: RecordStatus;
 }
 
-/** One anchor's derived record. #2454 is to add `status` and `checkedAtMs` to `ProbeSignals`. */
+/** The parts of the publisher's `ProbeSignals` an event is built from. */
 export interface StatusSignal {
   anchorId: string;
   status: RecordStatus;
@@ -63,8 +63,9 @@ export async function emitStatusChanges(
 ): Promise<number> {
   const emit = deps.emit ?? emitWebhookEvent;
   const save = deps.setSnapshot ?? setStatusSnapshot;
+  // With no uptime samples nothing is written on chain, so there is no status to report.
   const next: Record<string, RecordStatus> = Object.fromEntries(
-    signals.map((s) => [s.anchorId, s.status])
+    signals.filter((s) => s.uptimeRatio !== null).map((s) => [s.anchorId, s.status])
   );
 
   const prev = previous(await (deps.getSnapshot ?? getStatusSnapshot)(), network);

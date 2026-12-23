@@ -9,23 +9,23 @@ Stellar Intel can push real-time event notifications to your HTTPS endpoint inst
 Fifteen kinds can be subscribed to. "Live" kinds have a producer; the others are accepted
 by `POST /api/webhooks/subscriptions` and start arriving once their producer ships.
 
-| Kind                           | Fires when                                                                                                                | Status          |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `intent.created`               | `POST /api/intent/offramp`, `POST /api/v1/intent/offramp` or `POST /api/v1/intent/onramp` returns 200                     | Live            |
-| `intent.settled`               | `POST /api/reputation/append` returns 201 for a `completed` outcome                                                       | Live            |
-| `intent.failed`                | `POST /api/reputation/append` returns 201 for an `error`, `expired` or `refunded` outcome                                 | Live            |
-| `reputation.event_written`     | `POST /api/reputation/append` returns 201                                                                                 | Live            |
-| `anchor.health_status_changed` | The publisher tick sees an anchor's `degraded` flag change                                                                | Live            |
-| `intent.rejected`              | An off-ramp intent route refuses a signed intent (401 bad signature, 400 missing replay fields, 409 replay, 422 no route) | Live            |
-| `intent.expired`               | An off-ramp intent route answers 410: the intent's `deadline` has passed                                                  | Live            |
-| `settlement.status_changed`    | `POST /api/intent/status` observes a new status for an anchor transaction                                                 | Live            |
-| `dispute.opened`               | `POST /api/reputation/dispute` returns 201                                                                                | Live            |
-| `dispute.resolved`             | `POST /api/admin/disputes` accepts or rejects a dispute (200)                                                             | Live            |
-| `oracle.published`             | The publisher tick writes outcomes, rates, metrics or probe signals on chain                                              | Live            |
-| `intent.slippage_breach`       | `POST /api/reputation/append` records an outcome below the intent's `minReceive`                                          | Live            |
-| `refund.opened`                | `POST /api/reputation/append` opens a new refund case (refunded, failed after payment, or a slippage breach)              | Live            |
-| `refund.acknowledged`          | `POST /api/refunds/ack` records the signer's acknowledgement of a refund (200)                                            | Live            |
-| `anchor.status_changed`        | An anchor's derived record status differs from the last one notified                                                      | Not emitted yet |
+| Kind                           | Fires when                                                                                                                | Status |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `intent.created`               | `POST /api/intent/offramp`, `POST /api/v1/intent/offramp` or `POST /api/v1/intent/onramp` returns 200                     | Live   |
+| `intent.settled`               | `POST /api/reputation/append` returns 201 for a `completed` outcome                                                       | Live   |
+| `intent.failed`                | `POST /api/reputation/append` returns 201 for an `error`, `expired` or `refunded` outcome                                 | Live   |
+| `reputation.event_written`     | `POST /api/reputation/append` returns 201                                                                                 | Live   |
+| `anchor.health_status_changed` | The publisher tick sees an anchor's `degraded` flag change                                                                | Live   |
+| `intent.rejected`              | An off-ramp intent route refuses a signed intent (401 bad signature, 400 missing replay fields, 409 replay, 422 no route) | Live   |
+| `intent.expired`               | An off-ramp intent route answers 410: the intent's `deadline` has passed                                                  | Live   |
+| `settlement.status_changed`    | `POST /api/intent/status` observes a new status for an anchor transaction                                                 | Live   |
+| `dispute.opened`               | `POST /api/reputation/dispute` returns 201                                                                                | Live   |
+| `dispute.resolved`             | `POST /api/admin/disputes` accepts or rejects a dispute (200)                                                             | Live   |
+| `oracle.published`             | The publisher tick writes outcomes, rates, metrics or probe signals on chain                                              | Live   |
+| `intent.slippage_breach`       | `POST /api/reputation/append` records an outcome below the intent's `minReceive`                                          | Live   |
+| `refund.opened`                | `POST /api/reputation/append` opens a new refund case (refunded, failed after payment, or a slippage breach)              | Live   |
+| `refund.acknowledged`          | `POST /api/refunds/ack` records the signer's acknowledgement of a refund (200)                                            | Live   |
+| `anchor.status_changed`        | An anchor's derived record status differs from the last one notified                                                      | Live   |
 
 Every payload is built field by field. None carries a sender, recipient, public key,
 signature, dispute reason or JWT.
@@ -114,8 +114,8 @@ emitted. `lastCheckedAt` and `lastError` are `null` when the ledger has none.
 The record status (`ok`, `degraded` or `down`) the publisher derives for an
 anchor and writes on chain. `anchor.health_status_changed` is different: it
 follows the nightly stellar.toml check. The first run stores a baseline and
-emits nothing, and a change of network resets it. Not emitted until the
-publisher produces the status (#2454).
+emits nothing, and a change of network resets it. An anchor with no uptime
+checks has no status to report.
 
 ```json
 {
