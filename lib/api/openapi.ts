@@ -431,6 +431,7 @@ const LeaderboardEntrySchema = registry.register(
   'LeaderboardEntry',
   z.object({
     anchor_id: z.string(),
+    network: anchorNetworkField,
     composite: z.number(),
     fill_rate: z.number(),
     settle_p50: z.number(),

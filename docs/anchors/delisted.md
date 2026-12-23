@@ -30,11 +30,11 @@ the old ledger row until the nightly job rewrites it.
 
 ## Open follow-ups
 
-| Anchor     | Delisted   | Corridor | Follow up                                               |
-| ---------- | ---------- | -------- | ------------------------------------------------------- |
-| Bitnovo    | 2026-10-25 | usdc-eur | Check whether `stellar.bitnovo.com` serves 200 again    |
-| FinClusive | 2026-10-25 | usdc-usd | Check whether the `api.finclusive.com` cert was renewed |
-| MyKobo     | 2026-09-06 | usdc-eur | Check whether a transfer server that resolves is listed |
+| Anchor     | Delisted   | Corridor | Follow up                                                                                   |
+| ---------- | ---------- | -------- | ------------------------------------------------------------------------------------------- |
+| Bitnovo    | 2026-10-25 | usdc-eur | Check whether `stellar.bitnovo.com` serves 200 again                                        |
+| FinClusive | 2026-10-25 | usdc-usd | Check whether the `api.finclusive.com` cert was renewed                                     |
+| MyKobo     | 2026-09-06 | usdc-eur | Watched (watch-only entry); route again only when a transfer server that resolves is listed |
 
 Contacting the operator is the only way any of these come back. None is fixable
 from our side.

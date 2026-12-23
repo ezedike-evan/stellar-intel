@@ -119,15 +119,6 @@ export const ANCHORS: Anchor[] = [
     assetIssuer: 'GASBV6W7GGED66MXEVC7YZHTWWYMSVYEY35USF2HJZBLABLYIFQGXZY6',
     seps: ['sep10', 'sep24'],
   },
-  // mykobo.co: DELISTED 2026-09-06. Its stellar.toml still advertises both
-  // TRANSFER_SERVER and TRANSFER_SERVER_SEP0024 on stellar.mykobo.co, and that
-  // host has no A or AAAA record — every SEP-6 and SEP-24 call fails to connect.
-  // The TOML itself still serves 200, so a check that stops at the TOML reads
-  // this anchor as healthy; the nightly probe follows the advertised endpoint
-  // and does not. Nothing here is fixable from our side: re-list when MyKobo
-  // publishes a transfer server that resolves. Was: EURC issuer
-  // GAQRF3UGHBT6JYQZ7YSUYCIYWAF4T2SAA5237Q5LIQYJOHHFAWDXZ7NM, usdc-eur,
-  // seps sep6/sep24/sep31.
   // ultracapital.xyz: NOT integrated — crypto yield-token platform, no fiat off-ramp.
   // Verified 2026-06-29. TOML present (SEP-6 + SEP-24). SEP-24 /info withdraw assets: ETH,
   // yUSDC, BTC, yBTC, yXLM, yETH. anchor_asset_type = "crypto" throughout — no fiat corridor.
@@ -312,6 +303,24 @@ export const ANCHORS: Anchor[] = [
   // answers 200. Was: USDC (canonical issuer), usdc-usd (unverified), seps
   // sep6/sep10/sep24/sep31, transfer server
   // https://api.finclusive.com/stellar/transfer. See docs/anchors/delisted.md.
+  // mykobo.co: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Verified 2026-12-22:
+  // stellar.toml answers 200 (text/plain), ORG_NAME "MYKOBO".
+  // TRANSFER_SERVER https://stellar.mykobo.co/sep6, TRANSFER_SERVER_SEP0024 .../sep24,
+  // DIRECT_PAYMENT_SERVER .../sep31, WEB_AUTH_ENDPOINT .../auth, KYC_SERVER .../kyc.
+  // One currency: EURC (anchor_asset EUR, fiat, live).
+  // SEP-6, SEP-24 and SEP-31 /info: host does not resolve, so none connects.
+  // SEP-10 /auth: same, no DNS record for stellar.mykobo.co.
+  {
+    id: 'mykobo',
+    name: 'MyKobo',
+    homeDomain: 'mykobo.co',
+    corridors: [],
+    watchOnly: true,
+    assetCode: 'EURC',
+    assetIssuer: 'GAQRF3UGHBT6JYQZ7YSUYCIYWAF4T2SAA5237Q5LIQYJOHHFAWDXZ7NM',
+    seps: ['sep6', 'sep10', 'sep24', 'sep31'],
+  },
 ];
 
 export const KNOWN_ANCHORS = ANCHORS;

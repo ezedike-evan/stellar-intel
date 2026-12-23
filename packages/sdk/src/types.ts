@@ -129,6 +129,7 @@ export interface OnrampIntentResponse {
 
 export interface AnchorHealth {
   anchorId: string;
+  network: 'mainnet' | 'testnet';
   status: 'ok' | 'fail' | 'unknown' | 'stale';
   consecutiveFailures: number;
   degraded: boolean;
@@ -240,6 +241,7 @@ export interface AnchorHealthLedgerEntry {
  * `GET /api/v1/anchor-health/ledger`.
  */
 export interface AnchorHealthLedgerArtifact {
+  network: 'mainnet' | 'testnet';
   /** The `YYYY-MM-DD` this ledger describes. Same version means same ledger. */
   version: string;
   /** The date that was asked for, or null when the latest was asked for. */
@@ -258,6 +260,7 @@ export interface AnchorHealthLedgerArtifact {
 /** One row of the anchor census, as published by `GET /api/v1/anchors/census`. */
 export interface AnchorCensusRow {
   domain: string;
+  network: 'mainnet' | 'testnet';
   tier: 'routable' | 'health-only' | 'listed';
   seps: {
     sep6: boolean;
@@ -277,6 +280,7 @@ export interface AnchorCensusRow {
 /** Every surveyed anchor, optionally filtered to one tier. */
 export interface AnchorCensusResponse {
   generatedAt: string | null;
+  network: 'mainnet' | 'testnet';
   counts: {
     routable: number;
     healthOnly: number;

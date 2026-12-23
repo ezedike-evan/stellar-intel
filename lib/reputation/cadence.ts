@@ -1,6 +1,6 @@
 import type { ProbeLedgerRow } from '@/types/reputation';
 import { nearestRankPercentile } from './percentile';
-import type { ReputationStore } from './store';
+import { tryGetReputationStore, type ReputationStore } from './store';
 
 /** How often the probe sweep is meant to run. */
 export const PROBE_CADENCE_TARGET_MS = 15 * 60 * 1000;
@@ -81,4 +81,14 @@ export function describeCadence(c: ProbeCadence): string {
     `(95% of gaps under ${duration(c.p95IntervalMs)}). ` +
     `The target is every ${duration(PROBE_CADENCE_TARGET_MS)}.`
   );
+}
+
+/** The measured cadence, or null when there is no ledger or it cannot be read. */
+export async function tryLoadProbeCadence(now = Date.now()): Promise<ProbeCadence | null> {
+  try {
+    const store = tryGetReputationStore();
+    return store ? await loadProbeCadence(store, now) : null;
+  } catch {
+    return null;
+  }
 }

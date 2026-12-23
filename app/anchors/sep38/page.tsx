@@ -50,7 +50,7 @@ export default async function Sep38ReadinessPage() {
           table is checked live from each anchor&apos;s own stellar.toml and quote server.{' '}
           <Link
             href="/methodology"
-            className="text-primary-text hover:text-accent underline underline-offset-4"
+            className="text-primary-text hover:text-accent underline underline-offset-4 focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none"
           >
             How we measure &rarr;
           </Link>
@@ -102,7 +102,7 @@ export default async function Sep38ReadinessPage() {
                 key={row.anchorId}
                 className="border-border hover:bg-bg-subtle border-b align-top transition-colors duration-100 ease-out"
               >
-                <td className="py-4 pr-4">
+                <th scope="row" className="py-4 pr-4 text-left font-normal">
                   <div className="flex items-center gap-2">
                     <AnchorLogo
                       anchorId={row.anchorId}
@@ -110,13 +110,13 @@ export default async function Sep38ReadinessPage() {
                     />
                     <Link
                       href={`/anchors/${row.anchorId}`}
-                      className="text-primary-text font-medium hover:underline"
+                      className="text-primary-text font-medium hover:underline focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none"
                     >
                       {nameOf.get(row.anchorId) ?? row.anchorId}
                     </Link>
                   </div>
                   {row.error && <p className="text-fg-muted mt-1 text-xs">{row.error}</p>}
-                </td>
+                </th>
                 <td className="py-4 pr-4">
                   <YesNo value={row.declared} />
                 </td>

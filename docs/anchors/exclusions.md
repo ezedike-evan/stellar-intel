@@ -104,6 +104,7 @@ Domains excluded for reasons other than missing transfer rails.
 
 ### mykobo.co
 
+- **Status:** Watch-only in constants/anchors.ts (FO015): probed and shown, never routed.
 - **Domain:** mykobo.co
 - **Triaged:** 2026-09-06
 - **Status:** Delisted

@@ -2,6 +2,12 @@ import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+vi.mock('next/link', () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+
 vi.mock('@/constants', () => ({
   ANCHORS: [
     {
@@ -261,5 +267,30 @@ describe('ScorecardCard', () => {
       'href',
       '/methodology'
     );
+  });
+
+  it('health panel links to methodology cadence and omits five-minute claim', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        health: {
+          state: 'ok',
+          healthScore: 0.92,
+          sampleSize: 40,
+          incompleteChecks: 0,
+          observedDays: 5,
+          continuousDays: 5,
+          signals: { uptime: { successRate: 0.95, samples: 40, incomplete: 0 } },
+        },
+      }),
+    });
+
+    render(<ScorecardCard anchorId="example.anchor" window="30d" />);
+
+    expect(await screen.findByText('Observed health')).toBeInTheDocument();
+    expect(screen.getByText(/on each scheduled sweep/)).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'how often sweeps run' });
+    expect(link).toHaveAttribute('href', '/methodology#probe-cadence-heading');
+    expect(screen.queryByText(/five-minute|five minutes/i)).toBeNull();
   });
 });
