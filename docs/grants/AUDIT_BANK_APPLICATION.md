@@ -36,7 +36,7 @@ in the same repository.
 
 ## 2. Scope
 
-**2,586 lines of Rust across 17 modules**, one contract, **52 public
+**2,607 lines of Rust across 17 modules**, one contract, **52 public
 entrypoints**.
 
 | Module               | Lines | What it owns                                      |
@@ -56,8 +56,8 @@ entrypoints**.
 | `anchor_accounts.rs` | 49    | Payment account to anchor id map                  |
 | `aggregate.rs`       | 55    | Per-corridor counters                             |
 | `corridors.rs`       | 60    | Corridor registry                                 |
-| `events.rs`          | 280   | Event emission for writes and admin changes       |
-| `probe_signals.rs`   | 174   | Per-anchor probe signals (uptime, latency, drift) |
+| `events.rs`          | 297   | Event emission for writes and admin changes       |
+| `probe_signals.rs`   | 178   | Per-anchor probe signals (uptime, latency, drift) |
 
 There is **no second contract**. `crates/stellar-intel-reputation` is a
 `#![no_std]` read-only client crate for third-party contract authors; it holds no

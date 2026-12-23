@@ -14,6 +14,7 @@
 //! | `("rate", corridor)`                     | `(publisher, rate, decimals)`           |
 //! | `("volume", corridor)`                   | `(publisher, volume_delta, savings_delta)` |
 //! | `("probe", anchor_id)`                   | `(publisher, uptime_bps)`               |
+//! | `("status", anchor_id)`                  | `(publisher, previous, current)`        |
 //!
 //! ## Registry, custody and upgrade changes
 //!
@@ -46,6 +47,7 @@
 //! `settle_seconds` is `u64`, `success` is `bool`, `composite_bps`, `rate` and
 //! the deltas are `i128`, and `n` and `decimals` are `u32`.
 
+use crate::probe_signals::AnchorStatus;
 use soroban_sdk::{symbol_short, Address, BytesN, Env, String, Symbol};
 
 /// An outcome was recorded for `anchor_id` on `corridor`.
@@ -241,6 +243,21 @@ pub fn anchor_account_removed(env: &Env, caller: &Address, account: &Address, an
     env.events().publish(
         (symbol_short!("acct_rm"), account.clone()),
         (caller.clone(), anchor_id.clone()),
+    );
+}
+
+/// An anchor's status differs from the stored one, or was stored for the first
+/// time.
+pub fn status_changed(
+    env: &Env,
+    publisher: &Address,
+    anchor_id: &String,
+    previous: Option<AnchorStatus>,
+    current: AnchorStatus,
+) {
+    env.events().publish(
+        (symbol_short!("status"), anchor_id.clone()),
+        (publisher.clone(), previous, current),
     );
 }
 
