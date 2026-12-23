@@ -218,3 +218,23 @@ export async function ledgerArtifactForDate(date: string): Promise<LedgerArtifac
     ledger,
   };
 }
+
+/**
+ * A ledger older than this is not evidence about today. The nightly job writes
+ * it once a day, so 48 hours tolerates one missed run before the pages that
+ * read it say so (#2471).
+ */
+export const LEDGER_STALE_AFTER_MS = 48 * 60 * 60 * 1000;
+
+/** How old the ledger is at `now`, or null when it has no readable `updatedAt`. */
+export function ledgerAgeMs(updatedAt: string | null, now: number): number | null {
+  if (updatedAt === null) return null;
+  const updatedMs = Date.parse(updatedAt);
+  return Number.isNaN(updatedMs) ? null : now - updatedMs;
+}
+
+/** True when the ledger has no readable date, or is strictly older than 48 hours. */
+export function isLedgerStale(updatedAt: string | null, now: number): boolean {
+  const age = ledgerAgeMs(updatedAt, now);
+  return age === null || age > LEDGER_STALE_AFTER_MS;
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { quoteSecondsLeft } from '@/lib/quote-availability';
 import type { AnchorRate } from '@/types';
 
 export interface QuotePillProps {
@@ -12,14 +13,14 @@ export interface QuotePillProps {
 export function QuotePill({ source, expiresAt, onExpire }: QuotePillProps) {
   const [timeLeft, setTimeLeft] = useState<number>(() => {
     if (!expiresAt) return 0;
-    return Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
+    return quoteSecondsLeft(expiresAt);
   });
 
   useEffect(() => {
     if (source !== 'sep38' || !expiresAt) return;
 
     const interval = setInterval(() => {
-      const remaining = Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
+      const remaining = quoteSecondsLeft(expiresAt);
       setTimeLeft(remaining);
 
       if (remaining === 0) {
@@ -39,6 +40,19 @@ export function QuotePill({ source, expiresAt, onExpire }: QuotePillProps) {
         aria-label="Quote unavailable"
       >
         Unavailable
+      </span>
+    );
+  }
+
+  // A SEP-38 price with no expiry came from GET /price: indicative, not expired.
+  if (source === 'sep24-fee' || (source === 'sep38' && !expiresAt)) {
+    return (
+      <span
+        className="rounded-full bg-bg-sunken px-2 py-0.5 text-xs font-medium text-secondary-text"
+        role="status"
+        aria-label="Indicative quote"
+      >
+        Indicative
       </span>
     );
   }
@@ -64,18 +78,6 @@ export function QuotePill({ source, expiresAt, onExpire }: QuotePillProps) {
         aria-label={`Firm quote expires in ${timeLeft} seconds`}
       >
         Firm &middot; {timeLeft}s left
-      </span>
-    );
-  }
-
-  if (source === 'sep24-fee') {
-    return (
-      <span
-        className="rounded-full bg-bg-sunken px-2 py-0.5 text-xs font-medium text-secondary-text"
-        role="status"
-        aria-label="Indicative quote"
-      >
-        Indicative
       </span>
     );
   }

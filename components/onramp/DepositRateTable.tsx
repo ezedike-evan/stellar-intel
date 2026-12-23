@@ -68,7 +68,7 @@ export function DepositRateTable({
         Estimates only. Each anchor sets its final rate and fees inside its deposit window.
       </p>
 
-      <div className="border-border overflow-x-auto rounded-xl border">
+      <div className="border-border relative overflow-x-auto rounded-xl border">
         {showSkeleton ? (
           <div role="status" aria-label="Loading deposit estimates">
             <Skeleton rows={4} columns={COLUMN_COUNT} />

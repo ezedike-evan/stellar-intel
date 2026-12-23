@@ -182,3 +182,112 @@ describe('the alerting workflows', () => {
     expect(job).not.toMatch(/issues\.(create|createComment|listForRepo)\(/);
   });
 });
+
+// #2376: `live-anchor-vitest` continues on error, so GitHub reports its
+// `result` as success whatever its tests did. These run the alert job's own
+// `if:`, `env:` and script against the values GitHub hands it.
+describe('the live-anchor alert', () => {
+  const workflow = readFileSync(
+    join(process.cwd(), '.github', 'workflows', 'live-anchor-checks.yml'),
+    'utf8'
+  );
+  const alertJob = workflow.slice(workflow.indexOf('  open-issue-on-failure:'));
+  const condition = alertJob.match(/^ {4}if: >\n((?: {6}.*\n)+)/m)[1];
+  const env = [...alertJob.matchAll(/^ {10}([A-Z_]+): \$\{\{ (.+) \}\}$/gm)];
+  const script = alertJob
+    .split(/script: \|\n/)[1]
+    // Injected below: the real module has its own tests above.
+    .replace(/const \{ raiseAlert \} = await import\([^;]+;/, '');
+
+  // The expressions used here read the same in JavaScript once the hyphenated
+  // job ids are quoted. `failure()` looks at `result`, as GitHub does.
+  function expression(source, needs) {
+    const js = source.replace(/needs\.([\w-]+)/g, "needs['$1']");
+    const failure = () => Object.values(needs).some((job) => job.result === 'failure');
+    return new Function('needs', 'failure', `return (${js});`)(needs, failure);
+  }
+
+  /** What the alert job would raise, or `null` when it would not run. */
+  async function alertFor({ degraded, tests }) {
+    const needs = {
+      'live-anchor-probe': { result: 'success', outputs: { degraded, summary: 'probe log' } },
+      // `result` stays success because the job continues on error.
+      'live-anchor-vitest': { result: 'success', outputs: tests ? { result: tests } : {} },
+    };
+    if (!expression(condition, needs)) return null;
+
+    const raiseAlert = vi.fn();
+    const AsyncFunction = (async () => {}).constructor;
+    await new AsyncFunction('raiseAlert', 'github', 'context', 'core', 'process', script)(
+      raiseAlert,
+      {},
+      { serverUrl: 'https://github.com', repo: { owner: 'o', repo: 'r' }, runId: 1 },
+      {},
+      { env: Object.fromEntries(env.map(([, name, from]) => [name, expression(from, needs)])) }
+    );
+    return raiseAlert.mock.calls[0][0].body;
+  }
+
+  const FAILED = 'Live-anchor check failed in `live-anchor-vitest`.';
+  const row = (outcome) => `| \`live-anchor-vitest\` | ${outcome} |`;
+
+  it('is raised when only the tests fail and no anchor is degraded', async () => {
+    const body = await alertFor({ degraded: '0', tests: 'failure' });
+
+    expect(body).toContain(FAILED);
+    expect(body).toContain(row('failure'));
+    expect(body).toContain('| `live-anchor-probe` | success |');
+    expect(body).not.toContain('reported as degraded');
+  });
+
+  it('is not raised when the tests pass and no anchor is degraded', async () => {
+    expect(await alertFor({ degraded: '0', tests: 'success' })).toBeNull();
+  });
+
+  it('names no failed job when anchors are degraded and the tests pass', async () => {
+    const body = await alertFor({ degraded: '2', tests: 'success' });
+
+    expect(body).toContain('2 anchor(s) reported as degraded.');
+    expect(body).toContain(row('success'));
+    expect(body).not.toContain('failed in');
+  });
+
+  it('reports both when anchors are degraded and the tests fail', async () => {
+    const body = await alertFor({ degraded: '2', tests: 'failure' });
+
+    expect(body).toContain(FAILED);
+    expect(body).toContain('2 anchor(s) reported as degraded.');
+    expect(body).toContain(row('failure'));
+  });
+
+  it('is raised when an earlier step fails and the tests never run', async () => {
+    const body = await alertFor({ degraded: '0', tests: 'skipped' });
+
+    expect(body).toContain(FAILED);
+    expect(body).toContain(row('skipped'));
+  });
+
+  it('is raised, not reported as success, when the test job publishes no outcome', async () => {
+    const body = await alertFor({ degraded: '0', tests: '' });
+
+    expect(body).toContain(FAILED);
+    expect(body).toContain(row('no result'));
+  });
+
+  it('reads the outcome of the test step', () => {
+    expect(workflow).toContain('result: ${{ steps.run.outcome }}');
+    expect(workflow).toMatch(/^ {8}id: run$/m);
+  });
+
+  it('never blocks a merge', () => {
+    const triggers = workflow.slice(
+      workflow.indexOf('\non:\n'),
+      workflow.indexOf('\npermissions:')
+    );
+    expect([...triggers.matchAll(/^ {2}(\w+):/gm)].map(([, name]) => name)).toEqual([
+      'schedule',
+      'workflow_dispatch',
+    ]);
+    expect(workflow).toMatch(/^ {4}continue-on-error: true$/m);
+  });
+});

@@ -100,10 +100,10 @@ describe('listed operators on the anchor directory (#1585)', () => {
   it('links the operator to its site only when it has one', async () => {
     const table = await renderPage();
 
-    const zeta = within(table).getByRole('link', { name: 'Zeta Issuer' });
+    const zeta = within(table).getByRole('link', { name: /^Zeta Issuer/ });
     expect(zeta.getAttribute('href')).toBe('https://issuer.example');
     expect(zeta.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(within(table).queryByRole('link', { name: 'Alpha Rails' })).toBeNull();
+    expect(within(table).queryByRole('link', { name: /^Alpha Rails/ })).toBeNull();
   });
 
   it('badges each kind', async () => {
@@ -118,17 +118,21 @@ describe('listed operators on the anchor directory (#1585)', () => {
     const table = await renderPage();
 
     for (const domain of ['issuer.example', 'assets.issuer.example', 'rails.example']) {
-      expect(within(table).getByRole('link', { name: domain }).getAttribute('href')).toBe(
-        `https://${domain}/.well-known/stellar.toml`
-      );
+      expect(
+        within(table)
+          .getByRole('link', { name: new RegExp(`^${domain.replaceAll('.', '\\.')}`) })
+          .getAttribute('href')
+      ).toBe(`https://${domain}/.well-known/stellar.toml`);
     }
   });
 
   it('shows the asset count, the first six codes and how many more', async () => {
     const table = await renderPage();
-    const zeta = within(table).getByRole('link', { name: 'Zeta Issuer' }).closest('tr')!;
+    const zeta = within(table)
+      .getByRole('link', { name: /^Zeta Issuer/ })
+      .closest('tr')!;
 
-    const cell = within(zeta).getAllByRole('cell')[3]!;
+    const cell = within(zeta).getAllByRole('cell')[2]!;
     expect(cell.textContent).toBe('8 AAA, BBB, CCC, DDD, EEE, FFF +2 more');
     expect(within(zeta).getByText('+2 more')).toBeTruthy();
   });
@@ -137,7 +141,7 @@ describe('listed operators on the anchor directory (#1585)', () => {
     const table = await renderPage();
     const alpha = within(table).getByText('Alpha Rails').closest('tr')!;
 
-    expect(within(alpha).getAllByRole('cell')[3]!.textContent).toBe('1 BCH');
+    expect(within(alpha).getAllByRole('cell')[2]!.textContent).toBe('1 BCH');
     expect(within(alpha).queryByText(/more/)).toBeNull();
   });
 
@@ -151,15 +155,17 @@ describe('listed operators on the anchor directory (#1585)', () => {
 
   it('shows a dash for rails on an issuer, and links the registered anchor', async () => {
     const table = await renderPage();
-    const zeta = within(table).getByRole('link', { name: 'Zeta Issuer' }).closest('tr')!;
+    const zeta = within(table)
+      .getByRole('link', { name: /^Zeta Issuer/ })
+      .closest('tr')!;
     const cells = within(zeta).getAllByRole('cell');
 
-    expect(cells[4]!.textContent).toBe('—');
+    expect(cells[3]!.textContent).toBe('—');
     expect(within(zeta).getByRole('link', { name: /view/ }).getAttribute('href')).toBe(
       '/anchors/cowrie'
     );
     const alpha = within(table).getByText('Alpha Rails').closest('tr')!;
-    expect(within(alpha).getAllByRole('cell')[5]!.textContent).toBe('—');
+    expect(within(alpha).getAllByRole('cell')[4]!.textContent).toBe('—');
   });
 });
 
@@ -230,5 +236,24 @@ describe('listed kind filter (#1585)', () => {
 
     expect(screen.getByText('No listed operators yet.')).toBeTruthy();
     expect(screen.queryByRole('table', { name: 'Listed operators' })).toBeNull();
+  });
+
+  it('gives every listed operator cell a data-label matching the column headers in order', async () => {
+    const table = await renderPage();
+    expect(screen.getAllByRole('table', { name: 'Listed operators' })).toHaveLength(1);
+
+    const headers = Array.from(table.querySelectorAll('thead th')).map((th) =>
+      th.textContent?.trim()
+    );
+    const allCells = Array.from(table.querySelectorAll('tbody th, tbody td'));
+    expect(allCells.length).toBeGreaterThan(0);
+    for (const cell of allCells) {
+      expect(cell.getAttribute('data-label')?.trim()).toBeTruthy();
+    }
+
+    const firstRowLabels = Array.from(
+      table.querySelectorAll('tbody tr')[0]!.querySelectorAll('th, td')
+    ).map((td) => td.getAttribute('data-label'));
+    expect(firstRowLabels).toEqual(headers);
   });
 });
