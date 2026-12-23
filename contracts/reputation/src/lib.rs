@@ -407,7 +407,10 @@ impl ReputationContract {
     /// Publisher-only. Write the latest probe signals for `anchor_id` (uptime in
     /// basis points, p50/p95 latency in ms, current SEP drift flag count),
     /// replacing any earlier record. `p50 == 0 && p95 == 0` means "no reachable
-    /// samples". `OutOfRange` if `uptime_bps` exceeds 10000 or p50 exceeds p95.
+    /// samples". `price_deviation_bps` is the quote's signed distance from the
+    /// market mid, or `None` when unknown. `OutOfRange` if `uptime_bps` exceeds
+    /// 10000, p50 exceeds p95, or the deviation is outside -10000..=10000.
+    #[allow(clippy::too_many_arguments)]
     pub fn publish_probe_signals(
         env: Env,
         publisher: Address,
@@ -416,6 +419,7 @@ impl ReputationContract {
         p50_latency_ms: u32,
         p95_latency_ms: u32,
         drift_flag_count: u32,
+        price_deviation_bps: Option<i32>,
     ) -> Result<(), Error> {
         probe_signals::publish(
             &env,
@@ -425,6 +429,7 @@ impl ReputationContract {
             p50_latency_ms,
             p95_latency_ms,
             drift_flag_count,
+            price_deviation_bps,
         )?;
         storage::extend_instance(&env);
         Ok(())

@@ -13,6 +13,19 @@ use soroban_sdk::{contracttype, Address, Env, String};
 use crate::storage::{self, DataKey};
 use crate::{anchors, events, publishers, Error};
 
+/// Legacy layout stored under `DataKey::ProbeSignals`. Read only by the
+/// migration (#2450); never written.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProbeSignalsV1 {
+    pub uptime_bps: u32,
+    pub p50_latency_ms: u32,
+    pub p95_latency_ms: u32,
+    pub drift_flag_count: u32,
+    pub updated_at: u64,
+    pub publisher: Address,
+}
+
 /// The latest probe signals for one anchor.
 ///
 /// `p50_latency_ms == 0 && p95_latency_ms == 0` means "no reachable samples":
@@ -30,14 +43,22 @@ pub struct ProbeSignals {
     /// Ledger timestamp of the write.
     pub updated_at: u64,
     pub publisher: Address,
+    /// Signed deviation of the anchor's quote from the market mid, in basis
+    /// points (-10000 to 10000). Negative means the user receives less than
+    /// market. `None` means no usable quote or reference this round, which a
+    /// consumer must treat as unknown, not as fair.
+    pub price_deviation_bps: Option<i32>,
 }
 
 const MAX_BPS: u32 = 10_000;
+const MAX_DEVIATION_BPS: i32 = 10_000;
 
 /// Publish (or overwrite) the probe signals for `anchor_id`. Publisher-only.
 ///
 /// `OutOfRange` when `uptime_bps` exceeds 10000 or `p50_latency_ms` exceeds
-/// `p95_latency_ms`; `AnchorNotRegistered` for an unknown anchor.
+/// `p95_latency_ms`, or `price_deviation_bps` is outside -10000..=10000;
+/// `AnchorNotRegistered` for an unknown anchor.
+#[allow(clippy::too_many_arguments)]
 pub fn publish(
     env: &Env,
     publisher: &Address,
@@ -46,11 +67,15 @@ pub fn publish(
     p50_latency_ms: u32,
     p95_latency_ms: u32,
     drift_flag_count: u32,
+    price_deviation_bps: Option<i32>,
 ) -> Result<(), Error> {
     publishers::require_publisher(env, publisher)?;
     anchors::require_registered(env, &anchor_id)?;
 
     if uptime_bps > MAX_BPS || p50_latency_ms > p95_latency_ms {
+        return Err(Error::OutOfRange);
+    }
+    if price_deviation_bps.is_some_and(|v| !(-MAX_DEVIATION_BPS..=MAX_DEVIATION_BPS).contains(&v)) {
         return Err(Error::OutOfRange);
     }
 
@@ -61,8 +86,9 @@ pub fn publish(
         drift_flag_count,
         updated_at: env.ledger().timestamp(),
         publisher: publisher.clone(),
+        price_deviation_bps,
     };
-    let key = DataKey::ProbeSignals(anchor_id.clone());
+    let key = DataKey::ProbeSignalsV2(anchor_id.clone());
     env.storage().persistent().set(&key, &record);
     storage::extend_persistent(env, &key);
 
@@ -74,5 +100,5 @@ pub fn publish(
 pub fn get(env: &Env, anchor_id: String) -> Option<ProbeSignals> {
     env.storage()
         .persistent()
-        .get(&DataKey::ProbeSignals(anchor_id))
+        .get(&DataKey::ProbeSignalsV2(anchor_id))
 }

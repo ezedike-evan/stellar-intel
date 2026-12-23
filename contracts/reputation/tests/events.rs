@@ -156,8 +156,15 @@ fn publish_probe_signals_emits_one_event() {
     let env = Env::default();
     let f = setup(&env);
 
-    f.client
-        .publish_probe_signals(&f.publisher, &f.anchor, &9800u32, &120u32, &450u32, &2u32);
+    f.client.publish_probe_signals(
+        &f.publisher,
+        &f.anchor,
+        &9800u32,
+        &120u32,
+        &450u32,
+        &2u32,
+        &None,
+    );
 
     assert_eq!(
         env.events().all(),
