@@ -27,7 +27,7 @@ import { deriveCorridorMetrics } from '@/lib/oracle/corridor-metrics';
 import { mapOutcomeRow } from '@/lib/oracle/outcome-rows';
 import { emitHealthChanges } from '@/lib/webhooks/health-diff';
 import { emitWebhookEvent } from '@/lib/webhooks/emit';
-import { ANCHORS } from '@/constants/anchors';
+import { domainToAnchorIdForNetwork, probeRowsForNetwork } from '@/lib/reputation/network-filter';
 import type { ProbeLedgerRow } from '@/types/reputation';
 
 export const runtime = 'nodejs';
@@ -130,24 +130,15 @@ async function loadCorridorMetrics() {
  * probe runner (D007) may not have run — and the batch will publish outcomes
  * only (empty-data path).
  */
-async function loadProbeSamples(): Promise<readonly ProbeLedgerRow[]> {
+async function loadProbeSamples(network: string): Promise<readonly ProbeLedgerRow[]> {
   try {
     const store = getReputationStore();
-    return await store.queryProbeSamples();
+    const rows = await store.queryProbeSamples();
+    // The testnet record also holds the mainnet anchors (see the map below).
+    return network === 'testnet' ? rows : probeRowsForNetwork(rows, 'mainnet');
   } catch {
     return [];
   }
-}
-
-function buildDomainToAnchorId(): Record<string, string> {
-  const map: Record<string, string> = {};
-  for (const a of ANCHORS) {
-    const domain = (a.serviceDomain ?? a.homeDomain).toLowerCase();
-    map[domain] = a.id;
-    // Also map raw homeDomain for anchors where serviceDomain differs.
-    map[a.homeDomain.toLowerCase()] = a.id;
-  }
-  return map;
 }
 
 async function tick(): Promise<{ result: BatchResult; network: string; oracleContractId: string }> {
@@ -197,8 +188,13 @@ async function tick(): Promise<{ result: BatchResult; network: string; oracleCon
     loadCorridorMetrics,
     probeSignals: {
       ...(windowDays ? { windowDays } : {}),
-      domainToAnchorId: buildDomainToAnchorId(),
-      loadProbeSamples,
+      // The testnet contract currently holds the mainnet anchors' records too,
+      // so a testnet tick carries both (#2500, #2505).
+      domainToAnchorId:
+        network.network === 'testnet'
+          ? { ...domainToAnchorIdForNetwork('mainnet'), ...domainToAnchorIdForNetwork('testnet') }
+          : domainToAnchorIdForNetwork('mainnet'),
+      loadProbeSamples: () => loadProbeSamples(network.network),
     },
   };
 

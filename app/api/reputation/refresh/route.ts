@@ -14,6 +14,7 @@ import {
   probeAllAnchorSep31,
   probeSep38Prices,
 } from '@/lib/reputation/probe';
+import { TESTNET_ANCHORS } from '@/constants/testnet-anchors';
 import { ANCHORS } from '@/constants/anchors';
 
 // The sweep may run for the whole function budget. The lease outlives it by a
@@ -39,6 +40,8 @@ interface ProbeSweepCounts {
   deposit: number;
   /** SEP-38 indicative price rows recorded into quote_history (#1509). */
   sep38Prices: number;
+  /** Uptime samples for the testnet reference anchors. */
+  testnetUptime: number;
 }
 
 // Runs every registered anchor through all five probe dimensions (Issue
@@ -53,6 +56,9 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
   const integritySink = new DurableProbeStore(store, 'toml-integrity');
   const sep31Sink = new DurableProbeStore(store, 'sep31-info');
   const depositSink = new DurableProbeStore(store, 'deposit');
+  // Testnet anchors get the uptime probe only: the issuer check reads mainnet
+  // Horizon, and the quote, deposit and SEP-31 sweeps are routing checks.
+  const testnetUptimeSink = new DurableProbeStore(store, 'uptime');
 
   const [
     uptimeSamples,
@@ -62,6 +68,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     sep31Samples,
     depositSamples,
     sep38PriceRows,
+    testnetUptimeSamples,
   ] = await Promise.all([
     probeAllAnchors(uptimeSink),
     probeAllAnchorQuotes(quoteSink),
@@ -70,9 +77,18 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     probeAllAnchorSep31(sep31Sink),
     probeAllAnchorDeposits(depositSink),
     probeSep38Prices(ANCHORS, store),
+    probeAllAnchors(testnetUptimeSink, undefined, TESTNET_ANCHORS),
   ]);
 
-  const sinks = [uptimeSink, quoteSink, issuerSink, integritySink, sep31Sink, depositSink];
+  const sinks = [
+    uptimeSink,
+    quoteSink,
+    issuerSink,
+    integritySink,
+    sep31Sink,
+    depositSink,
+    testnetUptimeSink,
+  ];
   await Promise.all(sinks.map((sink) => sink.drain()));
 
   return {
@@ -83,6 +99,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     sep31Info: sep31Samples.length,
     deposit: depositSamples.length,
     sep38Prices: sep38PriceRows.length,
+    testnetUptime: testnetUptimeSamples.size,
     // Counted rather than assumed: `DurableProbeStore.record()` swallows a
     // rejected write, so sample counts above say what was *probed*, not what
     // reached the ledger. Issue #906 was invisible for exactly that reason.

@@ -49,6 +49,7 @@ vi.mock('@/lib/reputation/probe', async (importOriginal) => {
 
 import { POST, maxDuration } from '@/app/api/reputation/refresh/route';
 import { DurableProbeStore } from '@/lib/reputation/probe';
+import { TESTNET_ANCHORS } from '@/constants/testnet-anchors';
 import { ANCHORS } from '@/constants/anchors';
 
 function makeRequest(): NextRequest {
@@ -93,7 +94,6 @@ describe('POST /api/reputation/refresh probe sweep', () => {
     await POST(makeRequest());
 
     const expected: [ReturnType<typeof vi.fn>, string][] = [
-      [mocks.probeAllAnchors, 'uptime'],
       [mocks.probeAllAnchorQuotes, 'quote'],
       [mocks.probeAllAnchorIssuers, 'issuer-mismatch'],
       [mocks.probeAllAnchorIntegrity, 'toml-integrity'],
@@ -105,6 +105,17 @@ describe('POST /api/reputation/refresh probe sweep', () => {
     }
   });
 
+  it('probes uptime for the mainnet fleet and again for the testnet anchors', async () => {
+    await POST(makeRequest());
+
+    expect(mocks.probeAllAnchors).toHaveBeenCalledTimes(2);
+    const [mainnet, testnet] = mocks.probeAllAnchors.mock.calls;
+    expect(kindOf(mainnet![0])).toBe('uptime');
+    expect(kindOf(testnet![0])).toBe('uptime');
+    expect(testnet![0]).not.toBe(mainnet![0]);
+    expect(testnet![2]).toBe(TESTNET_ANCHORS);
+  });
+
   it('includes sep31Info in the response counts', async () => {
     const res = await POST(makeRequest());
     const body = await res.json();
@@ -112,6 +123,7 @@ describe('POST /api/reputation/refresh probe sweep', () => {
     expect(body.ok).toBe(true);
     expect(body.probed).toMatchObject({
       uptime: 1,
+      testnetUptime: 1,
       quote: 2,
       issuerMismatch: 3,
       tomlIntegrity: 1,
