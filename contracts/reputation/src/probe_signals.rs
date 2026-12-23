@@ -71,6 +71,16 @@ pub struct ProbeSignals {
 /// How far ahead of the ledger a publisher's probe clock may run.
 pub const MAX_CLOCK_SKEW_MS: u64 = 60_000;
 
+/// What an allowance decides on, without the rest of the record.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AnchorStatusView {
+    pub status: AnchorStatus,
+    pub price_deviation_bps: Option<i32>,
+    pub checked_at_ms: u64,
+    pub updated_at: u64,
+}
+
 const MAX_BPS: u32 = 10_000;
 const MAX_DEVIATION_BPS: i32 = 10_000;
 
@@ -151,4 +161,14 @@ pub fn get(env: &Env, anchor_id: String) -> Option<ProbeSignals> {
     env.storage()
         .persistent()
         .get(&DataKey::ProbeSignalsV2(anchor_id))
+}
+
+/// One persistent read: no write, no TTL bump, no auth.
+pub fn get_status(env: &Env, anchor_id: String) -> Option<AnchorStatusView> {
+    get(env, anchor_id).map(|record| AnchorStatusView {
+        status: record.status,
+        price_deviation_bps: record.price_deviation_bps,
+        checked_at_ms: record.checked_at_ms,
+        updated_at: record.updated_at,
+    })
 }

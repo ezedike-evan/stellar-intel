@@ -72,6 +72,10 @@ pub trait ReputationOracle {
     /// have been.
     fn get_probe_signals(env: Env, anchor_id: String) -> Option<ProbeSignals>;
 
+    /// Status, price deviation and probe time for an anchor. `None` means
+    /// unknown: refuse.
+    fn get_status(env: Env, anchor_id: String) -> Option<AnchorStatusView>;
+
     /// The latest published block-level rate for a corridor, or `None` when
     /// none has been published. `rate` is scaled by 10^`decimals` fiat units
     /// per 1 USDC.
@@ -141,6 +145,31 @@ pub struct ProbeSignals {
     /// Ledger timestamp of the publish.
     pub updated_at: u64,
     pub publisher: Address,
+    /// Signed basis points from the market mid; `None` is unknown, not fair.
+    pub price_deviation_bps: Option<i32>,
+    pub status: AnchorStatus,
+    /// Unix milliseconds when the probe ran. Judge freshness with this.
+    pub checked_at_ms: u64,
+}
+
+/// The publisher's verdict on an anchor. Only `Ok` is safe to pay.
+#[contracttype]
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AnchorStatus {
+    Ok = 0,
+    Degraded = 1,
+    Down = 2,
+}
+
+/// What an allowance decides on, mirroring the contract's `get_status`.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AnchorStatusView {
+    pub status: AnchorStatus,
+    pub price_deviation_bps: Option<i32>,
+    pub checked_at_ms: u64,
+    pub updated_at: u64,
 }
 
 /// Summary of a reputation slice derived client-side from `recent_outcomes`.
@@ -278,6 +307,12 @@ impl<'a> ReputationReader<'a> {
     /// `uptime_bps == 0` and both latencies `0`.
     pub fn probe_signals(&self, anchor_id: String) -> Option<ProbeSignals> {
         self.client.get_probe_signals(&anchor_id)
+    }
+
+    /// Read an anchor's status in one cheap call. `None` means never probed or
+    /// not yet migrated: treat it as unknown and refuse.
+    pub fn status(&self, anchor_id: String) -> Option<AnchorStatusView> {
+        self.client.get_status(&anchor_id)
     }
 
     /// Read the latest published rate for a corridor.
