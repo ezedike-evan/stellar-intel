@@ -32,7 +32,7 @@ import {
 } from '@/lib/reputation/probe';
 import { healthStatusFor, isDegradingTransition } from '@/lib/reputation/thresholds';
 import type { Anchor, Sep1TomlData } from '@/types';
-import type { ProbeLedgerRow } from '@/types/reputation';
+import { PROBE_SCHEMA_VERSION, type ProbeLedgerRow } from '@/types/reputation';
 import type { TomlResult } from '@/lib/stellar/sep1';
 
 /** Deterministic clock: returns `start`, then advances by `step` each call. */
@@ -750,6 +750,16 @@ describe('DurableProbeStore', () => {
       },
     };
   }
+
+  it('passes value through and stamps the schema version', async () => {
+    const sink = fakeSink();
+    const store = new DurableProbeStore(sink, 'tls-expiry');
+
+    store.record({ domain: 'a.example', reachable: true, latencyMs: 0, at: 0, value: 42 });
+    await store.drain();
+
+    expect(sink.rows[0]).toMatchObject({ value: 42, schemaVersion: PROBE_SCHEMA_VERSION });
+  });
 
   it('tags every recorded sample with its fixed kind and persists to the sink', async () => {
     const sink = fakeSink();
