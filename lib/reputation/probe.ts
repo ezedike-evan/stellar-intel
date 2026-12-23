@@ -22,7 +22,7 @@ import { getSep31Info, sep31ReceiveAssets } from '@/lib/stellar/sep31';
 import { getCorridorById } from '@/lib/stellar/anchors';
 import { cachedReferenceMidPrice, referenceMidPrice } from '@/lib/fx/reference-mid';
 import { fetchPriceAcrossContexts } from '@/lib/stellar/server-rates';
-import { priceDeviationBps } from '@/lib/reputation/price-sanity';
+import { detectQuoteInversion, priceDeviationBps } from '@/lib/reputation/price-sanity';
 import { verifyAssetOnChain } from '@/lib/stellar/horizon';
 import {
   DEGRADE_AFTER_FAILURES,
@@ -1826,6 +1826,11 @@ export async function probePriceDeviation(
           failureType: 'integrity',
         };
       } else {
+        const inversion = detectQuoteInversion({
+          sellAmount: Number(price.sell_amount),
+          buyAmount: Number(price.buy_amount),
+          price: Number(price.price),
+        });
         try {
           const mid = await referenceMid(
             { code: corridor.from, issuer: corridor.fromIssuer, peg: corridor.fromPeg },
@@ -1843,6 +1848,13 @@ export async function probePriceDeviation(
           problem = {
             error: `reference mid unavailable: ${errorMessage(err)}`,
             failureType: 'unknown',
+          };
+        }
+        // Flagged even when the reference is down, replacing either error above.
+        if (inversion.inverted) {
+          problem = {
+            error: `quote inverted: buy_amount ${price.buy_amount} equals sell_amount x price (${price.sell_amount} x ${price.price}); SEP-38 price is sell units per buy unit, so about ${inversion.expectedBuyAmount!.toFixed(2)} was expected`,
+            failureType: 'mismatch',
           };
         }
       }

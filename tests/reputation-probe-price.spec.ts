@@ -92,4 +92,27 @@ describe('probePriceDeviation', () => {
     const samples = await run(deps(), two);
     expect(samples.map((s) => s.corridor)).toEqual([corridorId, corridorId]);
   });
+
+  const zeam = { fetchPrice: async () => quote('100', '17', '0.17') as never };
+
+  it('names an inverted quote', async () => {
+    const [sample] = await run(
+      deps({ ...zeam, referenceMid: async () => ({ price: 5.8, source: 'fx' }) as never })
+    );
+    expect(sample).toMatchObject({ failureType: 'mismatch', value: -9707 });
+    expect(sample!.error).toMatch(/^quote inverted:/);
+  });
+
+  it('names it even when the reference is down', async () => {
+    const [sample] = await run(
+      deps({
+        ...zeam,
+        referenceMid: async () => {
+          throw new Error('no feed');
+        },
+      })
+    );
+    expect(sample).toMatchObject({ failureType: 'mismatch', value: null });
+    expect(sample!.error).toMatch(/^quote inverted:/);
+  });
 });
