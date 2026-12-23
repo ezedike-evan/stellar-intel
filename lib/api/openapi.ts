@@ -2249,6 +2249,9 @@ const CorridorReferenceSchema = registry.register(
       .describe('fx = a fiat reference rate; sdex+fx = a Stellar order-book mid converted with it'),
     detail: z.string().describe('How the price was derived, in words'),
     fetchedAt: z.string().describe('When the reference was read (ISO 8601)'),
+    asOfMinute: z
+      .string()
+      .describe('Start of the UTC minute the reference was looked up in (ISO 8601)'),
   })
 );
 
