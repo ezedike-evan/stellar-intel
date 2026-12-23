@@ -1182,47 +1182,118 @@ export async function publishProbeSignals(
   return written;
 }
 
+/**
+ * The publish gate's verdict, or undefined when none is configured. A refusal
+ * raises the alert; an override is logged.
+ */
+async function checkPublishGate(
+  config: BatchConfig,
+  rowCount: number
+): Promise<GateDecision | undefined> {
+  if (!config.gate) return undefined;
+
+  const coverage = await config.gate.loadCoverage();
+  const decision = evaluatePublishGate({
+    network: config.gate.network,
+    coverage,
+    overrideEnabled: config.gate.overrideEnabled,
+    contractId: config.gate.contractId,
+    testnetContractId: config.gate.testnetContractId,
+  });
+
+  if (!decision.allowed) {
+    await config.onAlert?.({
+      reason: 'publish_gate_blocked',
+      error: new Error(decision.message),
+      attempts: 0,
+    });
+  } else if (decision.reason === 'override') {
+    // error, not warn: an override is a human deciding to publish against an
+    // unverified probe history, and it should reach whatever watches errors.
+    // eslint-disable-next-line no-console
+    console.error(
+      '[publisher] publish_gate_overridden — PUBLISH_GATE_OVERRIDE=true bypassed the ' +
+        `${config.gate.network} probe-coverage gate for ${rowCount} row(s)`
+    );
+  }
+  return decision;
+}
+
+/**
+ * Publishes probe-derived signals (D070 / #785). Best-effort and never throws: a
+ * probe publish failure must not un-mark outcomes that already landed. Returns
+ * nothing when `probeSignals` is not configured, so callers that did not opt in
+ * see no probe fields.
+ */
+async function runProbeSignalsPhase(
+  config: BatchConfig
+): Promise<Pick<BatchResult, 'probeSignalsPublished' | 'probeSignalsSkipped' | 'probePayload'>> {
+  if (config.probeSignals === undefined) return {};
+
+  const windowDays = config.probeSignals.windowDays ?? DEFAULT_PROBE_WINDOW_DAYS;
+  let probeRows: readonly ProbeLedgerRow[] = [];
+  try {
+    probeRows = config.probeSignals.loadProbeSamples
+      ? await config.probeSignals.loadProbeSamples()
+      : await fetchProbeSamples(config.executor, windowDays);
+  } catch {
+    // A store that is down fails closed for the gate but must not fail the batch.
+    probeRows = [];
+  }
+
+  if (probeRows.length === 0) {
+    // Empty-data case (#785): probes not yet running or window has no samples.
+    // eslint-disable-next-line no-console
+    console.log(
+      '[publisher] probe signals skipped — no probe_samples in window (probes not yet running)'
+    );
+    return { probeSignalsSkipped: true, probeSignalsPublished: 0, probePayload: null };
+  }
+
+  const payload = aggregateProbeSignals(probeRows, {
+    ...(config.probeSignals.domainToAnchorId !== undefined
+      ? { domainToAnchorId: config.probeSignals.domainToAnchorId }
+      : {}),
+  });
+  if (payload.signals.length === 0) {
+    // No domains in window — treat as empty, not a publish.
+    // eslint-disable-next-line no-console
+    console.log('[publisher] probe signals skipped — aggregated to zero anchors');
+    return { probeSignalsSkipped: true, probeSignalsPublished: 0, probePayload: payload };
+  }
+
+  return {
+    probeSignalsPublished: await publishProbeSignals(payload, config),
+    probeSignalsSkipped: false,
+    probePayload: payload,
+  };
+}
+
 export async function runBatch(config: BatchConfig): Promise<BatchResult> {
   const rows = await fetchPendingOutcomes(config.executor, config.batchSize);
 
   if (rows.length === 0) {
-    return { submitted: 0, skipped: 0, txHash: null };
+    const empty = { submitted: 0, skipped: 0, txHash: null };
+    if (config.probeSignals === undefined) return empty;
+
+    // Outcomes are rare, and the probe records must not go stale waiting for one.
+    const decision = await checkPublishGate(config, 0);
+    if (decision && !decision.allowed) return { ...empty, gate: decision };
+    // eslint-disable-next-line no-console
+    console.log('[publisher] publisher.batch.empty_queue_probe_phase');
+    return {
+      ...empty,
+      ...(decision ? { gate: decision } : {}),
+      ...(await runProbeSignalsPhase(config)),
+    };
   }
 
-  // Gate after the fetch, not before: an empty queue is not a publish, so it
-  // should not spend a coverage query or produce a gate verdict. Withheld rows
-  // keep published_at NULL and are simply picked up by a later tick.
-  let gateDecision: GateDecision | undefined;
-  if (config.gate) {
-    const coverage = await config.gate.loadCoverage();
-    const decision = evaluatePublishGate({
-      network: config.gate.network,
-      coverage,
-      overrideEnabled: config.gate.overrideEnabled,
-      contractId: config.gate.contractId,
-      testnetContractId: config.gate.testnetContractId,
-    });
-
-    if (!decision.allowed) {
-      await config.onAlert?.({
-        reason: 'publish_gate_blocked',
-        error: new Error(decision.message),
-        attempts: 0,
-      });
-      return { submitted: 0, skipped: rows.length, txHash: null, gate: decision };
-    }
-
-    gateDecision = decision;
-
-    if (decision.reason === 'override') {
-      // error, not warn: an override is a human deciding to publish against an
-      // unverified probe history, and it should reach whatever watches errors.
-      // eslint-disable-next-line no-console
-      console.error(
-        '[publisher] publish_gate_overridden — PUBLISH_GATE_OVERRIDE=true bypassed the ' +
-          `${config.gate.network} probe-coverage gate for ${rows.length} row(s)`
-      );
-    }
+  // Gate after the fetch: an empty queue with no probe phase publishes nothing,
+  // so it should not spend a coverage query. Withheld rows keep published_at
+  // NULL and are simply picked up by a later tick.
+  const gateDecision = await checkPublishGate(config, rows.length);
+  if (gateDecision && !gateDecision.allowed) {
+    return { submitted: 0, skipped: rows.length, txHash: null, gate: gateDecision };
   }
 
   // Calculate savings for each row in this batch
@@ -1262,59 +1333,8 @@ export async function runBatch(config: BatchConfig): Promise<BatchResult> {
     corridorMetricsPublished = await publishCorridorMetrics(metrics, config);
   }
 
-  // Third phase — probe-derived signals (D070 / #785). Best-effort and never
-  // throws: a probe publish failure must not un-mark outcomes that already
-  // landed, and an empty probe ledger must not block the outcome batch.
-  // Only wired when `probeSignals` is present so existing callers retain the
-  // exact pre-D070 behavior unless they opt in (the app tick opts in; the CLI
-  // and unit tests with no probe config do not).
-  let probeSignalsPublished: number | undefined;
-  let probeSignalsSkipped: boolean | undefined;
-  let probePayload: ProbeSignalsPayload | null | undefined;
-  if (config.probeSignals !== undefined) {
-    const windowDays = config.probeSignals.windowDays ?? DEFAULT_PROBE_WINDOW_DAYS;
-    let probeRows: readonly ProbeLedgerRow[] = [];
-    try {
-      if (config.probeSignals.loadProbeSamples) {
-        probeRows = await config.probeSignals.loadProbeSamples();
-      } else {
-        probeRows = await fetchProbeSamples(config.executor, windowDays);
-      }
-    } catch {
-      // A store that is down fails closed for the gate but must not fail the
-      // batch for probes — probes are supplementary, outcomes are the durable thing.
-      probeRows = [];
-    }
-
-    if (probeRows.length === 0) {
-      // Empty-data case (#785): probes not yet running or window has no samples.
-      // Publish execution outcomes only, log that probe signals were skipped.
-      // eslint-disable-next-line no-console
-      console.log(
-        '[publisher] probe signals skipped — no probe_samples in window (probes not yet running)'
-      );
-      probeSignalsSkipped = true;
-      probeSignalsPublished = 0;
-      probePayload = null;
-    } else {
-      const payload = aggregateProbeSignals(probeRows, {
-        ...(config.probeSignals.domainToAnchorId !== undefined
-          ? { domainToAnchorId: config.probeSignals.domainToAnchorId }
-          : {}),
-      });
-      probePayload = payload;
-      if (payload.signals.length === 0) {
-        // No domains in window — treat as empty, not a publish.
-        // eslint-disable-next-line no-console
-        console.log('[publisher] probe signals skipped — aggregated to zero anchors');
-        probeSignalsSkipped = true;
-        probeSignalsPublished = 0;
-      } else {
-        probeSignalsPublished = await publishProbeSignals(payload, config);
-        probeSignalsSkipped = false;
-      }
-    }
-  }
+  // Third phase, after every outcome is marked. See runProbeSignalsPhase.
+  const probePhase = await runProbeSignalsPhase(config);
 
   return {
     submitted,
@@ -1323,8 +1343,6 @@ export async function runBatch(config: BatchConfig): Promise<BatchResult> {
     ...(gateDecision ? { gate: gateDecision } : {}),
     ...(corridorRatesPublished !== undefined ? { corridorRatesPublished } : {}),
     ...(corridorMetricsPublished !== undefined ? { corridorMetricsPublished } : {}),
-    ...(probeSignalsPublished !== undefined ? { probeSignalsPublished } : {}),
-    ...(probeSignalsSkipped !== undefined ? { probeSignalsSkipped } : {}),
-    ...(probePayload !== undefined ? { probePayload } : {}),
+    ...probePhase,
   };
 }
