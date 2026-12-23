@@ -8,6 +8,7 @@ import {
   DurableProbeStore,
   probeAllAnchors,
   probeAllAnchorTls,
+  probeAllAnchorPrices,
   probeAllAnchorQuotes,
   probeAllAnchorIssuers,
   probeAllAnchorDeposits,
@@ -44,6 +45,7 @@ interface ProbeSweepCounts {
   /** Uptime samples for the testnet reference anchors. */
   testnetUptime: number;
   tlsExpiry: number;
+  price: number;
 }
 
 // Runs every registered anchor through all five probe dimensions (Issue
@@ -59,6 +61,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
   const sep31Sink = new DurableProbeStore(store, 'sep31-info');
   const depositSink = new DurableProbeStore(store, 'deposit');
   const tlsExpirySink = new DurableProbeStore(store, 'tls-expiry');
+  const priceSink = new DurableProbeStore(store, 'price');
   // Testnet anchors get the uptime probe only: the issuer check reads mainnet
   // Horizon, and the quote, deposit and SEP-31 sweeps are routing checks.
   const testnetUptimeSink = new DurableProbeStore(store, 'uptime');
@@ -73,6 +76,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     sep38PriceRows,
     testnetUptimeSamples,
     tlsExpiryRows,
+    priceRows,
   ] = await Promise.all([
     probeAllAnchors(uptimeSink),
     probeAllAnchorQuotes(quoteSink),
@@ -83,6 +87,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     probeSep38Prices(ANCHORS, store),
     probeAllAnchors(testnetUptimeSink, undefined, TESTNET_ANCHORS),
     probeAllAnchorTls(tlsExpirySink),
+    probeAllAnchorPrices(priceSink),
   ]);
 
   const sinks = [
@@ -94,6 +99,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     depositSink,
     testnetUptimeSink,
     tlsExpirySink,
+    priceSink,
   ];
   await Promise.all(sinks.map((sink) => sink.drain()));
 
@@ -107,6 +113,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     sep38Prices: sep38PriceRows.length,
     testnetUptime: testnetUptimeSamples.size,
     tlsExpiry: tlsExpiryRows.length,
+    price: priceRows.length,
     // Counted rather than assumed: `DurableProbeStore.record()` swallows a
     // rejected write, so sample counts above say what was *probed*, not what
     // reached the ledger. Issue #906 was invisible for exactly that reason.
