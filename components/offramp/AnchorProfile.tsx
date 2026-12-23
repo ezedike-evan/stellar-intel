@@ -1,6 +1,9 @@
+import { NetworkBadge } from '@/components/anchors/NetworkBadge';
+import type { AnchorNetwork } from '@/types';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { STELLAR_EXPERT_URL, ANCHOR_ROLE_DESCRIPTIONS } from '@/constants';
+import { ANCHOR_ROLE_DESCRIPTIONS } from '@/constants';
+import { recordExplorerTxUrl, recordNetwork } from '@/lib/oracle/deployment';
 import type { AnchorRole } from '@/constants/anchors';
 import { AnchorRoleBadge } from '@/components/anchors/AnchorRoleBadge';
 import type { Bucket } from '@/lib/reputation/buckets';
@@ -26,6 +29,7 @@ export interface AnchorProfileData {
   disputes: PublicDisputeItem[];
   oracleTxId: string | null;
   refunds: AnchorRefundStats | null;
+  network?: AnchorNetwork;
 }
 
 function scoreToPercent(score: number | null): number | null {
@@ -67,6 +71,11 @@ export function AnchorProfile({
         <p className="text-xs uppercase tracking-[0.2em] text-fg-muted">Anchor Profile</p>
         <h1 className="mt-2 text-3xl font-semibold text-primary-text">{data.name}</h1>
         <p className="mt-1 text-sm text-fg-muted">{data.homeDomain}</p>
+        {data.network && (
+          <p className="mt-2">
+            <NetworkBadge network={data.network} />
+          </p>
+        )}
         {data.role && (
           <>
             <AnchorRoleBadge role={data.role} className="mt-2" />
@@ -101,7 +110,7 @@ export function AnchorProfile({
           {data.oracleTxId ? (
             <a
               data-testid="anchor-oracle-link"
-              href={`${STELLAR_EXPERT_URL}/tx/${data.oracleTxId}`}
+              href={recordExplorerTxUrl(data.oracleTxId)}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-3 inline-flex items-center rounded-lg border border-border bg-accent-subtle px-3 py-2 font-mono text-sm text-accent hover:bg-accent-subtle"
@@ -112,6 +121,9 @@ export function AnchorProfile({
           ) : (
             <p className="mt-3 text-sm text-fg-muted">No oracle transaction yet.</p>
           )}
+          <p className="mt-3 text-sm text-fg-muted">
+            Health record published on Stellar {recordNetwork()}.
+          </p>
         </article>
       </div>
 

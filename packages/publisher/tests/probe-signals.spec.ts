@@ -402,6 +402,26 @@ describe('fetchProbeSamples', () => {
     expect(rows[0]!.reachable).toBe(true);
   });
 
+  it('maps value and schema_version, defaulting old rows', async () => {
+    const at = '2026-08-14T10:00:00.000Z';
+    const base = { kind: 'price', reachable: 1, latency_ms: 1, probed_at: at };
+    const executor = vi.fn().mockResolvedValue({
+      rows: [
+        { ...base, domain: 'new.example', value: '-12.5', schema_version: 2 },
+        { ...base, domain: 'old.example' },
+      ],
+    });
+
+    const rows = await fetchProbeSamples(
+      executor as unknown as QueryExecutor,
+      7,
+      new Date('2026-08-15T12:00:00.000Z')
+    );
+
+    expect(rows[0]).toMatchObject({ value: -12.5, schemaVersion: 2 });
+    expect(rows[1]).toMatchObject({ value: null, schemaVersion: 1 });
+  });
+
   it('returns empty array when probe_samples table is missing (fresh DB)', async () => {
     const executor = vi
       .fn()

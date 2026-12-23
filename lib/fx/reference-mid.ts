@@ -99,3 +99,43 @@ export async function referenceMidPrice(
     detail: `SDEX ${asset.code}/USDC mid ${mid} × open.er-api USD→${fiatCode}`,
   };
 }
+
+export interface CachedReferenceMid extends ReferenceMidPrice {
+  /** Start of the UTC minute this reference was looked up in (ISO 8601). */
+  asOfMinute: string;
+}
+
+const MINUTE_MS = 60_000;
+
+/** One minute of lookups, in flight or settled, by asset, fiat and minute. */
+const cached = new Map<string, { minute: number; value: Promise<CachedReferenceMid> }>();
+
+/** Clears the per-minute reference cache. Exposed for tests only. */
+export function _clearReferenceMidCache(): void {
+  cached.clear();
+}
+
+/**
+ * {@link referenceMidPrice}, looked up once per asset, fiat and UTC minute, so
+ * every sample and verdict in the same minute compares against the same
+ * reference. Concurrent callers share the lookup; a failed one is not kept.
+ */
+export async function cachedReferenceMidPrice(
+  asset: { code: string; issuer: string | null; peg?: string | null },
+  fiatCode: string,
+  opts: { now?: () => number } = {}
+): Promise<CachedReferenceMid> {
+  const minute = Math.floor((opts.now ?? Date.now)() / MINUTE_MS);
+  const key = `${asset.code}:${asset.issuer ?? 'native'}:${asset.peg ?? ''}:${fiatCode.toUpperCase()}:${minute}`;
+  const hit = cached.get(key);
+  if (hit) return hit.value;
+
+  for (const [oldKey, entry] of cached) {
+    if (entry.minute < minute) cached.delete(oldKey);
+  }
+  const asOfMinute = new Date(minute * MINUTE_MS).toISOString();
+  const value = referenceMidPrice(asset, fiatCode).then((ref) => ({ ...ref, asOfMinute }));
+  cached.set(key, { minute, value });
+  value.catch(() => cached.delete(key));
+  return value;
+}

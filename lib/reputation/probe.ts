@@ -11,19 +11,25 @@
  * probe is deterministic under test and never hits the network there.
  */
 
+import { readCertificate, type CertificateInfo } from '@/lib/reputation/tls';
+import { TLS_EXPIRY_WARN_DAYS } from '@/lib/reputation/thresholds';
+import { PROBE_SCHEMA_VERSION } from '@/types/reputation';
 import { getLogger } from '@/lib/logger';
 import { resolveToml, validateTomlIntegrity, type TomlResult } from '@/lib/stellar/sep1';
 import { assertSep38Capable, getSep38Price, getSep38Prices } from '@/lib/stellar/sep38';
 import { getSep24Info, type Sep24InfoResponse } from '@/lib/stellar/sep24';
 import { getSep31Info, sep31ReceiveAssets } from '@/lib/stellar/sep31';
 import { getCorridorById } from '@/lib/stellar/anchors';
-import { referenceMidPrice } from '@/lib/fx/reference-mid';
+import { cachedReferenceMidPrice, referenceMidPrice } from '@/lib/fx/reference-mid';
+import { fetchPriceAcrossContexts } from '@/lib/stellar/server-rates';
+import { priceDeviationBps } from '@/lib/reputation/price-sanity';
 import { verifyAssetOnChain } from '@/lib/stellar/horizon';
 import {
   DEGRADE_AFTER_FAILURES,
   DOWN_AFTER_FAILURES,
   DRIFT_THRESHOLD_PERCENT,
   LATENCY_BUDGET_MS,
+  PRICE_DEVIATION_LIMIT_BPS,
   healthStatusFor,
   isDegradingTransition,
   isDrifted,
@@ -57,6 +63,8 @@ export interface ProbeSample {
   error?: string;
   /** Corridor ID this sample measured; present on quote-latency samples, absent on uptime samples. */
   corridor?: string;
+  /** Numeric measurement; see `ProbeLedgerRow.value`. */
+  value?: number | null;
 }
 
 /** Persistence sink for probe samples. */
@@ -267,17 +275,15 @@ export function averageLatencyMs(domain: string, store: ProbeSampleStore): numbe
  */
 export async function probeAllAnchors(
   store: ProbeSampleStore,
-  deps?: ProbeDeps
+  deps?: ProbeDeps,
+  anchors: readonly Anchor[] = ANCHORS
 ): Promise<Map<string, ProbeSample>> {
-  const domains = ANCHORS.map((a) => a.serviceDomain ?? a.homeDomain);
-  logger.info(
-    { event: 'probe.all.start', anchorCount: ANCHORS.length },
-    'probing all registered anchors'
-  );
+  const domains = anchors.map((a) => a.serviceDomain ?? a.homeDomain);
+  logger.info({ event: 'probe.all.start', anchorCount: anchors.length }, 'probing anchors');
   const samples = await runProbe(domains, store, deps);
   const byAnchor = new Map<string, ProbeSample>();
-  for (let i = 0; i < ANCHORS.length; i++) {
-    const anchor = ANCHORS[i];
+  for (let i = 0; i < anchors.length; i++) {
+    const anchor = anchors[i];
     const sample = samples[i];
     if (anchor && sample) {
       byAnchor.set(anchor.id, sample);
@@ -1302,6 +1308,8 @@ export class DurableProbeStore implements ProbeSampleStore {
       failureType: sample.failureType ?? null,
       error: sample.error ?? null,
       probedAt: new Date(sample.at).toISOString(),
+      value: sample.value ?? null,
+      schemaVersion: PROBE_SCHEMA_VERSION,
     };
     this.pending.push(
       this.sink.recordProbeSample(row).then(
@@ -1551,7 +1559,7 @@ export interface Sep38PricesProbeDeps {
   now?: () => number;
   /**
    * Market reference for the sell asset in a corridor's payout currency, stored
-   * with each sample. Defaults to `referenceMidPrice`. Called once per anchor and
+   * with each sample. Defaults to `cachedReferenceMidPrice`. Called once per anchor and
    * corridor; a failure stores null and never skips the row.
    */
   referenceMid?: (
@@ -1584,7 +1592,7 @@ export async function probeSep38Prices(
   const fetchToml = deps?.resolveToml ?? resolveToml;
   const getPrices = deps?.getPrices ?? getSep38Prices;
   const now = deps?.now ?? Date.now;
-  const getReferenceMid = deps?.referenceMid ?? referenceMidPrice;
+  const getReferenceMid = deps?.referenceMid ?? cachedReferenceMidPrice;
 
   const rows: QuoteHistoryRow[] = [];
   for (const anchor of anchors) {
@@ -1695,4 +1703,186 @@ export async function probeSep38Prices(
     }
   }
   return rows;
+}
+
+// ─── TLS-expiry probe (FO038) ────────────────────────────────────────────────
+
+export interface TlsExpiryProbeDeps {
+  readCertificate?: (host: string) => Promise<CertificateInfo>;
+  now?: () => number;
+}
+
+/** One sample per domain: whole days of certificate validity left, in `value`. */
+export async function probeTlsExpiry(
+  domain: string,
+  store: ProbeSampleStore,
+  deps: TlsExpiryProbeDeps = {}
+): Promise<ProbeSample> {
+  const read = deps.readCertificate ?? ((host: string) => readCertificate(host));
+  const now = deps.now ?? Date.now;
+  const start = now();
+
+  let problem: { error: string; failureType: ProbeFailureType } | null = null;
+  let value: number | null = null;
+  try {
+    const cert = await read(domain);
+    const days = cert.daysRemaining;
+    value = days;
+    let message: string | null = null;
+    if (days < 0) {
+      message = `certificate expired ${-days} days ago (valid to ${cert.validTo})`;
+    } else if (days < TLS_EXPIRY_WARN_DAYS) {
+      message = `certificate expires in ${days} days (valid to ${cert.validTo})`;
+    } else if (!cert.authorized) {
+      message = `certificate not trusted: ${cert.authorizationError}`;
+    }
+    if (message) problem = { error: message, failureType: 'tls' };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    problem = { error: message, failureType: classifyFailure(message) };
+  }
+
+  const sample: ProbeSample = {
+    domain,
+    reachable: problem === null,
+    latencyMs: now() - start,
+    at: start,
+    value,
+    failureType: problem?.failureType ?? null,
+    ...(problem ? { error: problem.error } : {}),
+  };
+  store.record(sample);
+  return sample;
+}
+
+export async function probeAllAnchorTls(
+  store: ProbeSampleStore,
+  deps?: TlsExpiryProbeDeps,
+  anchors: readonly Anchor[] = ANCHORS
+): Promise<ProbeSample[]> {
+  const domains = [...new Set(anchors.map((a) => a.serviceDomain ?? a.homeDomain))];
+  return Promise.all(domains.map((domain) => probeTlsExpiry(domain, store, deps)));
+}
+
+// ─── Price-vs-market probe (FO040) ───────────────────────────────────────────
+
+export interface PriceDeviationProbeDeps {
+  fetchToml?: (domain: string) => Promise<TomlResult>;
+  fetchPrice?: typeof fetchPriceAcrossContexts;
+  referenceMid?: typeof referenceMidPrice;
+  now?: () => number;
+}
+
+const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/**
+ * One sample per corridor: the anchor's SEP-38 quote against the market mid, as
+ * signed basis points in `value`. Records nothing for an anchor without a quote
+ * server. Never throws.
+ */
+export async function probePriceDeviation(
+  anchor: Anchor,
+  store: ProbeSampleStore,
+  deps: PriceDeviationProbeDeps = {}
+): Promise<ProbeSample[]> {
+  const fetchToml = deps.fetchToml ?? resolveToml;
+  const fetchPrice = deps.fetchPrice ?? fetchPriceAcrossContexts;
+  const referenceMid = deps.referenceMid ?? referenceMidPrice;
+  const now = deps.now ?? Date.now;
+  const domain = anchor.serviceDomain ?? anchor.homeDomain;
+
+  let quoteServer: string;
+  try {
+    const toml = await fetchToml(domain);
+    if (!toml.ok) return [];
+    quoteServer = assertSep38Capable(toml.data);
+  } catch {
+    return [];
+  }
+
+  const samples: ProbeSample[] = [];
+  for (const corridorId of anchor.corridors) {
+    const corridor = getCorridorById(corridorId);
+    if (!corridor) continue;
+
+    const start = now();
+    let latencyMs = 0;
+    let value: number | null = null;
+    let problem: { error: string; failureType: ProbeFailureType } | null = null;
+    try {
+      const price = await fetchPrice(
+        quoteServer,
+        `stellar:${anchor.assetCode}:${anchor.assetIssuer}`,
+        `iso4217:${corridor.to}`,
+        '100',
+        anchor.name
+      );
+      latencyMs = now() - start;
+      const effective = Number(price.buy_amount) / Number(price.sell_amount);
+
+      if (!Number.isFinite(effective) || effective <= 0) {
+        problem = {
+          error: `unusable quote: buy_amount ${price.buy_amount} sell_amount ${price.sell_amount}`,
+          failureType: 'integrity',
+        };
+      } else {
+        try {
+          const mid = await referenceMid(
+            { code: corridor.from, issuer: corridor.fromIssuer, peg: corridor.fromPeg },
+            corridor.to
+          );
+          value = priceDeviationBps(effective, mid.price);
+          if (Math.abs(value) > PRICE_DEVIATION_LIMIT_BPS) {
+            problem = {
+              error: `quote is ${value} bps from market: ${effective} ${corridor.to} per ${corridor.from} vs reference ${mid.price} (${mid.source})`,
+              failureType: 'mismatch',
+            };
+          }
+        } catch (err) {
+          // Not a verdict about the anchor.
+          problem = {
+            error: `reference mid unavailable: ${errorMessage(err)}`,
+            failureType: 'unknown',
+          };
+        }
+      }
+    } catch (err) {
+      latencyMs = now() - start;
+      const message = errorMessage(err);
+      problem = { error: message, failureType: classifyFailure(message) };
+    }
+
+    const sample: ProbeSample = {
+      domain,
+      corridor: corridorId,
+      reachable: problem === null,
+      latencyMs,
+      at: start,
+      value,
+      failureType: problem?.failureType ?? null,
+      ...(problem ? { error: problem.error } : {}),
+    };
+    store.record(sample);
+    samples.push(sample);
+  }
+  return samples;
+}
+
+export async function probeAllAnchorPrices(
+  store: ProbeSampleStore,
+  deps?: PriceDeviationProbeDeps,
+  anchors: readonly Anchor[] = ANCHORS
+): Promise<ProbeSample[]> {
+  const results = await Promise.all(
+    anchors.map((anchor) =>
+      probePriceDeviation(anchor, store, deps).catch((err: unknown) => {
+        logger.warn(
+          { event: 'probe.price.skip', anchorId: anchor.id, error: errorMessage(err) },
+          'price probe skipped an anchor'
+        );
+        return [] as ProbeSample[];
+      })
+    )
+  );
+  return results.flat();
 }
