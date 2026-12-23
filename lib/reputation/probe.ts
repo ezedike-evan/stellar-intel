@@ -267,17 +267,15 @@ export function averageLatencyMs(domain: string, store: ProbeSampleStore): numbe
  */
 export async function probeAllAnchors(
   store: ProbeSampleStore,
-  deps?: ProbeDeps
+  deps?: ProbeDeps,
+  anchors: readonly Anchor[] = ANCHORS
 ): Promise<Map<string, ProbeSample>> {
-  const domains = ANCHORS.map((a) => a.serviceDomain ?? a.homeDomain);
-  logger.info(
-    { event: 'probe.all.start', anchorCount: ANCHORS.length },
-    'probing all registered anchors'
-  );
+  const domains = anchors.map((a) => a.serviceDomain ?? a.homeDomain);
+  logger.info({ event: 'probe.all.start', anchorCount: anchors.length }, 'probing anchors');
   const samples = await runProbe(domains, store, deps);
   const byAnchor = new Map<string, ProbeSample>();
-  for (let i = 0; i < ANCHORS.length; i++) {
-    const anchor = ANCHORS[i];
+  for (let i = 0; i < anchors.length; i++) {
+    const anchor = anchors[i];
     const sample = samples[i];
     if (anchor && sample) {
       byAnchor.set(anchor.id, sample);
