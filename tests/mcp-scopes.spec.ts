@@ -49,6 +49,7 @@ const EXPECTED_TOOLS = [
   'intel.corridors',
   'intel.record.contract',
   'intel.anchor.passes',
+  'intel.anchors.passing',
   'intel.onramp.quote',
   'intel.onramp.prepare',
 ];
