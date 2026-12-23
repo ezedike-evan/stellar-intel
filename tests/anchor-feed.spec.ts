@@ -8,7 +8,6 @@ import {
   type WebhookStore,
 } from '@/lib/webhooks/store';
 import { makeWebhookEvent } from '@/lib/webhooks/events';
-import type { WebhookEventKind } from '@/lib/webhooks/types';
 import type { AnchorHealthLedger } from '@/lib/stellar/anchors';
 
 const MOCK_LEDGER: AnchorHealthLedger = {
@@ -35,17 +34,15 @@ const MOCK_LEDGER: AnchorHealthLedger = {
 const SITE_URL = 'https://stellar-intel.vercel.app';
 
 function statusEvent(overrides: Record<string, unknown> = {}): ReturnType<typeof makeWebhookEvent> {
-  return makeWebhookEvent(
-    'anchor.status_changed' as WebhookEventKind,
-    {
-      anchorId: 'moneygram',
-      from: null,
-      to: 'active',
-      checkedAt: '2026-08-31T08:00:00.000Z',
-      uptimeBps: null,
-      ...overrides,
-    } as never
-  );
+  return makeWebhookEvent('anchor.status_changed', {
+    anchorId: 'moneygram',
+    from: null,
+    to: 'ok',
+    checkedAt: '2026-08-31T08:00:00.000Z',
+    uptimeBps: null,
+    network: 'testnet',
+    ...overrides,
+  });
 }
 
 function healthEvent(overrides: Record<string, unknown> = {}): ReturnType<typeof makeWebhookEvent> {
@@ -79,11 +76,11 @@ describe('buildTransitionItems', () => {
 
     expect(items).toHaveLength(1);
     expect(items[0]!.category).toBe('Status change');
-    expect(items[0]!.title).toBe('[STATUS] MoneyGram (moneygram): new → active');
+    expect(items[0]!.title).toBe('[STATUS] MoneyGram (moneygram): new → ok');
     expect(items[0]!.guid).toBe(`${SITE_URL}/anchors/moneygram#status-${event.id}`);
     expect(items[0]!.pubDate).toBe(new Date('2026-08-31T08:00:00.000Z').toUTCString());
     expect(items[0]!.description).toContain(
-      'The published record status for MoneyGram (moneygram) moved from no earlier status to active.'
+      'The published record status for MoneyGram (moneygram) moved from no earlier status to ok.'
     );
   });
 
@@ -96,7 +93,7 @@ describe('buildTransitionItems', () => {
     expect(items[0]!.title).toBe('[HEALTH] Anclap (anclap): healthy → degraded');
     expect(items[0]!.guid).toBe(`${SITE_URL}/anchors/anclap#health-${event.id}`);
     expect(items[0]!.description).toContain(
-      'The nightly stellar.toml check moved from healthy to degraded.'
+      'The nightly stellar.toml check moved Anclap from healthy to degraded.'
     );
     expect(items[0]!.description).toContain(' Last error: stellar.toml returned HTTP 503.');
     expect(items[0]!.pubDate).toBe(new Date('2026-08-31T09:00:00.000Z').toUTCString());
@@ -107,6 +104,7 @@ describe('buildTransitionItems', () => {
       [
         intentCreatedEvent(),
         statusEvent({ uptimeBps: 9500 }),
+        statusEvent({ to: 'active' }),
         healthEvent({ lastError: 123 as unknown as string }),
       ],
       SITE_URL

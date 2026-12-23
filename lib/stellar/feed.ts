@@ -105,10 +105,7 @@ export function buildTransitionItems(
     const kind = event.kind as (typeof FEED_TRANSITION_KINDS)[number];
     if (!FEED_TRANSITION_KINDS.includes(kind)) continue;
 
-    const schema = WEBHOOK_PAYLOAD_SCHEMAS[kind as WebhookEventKind];
-    // anchor.status_changed has no schema yet (it ships in #2531), so a missing
-    // schema is not a reason to skip; only a present schema may reject a payload.
-    if (schema && !schema.safeParse(event.payload).success) continue;
+    if (!WEBHOOK_PAYLOAD_SCHEMAS[kind].safeParse(event.payload).success) continue;
 
     const payload = event.payload;
     const anchorId = String(payload['anchorId'] ?? '');
@@ -144,7 +141,7 @@ export function buildTransitionItems(
         guid: `${base}/anchors/${anchorId}#health-${event.id}`,
         pubDate: new Date(lastCheckedAt ?? event.createdAt).toUTCString(),
         description:
-          `The nightly stellar.toml check moved from ${from} to ${to}.` +
+          `The nightly stellar.toml check moved ${name} from ${from} to ${to}.` +
           (lastError ? ` Last error: ${lastError}.` : ''),
         category: 'Health change',
       });

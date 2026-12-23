@@ -9,7 +9,6 @@ import {
   FEED_TRANSITION_LIMIT,
   type FeedItem,
 } from '@/lib/stellar/feed';
-import type { WebhookEventKind } from '@/lib/webhooks/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +19,7 @@ export async function GET() {
   let transitions: FeedItem[] = [];
   try {
     const events = await getWebhookStore().listRecentEvents(
-      FEED_TRANSITION_KINDS as readonly WebhookEventKind[],
+      FEED_TRANSITION_KINDS,
       FEED_TRANSITION_LIMIT
     );
     transitions = buildTransitionItems(events, siteUrl);
