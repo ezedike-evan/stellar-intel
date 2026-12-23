@@ -360,3 +360,24 @@ describe('jsonLdScriptProps', () => {
     });
   });
 });
+
+describe('buildDatasetJsonLd — about', () => {
+  it('names the organization the dataset is about, and omits the key otherwise', () => {
+    const about = { name: 'Cowrie', url: 'https://cowrie.exchange' };
+
+    expect(buildDatasetJsonLd({ ...SUFFICIENT_OPTS, about }).about).toEqual({
+      '@type': 'Organization',
+      ...about,
+    });
+    expect('about' in buildDatasetJsonLd(SUFFICIENT_OPTS)).toBe(false);
+  });
+
+  it('cannot close the script element it is serialized into', () => {
+    const jsonLd = buildDatasetJsonLd({
+      ...SUFFICIENT_OPTS,
+      about: { name: '</script><script>alert(1)', url: 'https://example.com' },
+    });
+
+    expect(serializeJsonLd(jsonLd)).not.toContain('</script>');
+  });
+});
