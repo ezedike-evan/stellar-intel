@@ -8,7 +8,7 @@
 import { ANCHORS } from '@/constants/anchors';
 import { WEBHOOK_PAYLOAD_SCHEMAS } from '@/types/webhooks';
 import type { AnchorHealthLedger } from '@/lib/stellar/anchors';
-import type { WebhookEvent, WebhookEventKind } from '@/lib/webhooks/types';
+import type { WebhookEvent } from '@/lib/webhooks/types';
 
 export interface FeedItem {
   title: string;
