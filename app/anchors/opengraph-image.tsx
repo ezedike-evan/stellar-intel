@@ -1,5 +1,8 @@
 import { ImageResponse } from 'next/og';
 
+// Social platforms cache this card for days to weeks, so it states no probe
+// interval. The measured cadence is on /methodology.
+
 export const alt = 'Stellar Off-Ramp Anchors Directory — Stellar Intel';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
@@ -47,7 +50,7 @@ export default function AnchorsOpengraphImage() {
             maxWidth: 960,
           }}
         >
-          Every registered off-ramp anchor, probed every five minutes across uptime, quote
+          Every registered off-ramp anchor, probed on a recurring schedule across uptime, quote
           availability, and TOML integrity.
         </div>
       </div>

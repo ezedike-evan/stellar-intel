@@ -12,18 +12,38 @@ Source of truth: [`lib/graphql/typeDefs.ts`](../lib/graphql/typeDefs.ts) (schema
 [`lib/graphql/resolvers.ts`](../lib/graphql/resolvers.ts), and the route
 [`app/api/graphql/route.ts`](../app/api/graphql/route.ts).
 
+## Allowance check
+
+```graphql
+{
+  passing(corridor: "usdc-brl") {
+    passing {
+      anchorId
+    }
+    failing {
+      anchorId
+      reasons {
+        code
+        detail
+      }
+    }
+  }
+}
+```
+
 ## No forked business logic
 
 Every resolver calls the exact same `lib/` functions the REST routes call —
 none of these resources have a second implementation:
 
-| Resource | GraphQL field                   | Shared with REST via                                                                                                     |
-| -------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Anchors  | `Query.anchor`, `Query.anchors` | `lib/stellar/anchors.ts` (`getAnchorById`, `getAnchorsByCorridorId`)                                                     |
-| Health   | `Query.health`                  | `lib/stellar/anchors.ts` (degraded anchors), `lib/metrics.ts` (`getPublisherHealth`, `getMetricsSnapshot`)               |
-| Rates    | `Query.rates`                   | `lib/api/rates-resolver.ts` (`resolveCorridorRates`) — the same cache-aware resolver `GET /api/rates/[corridor]` calls   |
-| SLA      | `Query.anchorSla`               | `lib/reputation/execution-sla.ts` (`buildExecutionSlaReport`) — the same builder `GET /api/reputation/{anchor}/sla` uses |
-| Intents  | `Mutation.submitOfframpIntent`  | `lib/intent/offramp.ts` (`createOfframpIntent`) — the same routing/tx-building logic `POST /api/intent/offramp` calls    |
+| Resource  | GraphQL field                   | Shared with REST via                                                                                                     |
+| --------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Anchors   | `Query.anchor`, `Query.anchors` | `lib/stellar/anchors.ts` (`getAnchorById`, `getAnchorsByCorridorId`)                                                     |
+| Health    | `Query.health`                  | `lib/stellar/anchors.ts` (degraded anchors), `lib/metrics.ts` (`getPublisherHealth`, `getMetricsSnapshot`)               |
+| Rates     | `Query.rates`                   | `lib/api/rates-resolver.ts` (`resolveCorridorRates`) — the same cache-aware resolver `GET /api/rates/[corridor]` calls   |
+| SLA       | `Query.anchorSla`               | `lib/reputation/execution-sla.ts` (`buildExecutionSlaReport`) — the same builder `GET /api/reputation/{anchor}/sla` uses |
+| Intents   | `Mutation.submitOfframpIntent`  | `lib/intent/offramp.ts` (`createOfframpIntent`) — the same routing/tx-building logic `POST /api/intent/offramp` calls    |
+| Allowance | `Query.passing`                 | `lib/reputation/allowance.ts` (`evaluateCorridorAllowance`), the same function `intel.anchors.passing` calls             |
 
 `lib/api/rates-resolver.ts` and `lib/intent/offramp.ts` were factored out
 of the REST routes specifically so both surfaces resolve through one function
