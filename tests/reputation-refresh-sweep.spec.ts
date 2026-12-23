@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   probeAllAnchorSep31: vi.fn(),
   probeAllAnchorDeposits: vi.fn(),
   probeAllAnchorTls: vi.fn(),
+  probeAllAnchorPrices: vi.fn(),
   probeSep38Prices: vi.fn(),
 }));
 
@@ -45,6 +46,7 @@ vi.mock('@/lib/reputation/probe', async (importOriginal) => {
     probeAllAnchorSep31: mocks.probeAllAnchorSep31,
     probeAllAnchorDeposits: mocks.probeAllAnchorDeposits,
     probeAllAnchorTls: mocks.probeAllAnchorTls,
+    probeAllAnchorPrices: mocks.probeAllAnchorPrices,
     probeSep38Prices: mocks.probeSep38Prices,
   };
 });
@@ -79,6 +81,7 @@ beforeEach(() => {
   mocks.probeAllAnchorSep31.mockResolvedValue([{}, {}, {}, {}]);
   mocks.probeAllAnchorDeposits.mockResolvedValue([{}, {}, {}, {}, {}, {}]);
   mocks.probeAllAnchorTls.mockResolvedValue([{}, {}]);
+  mocks.probeAllAnchorPrices.mockResolvedValue([{}, {}]);
   mocks.probeSep38Prices.mockResolvedValue([{}, {}, {}, {}, {}]);
 });
 
@@ -102,6 +105,7 @@ describe('POST /api/reputation/refresh probe sweep', () => {
       [mocks.probeAllAnchorIntegrity, 'toml-integrity'],
       [mocks.probeAllAnchorDeposits, 'deposit'],
       [mocks.probeAllAnchorTls, 'tls-expiry'],
+      [mocks.probeAllAnchorPrices, 'price'],
     ];
     for (const [probe, kind] of expected) {
       expect(probe).toHaveBeenCalledTimes(1);

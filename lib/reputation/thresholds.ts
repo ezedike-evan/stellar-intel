@@ -104,3 +104,9 @@ export function estimateTimeToThreshold(currentCount: number, dailyRate: number 
 
 /** Days of certificate validity below which the TLS-expiry probe flags a domain. */
 export const TLS_EXPIRY_WARN_DAYS = parseInt(process.env.TLS_EXPIRY_WARN_DAYS || '14', 10);
+
+/** Distance from the market mid, in basis points, beyond which a quote is flagged. */
+export const PRICE_DEVIATION_LIMIT_BPS = parseInt(
+  process.env.PRICE_DEVIATION_LIMIT_BPS || '500',
+  10
+);
