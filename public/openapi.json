@@ -1881,6 +1881,10 @@
           "fetchedAt": {
             "type": "string",
             "description": "When the reference was read (ISO 8601)"
+          },
+          "asOfMinute": {
+            "type": "string",
+            "description": "Start of the UTC minute the reference was looked up in (ISO 8601)"
           }
         },
         "required": [
@@ -1890,7 +1894,8 @@
           "price",
           "source",
           "detail",
-          "fetchedAt"
+          "fetchedAt",
+          "asOfMinute"
         ]
       },
       "AnchorHealthLedgerArtifact": {
