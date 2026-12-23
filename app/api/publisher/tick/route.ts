@@ -26,6 +26,7 @@ import { deriveAllCorridorRates } from '@/lib/oracle/corridor-rate';
 import { deriveCorridorMetrics } from '@/lib/oracle/corridor-metrics';
 import { mapOutcomeRow } from '@/lib/oracle/outcome-rows';
 import { emitHealthChanges } from '@/lib/webhooks/health-diff';
+import { emitStatusChanges } from '@/lib/webhooks/status-diff';
 import { emitWebhookEvent } from '@/lib/webhooks/emit';
 import { domainToAnchorIdForNetwork, probeRowsForNetwork } from '@/lib/reputation/network-filter';
 import type { ProbeLedgerRow } from '@/types/reputation';
@@ -267,6 +268,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       // sites, which is why /api/publisher/health always reported "never ran"
       // (#910).
       recordPublisherRun(result.submitted);
+
+      // Tell subscribers about anchors whose record status moved. Like the health
+      // changes above, it can never fail the tick.
+      if (result.probePayload?.signals.length) {
+        try {
+          const count = await emitStatusChanges(result.probePayload.signals, network);
+          if (count > 0) logger.info({ event: 'anchor_status_changes_emitted', count });
+        } catch (err) {
+          logger.warn({
+            event: 'anchor_status_changes_failed',
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
 
       if (
         (!result.gate || result.gate.allowed) &&

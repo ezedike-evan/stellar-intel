@@ -4795,7 +4795,7 @@ Stellar Intel can push real-time event notifications to your HTTPS endpoint inst
 
 ## Event types
 
-Fourteen kinds can be subscribed to. "Live" kinds have a producer; the others are accepted
+Fifteen kinds can be subscribed to. "Live" kinds have a producer; the others are accepted
 by `POST /api/webhooks/subscriptions` and start arriving once their producer ships.
 
 | Kind                           | Fires when                                                                                                                | Status |
@@ -4814,6 +4814,7 @@ by `POST /api/webhooks/subscriptions` and start arriving once their producer shi
 | `intent.slippage_breach`       | `POST /api/reputation/append` records an outcome below the intent's `minReceive`                                          | Live   |
 | `refund.opened`                | `POST /api/reputation/append` opens a new refund case (refunded, failed after payment, or a slippage breach)              | Live   |
 | `refund.acknowledged`          | `POST /api/refunds/ack` records the signer's acknowledgement of a refund (200)                                            | Live   |
+| `anchor.status_changed`        | An anchor's derived record status differs from the last one notified                                                      | Live   |
 
 Every payload is built field by field. None carries a sender, recipient, public key,
 signature, dispute reason or JWT.
@@ -4896,6 +4897,25 @@ it. One event per anchor, in anchor-id order:
 `from` and `to` are `healthy` or `degraded`. The first run only records a baseline and
 emits nothing, and without a database there is no baseline to keep, so nothing is
 emitted. `lastCheckedAt` and `lastError` are `null` when the ledger has none.
+
+### anchor.status_changed
+
+The record status (`ok`, `degraded` or `down`) the publisher derives for an
+anchor and writes on chain. `anchor.health_status_changed` is different: it
+follows the nightly stellar.toml check. The first run stores a baseline and
+emits nothing, and a change of network resets it. An anchor with no uptime
+checks has no status to report.
+
+```json
+{
+  "anchorId": "cowrie",
+  "from": "ok",
+  "to": "down",
+  "uptimeBps": 0,
+  "checkedAt": "2026-12-22T00:00:00.000Z",
+  "network": "testnet"
+}
+```
 
 ### intent.rejected
 
@@ -5088,6 +5108,7 @@ reports, so the same fact always has the same key, even when a producer emits it
 | `intent.slippage_breach`       | `intent.slippage_breach:<intentHash>`                                                 |
 | `refund.opened`                | `refund.opened:<caseId>`                                                              |
 | `refund.acknowledged`          | `refund.acknowledged:<caseId>`                                                        |
+| `anchor.status_changed`        | `anchor.status_changed:<network>:<anchorId>:<to>:<checkedAt or none>`                 |
 
 ## Signature verification
 
