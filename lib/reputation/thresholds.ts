@@ -101,3 +101,6 @@ export function estimateTimeToThreshold(currentCount: number, dailyRate: number 
   const weeks = Math.ceil(days / 7);
   return `~${weeks} week${weeks > 1 ? 's' : ''}`;
 }
+
+/** Days of certificate validity below which the TLS-expiry probe flags a domain. */
+export const TLS_EXPIRY_WARN_DAYS = parseInt(process.env.TLS_EXPIRY_WARN_DAYS || '14', 10);
