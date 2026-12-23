@@ -17,7 +17,11 @@ import { recordPublisherError, recordPublisherRun } from '@/lib/metrics';
 import { getPool } from '@/lib/reputation/pool';
 import { getReputationStore } from '@/lib/reputation/store';
 import { loadProbeCoverageReport } from '@/lib/reputation/probeCoverage';
-import { resolveOracleContractId, TESTNET_ORACLE_CONTRACT_ID } from '@/lib/oracle/deployment';
+import {
+  recordNetwork,
+  resolveOracleContractId,
+  TESTNET_ORACLE_CONTRACT_ID,
+} from '@/lib/oracle/deployment';
 import { deriveAllCorridorRates } from '@/lib/oracle/corridor-rate';
 import { deriveCorridorMetrics } from '@/lib/oracle/corridor-metrics';
 import { mapOutcomeRow } from '@/lib/oracle/outcome-rows';
@@ -214,6 +218,25 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (unavailable) {
       logger.warn({ event: 'publisher_tick_store_unavailable' });
       return unavailable;
+    }
+
+    // The publisher must write to the network the site reads. An unset
+    // STELLAR_NETWORK is left for the tick itself to report.
+    let publisherNetwork: string | null = null;
+    try {
+      publisherNetwork = resolveNetwork().network;
+    } catch {
+      publisherNetwork = null;
+    }
+    const readNetwork = recordNetwork();
+    if (publisherNetwork && publisherNetwork !== readNetwork) {
+      logger.error({ event: 'publisher_tick_network_mismatch', publisherNetwork, readNetwork });
+      return NextResponse.json(
+        {
+          error: `STELLAR_NETWORK is ${publisherNetwork} but NEXT_PUBLIC_ORACLE_RECORD_NETWORK is ${readNetwork}; the publisher must write to the network the site reads.`,
+        },
+        { status: 500 }
+      );
     }
 
     const acquired = await acquireLease(LOCK_KEY, LOCK_TTL_MS);

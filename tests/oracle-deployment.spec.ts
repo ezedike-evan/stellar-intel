@@ -5,6 +5,11 @@ import {
   TESTNET_ORACLE_CONTRACT_ID,
   currentNetwork,
   resolveOracleContractId,
+  recordNetwork,
+  resolveRecordTarget,
+  recordExplorerTxUrl,
+  ORACLE_RPC_URLS,
+  ORACLE_PASSPHRASES,
 } from '@/lib/oracle/deployment';
 import { resolveReadDefaults } from '@/lib/oracle/read';
 
@@ -95,5 +100,31 @@ describe('resolveReadDefaults (#1405)', () => {
 
     vi.stubEnv('NEXT_PUBLIC_STELLAR_NETWORK', 'testnet');
     expect(resolveReadDefaults().networkPassphrase).toBe(Networks.TESTNET);
+  });
+});
+
+describe('record network', () => {
+  it.each([undefined, '', 'testnet', 'futurenet'])('is testnet for %j', (value) => {
+    expect(recordNetwork({ NEXT_PUBLIC_ORACLE_RECORD_NETWORK: value })).toBe('testnet');
+  });
+
+  it('is mainnet only when asked, and fails loudly with no mainnet record', () => {
+    const env = { NEXT_PUBLIC_ORACLE_RECORD_NETWORK: 'mainnet' };
+    expect(recordNetwork(env)).toBe('mainnet');
+    expect(() => resolveRecordTarget(env)).toThrow('No mainnet oracle deployment');
+  });
+
+  it('keeps the record on testnet while the site runs on mainnet', () => {
+    vi.stubEnv('NEXT_PUBLIC_STELLAR_NETWORK', 'mainnet');
+    vi.stubEnv('NEXT_PUBLIC_ORACLE_RECORD_NETWORK', '');
+    vi.stubEnv('ORACLE_CONTRACT_ID', '');
+
+    expect(resolveRecordTarget()).toMatchObject({
+      contractId: TESTNET_ORACLE_CONTRACT_ID,
+      rpcUrl: ORACLE_RPC_URLS.testnet,
+      networkPassphrase: ORACLE_PASSPHRASES.testnet,
+    });
+    expect(recordExplorerTxUrl('ab')).toBe('https://stellar.expert/explorer/testnet/tx/ab');
+    vi.unstubAllEnvs();
   });
 });
