@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import RootOg, { size as rootSize, contentType as rootType } from '@/app/opengraph-image';
 import AnchorsOg, {
   size as anchorsSize,
   contentType as anchorsType,
@@ -37,6 +38,13 @@ async function assertValidPng(res: unknown): Promise<void> {
 }
 
 describe('Route OpenGraph images (#1065)', () => {
+  it('serves the root OG image with standard dimensions', async () => {
+    expect(rootSize).toEqual({ width: 1200, height: 630 });
+    expect(rootType).toBe('image/png');
+    const res = RootOg();
+    await assertValidPng(res);
+  });
+
   it('serves /anchors OG image with standard dimensions (1200x630)', async () => {
     expect(anchorsSize).toEqual({ width: 1200, height: 630 });
     expect(anchorsType).toBe('image/png');
@@ -53,6 +61,11 @@ describe('Route OpenGraph images (#1065)', () => {
 
   it('serves /anchors/[id] OG image gracefully for an unknown anchor id', async () => {
     const res = await AnchorDetailOg({ params: Promise.resolve({ id: 'unknown-anchor' }) });
+    await assertValidPng(res);
+  });
+
+  it('serves /anchors/[id] OG image for an anchor with no corridors', async () => {
+    const res = await AnchorDetailOg({ params: Promise.resolve({ id: 'ntokens' }) });
     await assertValidPng(res);
   });
 

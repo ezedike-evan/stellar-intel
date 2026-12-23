@@ -1,5 +1,6 @@
 'use client';
 
+import { recordExplorerTxUrl } from '@/lib/oracle/deployment';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
@@ -389,7 +390,6 @@ function FreshnessBadge({ freshness }: { freshness: FreshnessResult | null }) {
   );
 }
 
-const STELLAR_EXPERT_TX_BASE = 'https://stellar.expert/explorer/public/tx';
 const METHODOLOGY_DOC_URL = '/methodology';
 
 function CompositeScoreBreakdown({
@@ -593,7 +593,7 @@ export function ScorecardCard({
           </p>
           {latestOracleTxHash && (
             <a
-              href={`${STELLAR_EXPERT_TX_BASE}/${latestOracleTxHash}`}
+              href={recordExplorerTxUrl(latestOracleTxHash)}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="View latest oracle transaction on stellar.expert"
