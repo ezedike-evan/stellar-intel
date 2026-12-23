@@ -217,9 +217,11 @@ describe('listed kind filter (#1585)', () => {
     );
 
     const tierGroup = screen.getByRole('group', { name: 'Filter anchors by tier' });
-    expect(within(tierGroup).getByRole('link', { name: 'Listed' }).getAttribute('href')).toBe(
-      '/anchors/directory?tier=listed&kind=issuer'
+    expect(within(tierGroup).getByRole('link', { name: 'Routable' }).getAttribute('href')).toBe(
+      '/anchors/directory?tier=routable&kind=issuer'
     );
+    // No listed rows are published, so there is no chip for them.
+    expect(within(tierGroup).queryByRole('link', { name: 'Listed' })).toBeNull();
     expect(within(tierGroup).getByRole('link', { name: 'All' }).getAttribute('href')).toBe(
       '/anchors/directory?kind=issuer'
     );

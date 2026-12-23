@@ -180,6 +180,9 @@ export default async function AnchorDirectoryPage(props: PageProps) {
 
   const census = (props.census ?? defaultCensus) as AnchorCensus;
   const allRows = census.rows ?? [];
+  // The published census holds working anchors only; offer "Listed" only when a
+  // census actually has such rows.
+  const hasListed = (census.counts?.listed ?? 0) > 0;
   const rows = allRows.filter((row) => {
     if (currentTier && row.tier !== currentTier) return false;
     if (currentCap && !row.seps?.[currentCap]) return false;
@@ -193,9 +196,8 @@ export default async function AnchorDirectoryPage(props: PageProps) {
       <header>
         <h1 className="type-title">Anchor directory</h1>
         <p className="text-secondary-text measure mt-4 text-base">
-          Routable anchors maintain live withdrawal rails, health-only anchors advertise transfer
-          SEPs without a proven withdraw rail, and listed anchors are reachable issuer-only or
-          unconfirmed.
+          Routable anchors maintain live withdrawal rails, and health-only anchors advertise
+          transfer SEPs without a proven withdraw rail. Appearing here is not an endorsement.
         </p>
         {census.generatedAt && (
           <p className="text-fg-muted font-mono text-xs tracking-wide mt-2">
@@ -204,7 +206,7 @@ export default async function AnchorDirectoryPage(props: PageProps) {
         )}
 
         <div className="mt-8 flex flex-wrap gap-2" role="group" aria-label="Filter anchors by tier">
-          {TIER_FILTERS.map((filter) => {
+          {TIER_FILTERS.filter((f) => f.id !== 'listed' || hasListed).map((filter) => {
             const isSelected =
               filter.id === 'all' ? currentTier === undefined : currentTier === filter.id;
 
