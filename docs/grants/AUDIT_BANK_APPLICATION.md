@@ -36,27 +36,28 @@ in the same repository.
 
 ## 2. Scope
 
-**2,353 lines of Rust across 16 modules**, one contract, **47 public
+**2,680 lines of Rust across 17 modules**, one contract, **53 public
 entrypoints**.
 
-| Module              | Lines | What it owns                                      |
-| ------------------- | ----- | ------------------------------------------------- |
-| `lib.rs`            | 573   | `#[contractimpl]` surface — all 47 entrypoints    |
-| `admin.rs`          | 123   | Admin identity, two-step transfer                 |
-| `score.rs`          | 131   | Composite score computation                       |
-| `upgrade.rs`        | 248   | WASM replacement, separate upgrade admin          |
-| `volume_savings.rs` | 109   | Cumulative volume + savings accumulator           |
-| `migration.rs`      | 86    | v1 → v2 corridor storage migration                |
-| `publishers.rs`     | 147   | Publisher authorization set                       |
-| `storage.rs`        | 130   | `DataKey` variants, TTL handling                  |
-| `corridor_rate.rs`  | 104   | Corridor rate publish/read                        |
-| `history.rs`        | 62    | Bounded outcome history per anchor                |
-| `outcome.rs`        | 104   | Outcome submission and hashing                    |
-| `anchors.rs`        | 81    | Anchor registry                                   |
-| `aggregate.rs`      | 55    | Per-corridor counters                             |
-| `corridors.rs`      | 60    | Corridor registry                                 |
-| `events.rs`         | 262   | Event emission for writes and admin changes       |
-| `probe_signals.rs`  | 78    | Per-anchor probe signals (uptime, latency, drift) |
+| Module               | Lines | What it owns                                      |
+| -------------------- | ----- | ------------------------------------------------- |
+| `lib.rs`             | 649   | `#[contractimpl]` surface — all 53 entrypoints    |
+| `admin.rs`           | 123   | Admin identity, two-step transfer                 |
+| `score.rs`           | 131   | Composite score computation                       |
+| `upgrade.rs`         | 248   | WASM replacement, separate upgrade admin          |
+| `volume_savings.rs`  | 109   | Cumulative volume + savings accumulator           |
+| `migration.rs`       | 146   | v1 → v2 corridor storage migration                |
+| `publishers.rs`      | 147   | Publisher authorization set                       |
+| `storage.rs`         | 137   | `DataKey` variants, TTL handling                  |
+| `corridor_rate.rs`   | 104   | Corridor rate publish/read                        |
+| `history.rs`         | 62    | Bounded outcome history per anchor                |
+| `outcome.rs`         | 104   | Outcome submission and hashing                    |
+| `anchors.rs`         | 81    | Anchor registry                                   |
+| `anchor_accounts.rs` | 49    | Payment account to anchor id map                  |
+| `aggregate.rs`       | 55    | Per-corridor counters                             |
+| `corridors.rs`       | 60    | Corridor registry                                 |
+| `events.rs`          | 297   | Event emission for writes and admin changes       |
+| `probe_signals.rs`   | 178   | Per-anchor probe signals (uptime, latency, drift) |
 
 There is **no second contract**. `crates/stellar-intel-reputation` is a
 `#![no_std]` read-only client crate for third-party contract authors; it holds no

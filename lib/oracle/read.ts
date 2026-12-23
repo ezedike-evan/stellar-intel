@@ -5,10 +5,11 @@
  * funded account — generalizing the pattern proven in
  * packages/publisher/tests/e2e.spec.ts's `countOnChain()` helper.
  *
- * Targets the network named by NEXT_PUBLIC_STELLAR_NETWORK (testnet unless it
- * is `mainnet`): the recorded deployment in .deployments/<network>.json, and
- * that network's Soroban RPC and passphrase. Reads against mainnet throw until a
- * mainnet oracle is recorded (see docs/ORACLE_SPEC.md and docs/MAINNET_LAUNCH.md).
+ * Targets the record's own network, NEXT_PUBLIC_ORACLE_RECORD_NETWORK (testnet
+ * unless it is `mainnet`), whatever network the site itself runs on: the recorded
+ * deployment in .deployments/<network>.json, and that network's Soroban RPC and
+ * passphrase. Reads against mainnet throw until a mainnet oracle is recorded
+ * (see docs/ORACLE_SPEC.md and docs/MAINNET_LAUNCH.md).
  * `SOROBAN_RPC_URL` and `STELLAR_NETWORK_PASSPHRASE` override the defaults.
  */
 import {
@@ -24,7 +25,12 @@ import {
 } from '@stellar/stellar-sdk';
 
 // Sourced from .deployments/testnet.json rather than hardcoded (#723).
-import { currentNetwork, resolveOracleContractId, type OracleNetwork } from './deployment';
+import {
+  currentNetwork,
+  recordNetwork,
+  resolveOracleContractId,
+  type OracleNetwork,
+} from './deployment';
 
 const TESTNET_RPC_URL = 'https://soroban-testnet.stellar.org';
 const MAINNET_RPC_URL = 'https://mainnet.sorobanrpc.com';
@@ -52,9 +58,10 @@ export interface OracleReadConfig {
 }
 
 function resolveConfig(config: OracleReadConfig): Required<OracleReadConfig> {
-  const defaults = resolveReadDefaults();
+  const network = recordNetwork();
+  const defaults = resolveReadDefaults(network);
   return {
-    contractId: resolveOracleContractId(config.contractId),
+    contractId: resolveOracleContractId(config.contractId, network),
     rpcUrl: config.rpcUrl ?? process.env.SOROBAN_RPC_URL ?? defaults.rpcUrl,
     networkPassphrase:
       config.networkPassphrase ??

@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({
   emitHealthChanges: vi.fn(),
   runBatch: vi.fn(),
+  recordNetwork: vi.fn(() => 'testnet'),
   acquireLease: vi.fn(),
   releaseLease: vi.fn(),
   order: [] as string[],
@@ -39,6 +40,7 @@ vi.mock('@/lib/reputation/probeCoverage', () => ({ loadProbeCoverageReport: vi.f
 vi.mock('@/lib/oracle/deployment', () => ({
   resolveOracleContractId: () => 'CTEST',
   TESTNET_ORACLE_CONTRACT_ID: 'CTEST',
+  recordNetwork: () => mocks.recordNetwork(),
 }));
 
 import { GET, maxDuration } from '@/app/api/publisher/tick/route';
@@ -143,5 +145,17 @@ describe('publisher tick: owner-checked lease (#2528)', () => {
     await GET(request());
     expect(mocks.releaseLease).toHaveBeenCalledTimes(2);
     expect(mocks.releaseLease).toHaveBeenLastCalledWith(lease);
+  });
+});
+
+describe('publisher tick and the record network', () => {
+  it('refuses to publish to a network the site does not read', async () => {
+    mocks.recordNetwork.mockReturnValueOnce('mainnet');
+
+    const res = await GET(request());
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toContain('NEXT_PUBLIC_ORACLE_RECORD_NETWORK is mainnet');
+    expect(mocks.runBatch).not.toHaveBeenCalled();
   });
 });

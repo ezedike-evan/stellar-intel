@@ -6,7 +6,19 @@ import type { StellarNetwork } from './network';
 // publisher package's standalone tsconfig does not resolve. Mirrors
 // `types/reputation.ts` exactly; keep in sync when that type evolves.
 export type ProbeKind =
-  'uptime' | 'quote' | 'issuer-mismatch' | 'toml-integrity' | 'sep31-info' | 'deposit';
+  | 'uptime'
+  | 'quote'
+  | 'issuer-mismatch'
+  | 'toml-integrity'
+  | 'sep31-info'
+  | 'deposit'
+  | 'withdraw'
+  | 'withdraw-fee'
+  | 'sep10'
+  | 'sep45'
+  | 'tls-expiry'
+  | 'toml-content-type'
+  | 'price';
 export type ProbeFailureType =
   'dns' | 'tls' | 'http' | 'timeout' | 'mismatch' | 'integrity' | 'unknown';
 export interface ProbeLedgerRow {
@@ -18,6 +30,8 @@ export interface ProbeLedgerRow {
   failureType: ProbeFailureType | null;
   error: string | null;
   probedAt: string;
+  value?: number | null;
+  schemaVersion?: number;
 }
 
 export type QueryExecutor = (
@@ -147,6 +161,16 @@ export interface OutcomeRow {
   savingsUsdc?: number;
 }
 
+/** The contract's `AnchorStatus` discriminants. Only `ok` is safe to pay. */
+export const ANCHOR_STATUS = { ok: 0, degraded: 1, down: 2 } as const;
+export type AnchorStatusName = keyof typeof ANCHOR_STATUS;
+
+// Same values as `lib/reputation/thresholds.ts`; this package cannot import it.
+/** Consecutive failed uptime probes that make an anchor `degraded`. */
+export const PUBLISH_DEGRADE_AFTER_FAILURES = 3;
+/** Consecutive failed uptime probes that make an anchor `down`. */
+export const PUBLISH_DOWN_AFTER_FAILURES = 6;
+
 export interface ProbeSignals {
   /** Anchor ID these signals correspond to. */
   anchorId: string;
@@ -158,12 +182,22 @@ export interface ProbeSignals {
   p95LatencyMs: number | null;
   /** Number of drift flags for this anchor. */
   driftFlagCount: number;
+  /** The verdict from {@link deriveAnchorStatus}. */
+  status: AnchorStatusName;
+  /**
+   * Basis points from the market mid: the largest-magnitude value among the
+   * newest `price` row of each corridor, clamped to -10000..10000. Null when no
+   * such row has a value.
+   */
+  priceDeviationBps: number | null;
+  /** Unix milliseconds of the newest uptime probe; 0 when there is none. */
+  checkedAtMs: number;
 }
 
 /** Versioned payload sent to the oracle contract. */
 export interface ProbeSignalsPayload {
   /** Payload shape version — increment when the on-chain schema changes. */
-  version: 1;
+  version: 2;
   /** Per-anchor probe-derived signals. */
   signals: readonly ProbeSignals[];
 }
@@ -220,6 +254,66 @@ function isDriftFlag(row: ProbeLedgerRow): boolean {
   return false;
 }
 
+const probedAtMs = (row: ProbeLedgerRow): number => Date.parse(row.probedAt);
+
+/** The newest row of each corridor (rows without one share a group). */
+function newestPerCorridor(rows: readonly ProbeLedgerRow[]): ProbeLedgerRow[] {
+  const newest = new Map<string | null, ProbeLedgerRow>();
+  for (const row of rows) {
+    const current = newest.get(row.corridor);
+    if (!current || probedAtMs(row) >= probedAtMs(current)) newest.set(row.corridor, row);
+  }
+  return [...newest.values()];
+}
+
+function newestFirst(rows: readonly ProbeLedgerRow[], kind: ProbeKind): ProbeLedgerRow[] {
+  return rows.filter((r) => r.kind === kind).sort((a, b) => probedAtMs(b) - probedAtMs(a));
+}
+
+/**
+ * The status to publish for one anchor's windowed rows. First match wins:
+ *
+ * 1. every uptime probe failed: `down`
+ * 2. the newest {@link PUBLISH_DOWN_AFTER_FAILURES} uptime probes failed: `down`
+ * 3. the newest {@link PUBLISH_DEGRADE_AFTER_FAILURES} failed: `degraded`
+ * 4. any corridor's newest price is off-market or inverted: `degraded`
+ * 5. the newest SEP-10 check failed integrity: `degraded`
+ * 6. withdrawals are disabled on every withdraw corridor: `degraded`
+ * 7. otherwise `ok`
+ */
+export function deriveAnchorStatus(rows: ProbeLedgerRow[]): AnchorStatusName {
+  const uptime = newestFirst(rows, 'uptime');
+  if (uptime.length > 0 && uptime.every((r) => !r.reachable)) return 'down';
+
+  const firstReachable = uptime.findIndex((r) => r.reachable);
+  const trailingFailures = firstReachable === -1 ? uptime.length : firstReachable;
+  if (trailingFailures >= PUBLISH_DOWN_AFTER_FAILURES) return 'down';
+  if (trailingFailures >= PUBLISH_DEGRADE_AFTER_FAILURES) return 'degraded';
+
+  const prices = newestPerCorridor(rows.filter((r) => r.kind === 'price'));
+  if (prices.some((r) => r.failureType === 'mismatch')) return 'degraded';
+
+  if (newestFirst(rows, 'sep10')[0]?.failureType === 'integrity') return 'degraded';
+
+  const withdraws = newestPerCorridor(
+    rows.filter((r) => r.kind === 'withdraw' && r.corridor?.startsWith('withdraw:'))
+  );
+  if (withdraws.length > 0 && withdraws.every((r) => r.error?.startsWith('withdraw disabled'))) {
+    return 'degraded';
+  }
+
+  return 'ok';
+}
+
+function priceDeviationBps(rows: readonly ProbeLedgerRow[]): number | null {
+  let worst: number | null = null;
+  for (const { value } of newestPerCorridor(rows.filter((r) => r.kind === 'price'))) {
+    if (value == null || !Number.isFinite(value)) continue;
+    if (worst === null || Math.abs(value) > Math.abs(worst)) worst = value;
+  }
+  return worst === null ? null : Math.min(10_000, Math.max(-10_000, Math.round(worst)));
+}
+
 function mapProbeRowRecord(r: Record<string, unknown>): ProbeLedgerRow {
   const domain = String(r['domain'] ?? r['Domain'] ?? '');
   const kindRaw = (r['kind'] ?? r['Kind'] ?? 'uptime') as string;
@@ -238,7 +332,20 @@ function mapProbeRowRecord(r: Record<string, unknown>): ProbeLedgerRow {
   const error = errorRaw == null ? null : String(errorRaw);
   const probedAtRaw = r['probed_at'] ?? r['probedAt'] ?? r['ProbedAt'] ?? new Date().toISOString();
   const probedAt = String(probedAtRaw);
-  return { domain, kind, corridor, reachable, latencyMs, failureType, error, probedAt };
+  const value = r['value'] == null ? null : Number(r['value']);
+  const schemaVersion = Number(r['schema_version'] ?? r['schemaVersion'] ?? 1);
+  return {
+    domain,
+    kind,
+    corridor,
+    reachable,
+    latencyMs,
+    failureType,
+    error,
+    probedAt,
+    value,
+    schemaVersion,
+  };
 }
 
 /**
@@ -258,7 +365,8 @@ export async function fetchProbeSamples(
   let rows: Record<string, unknown>[] = [];
   try {
     const result = await executor(
-      `SELECT domain, kind, corridor, reachable, latency_ms, failure_type, error, probed_at
+      `SELECT domain, kind, corridor, reachable, latency_ms, failure_type, error, probed_at,
+              value, schema_version
          FROM probe_samples
         WHERE probed_at >= $1
         ORDER BY probed_at ASC`,
@@ -332,10 +440,21 @@ export function aggregateProbeSignals(
 
     const driftFlagCount = domainRows.filter(isDriftFlag).length;
 
-    return { anchorId, uptimeRatio, p50LatencyMs, p95LatencyMs, driftFlagCount };
+    const newestUptime = newestFirst(domainRows, 'uptime')[0];
+
+    return {
+      anchorId,
+      uptimeRatio,
+      p50LatencyMs,
+      p95LatencyMs,
+      driftFlagCount,
+      status: deriveAnchorStatus(domainRows),
+      priceDeviationBps: priceDeviationBps(domainRows),
+      checkedAtMs: newestUptime ? probedAtMs(newestUptime) : 0,
+    };
   });
 
-  return { version: 1, signals };
+  return { version: 2, signals };
 }
 
 /**
@@ -344,7 +463,7 @@ export function aggregateProbeSignals(
  * ReputationStore thunk) can wrap it without re-aggregating.
  */
 export function buildProbeSignalsPayload(signals: readonly ProbeSignals[]): ProbeSignalsPayload {
-  return { version: 1, signals: [...signals] };
+  return { version: 2, signals: [...signals] };
 }
 
 /**
@@ -632,6 +751,9 @@ interface OracleSubmitClient {
     p50_latency_ms: number;
     p95_latency_ms: number;
     drift_flag_count: number;
+    price_deviation_bps: number | undefined;
+    status: number;
+    checked_at_ms: bigint;
   }) => AssembledTx;
 }
 
@@ -943,6 +1065,10 @@ export interface ProbeSignalArgs {
   p50_latency_ms: number;
   p95_latency_ms: number;
   drift_flag_count: number;
+  /** `undefined` is the contract's empty `Option<i32>`. */
+  price_deviation_bps: number | undefined;
+  status: number;
+  checked_at_ms: bigint;
 }
 
 /**
@@ -956,6 +1082,8 @@ export interface ProbeSignalArgs {
  *   reachable samples".
  * - Latencies are rounded to integers and p95 is raised to at least p50, which
  *   the contract requires.
+ * - `ok` with `uptime_bps` 0 (a ratio that rounds to nothing) is sent as `down`,
+ *   because the contract refuses the former.
  */
 export function toProbeSignalArgs(s: ProbeSignals): ProbeSignalArgs | null {
   if (s.uptimeRatio === null) return null;
@@ -970,6 +1098,9 @@ export function toProbeSignalArgs(s: ProbeSignals): ProbeSignalArgs | null {
     p50_latency_ms: p50,
     p95_latency_ms: p95,
     drift_flag_count: Math.max(0, Math.round(s.driftFlagCount)),
+    price_deviation_bps: s.priceDeviationBps ?? undefined,
+    status: ANCHOR_STATUS[s.status === 'ok' && uptimeBps === 0 ? 'down' : s.status],
+    checked_at_ms: BigInt(s.checkedAtMs),
   };
 }
 

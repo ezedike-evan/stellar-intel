@@ -1,6 +1,965 @@
 {
-  "generatedAt": null,
-  "sources": [],
-  "counts": { "routable": 0, "healthOnly": 0, "listed": 0, "excluded": 0 },
-  "rows": []
+  "generatedAt": "2026-12-23T15:41:13.997Z",
+  "sources": [
+    "listed",
+    "listed:fchain",
+    "listed:naobtc",
+    "listed:sl8",
+    "listed:ultra-capital",
+    "registry",
+    "sdf-anchor-directory",
+    "stellar.expert-assets",
+    "stellar.expert-directory",
+    "top-assets:rating",
+    "top-assets:trustlines",
+    "top-assets:volume7d"
+  ],
+  "counts": {
+    "routable": 19,
+    "healthOnly": 9,
+    "listed": 0,
+    "excluded": 49
+  },
+  "rows": [
+    {
+      "domain": "api.anclap.com",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["ARS", "PEN"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "clpx.finance",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["CLP"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines",
+        "sdf-anchor-directory"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "fchain.io",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep10": false
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": false,
+        "sep12": false,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "crypto-only",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "listed",
+        "listed:fchain",
+        "stellar.expert-directory",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": "fchain",
+      "listedKind": "crypto-rails",
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "kbtrading.org",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["CLP"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "registry",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": "clpx",
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "lumenshub.com",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep10": false
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": false,
+        "sep12": false,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "crypto-only",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["stellar.expert-assets", "top-assets:rating", "top-assets:volume7d"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "mint.zeam.money",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": true,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": true,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["EUR", "GBP", "MWK", "ZAR"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["sdf-anchor-directory"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "mtlf.me",
+      "tier": "routable",
+      "seps": {
+        "sep6": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": false,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["EUR"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "naobtc.com",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep10": false
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": false,
+        "sep12": false,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "crypto-only",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["listed", "listed:naobtc", "stellar.expert-directory"],
+      "registeredAnchorId": null,
+      "listedAnchorId": "naobtc",
+      "listedKind": "crypto-rails",
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "ngnc.online",
+      "tier": "routable",
+      "seps": {
+        "sep6": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": false,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["NGN"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "registry",
+        "stellar.expert-directory",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": "ngnc",
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "ntokens-box.bpventures.us",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["BRL"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["registry"],
+      "registeredAnchorId": "ntokens",
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "ntokens.com",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["BRL"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["registry"],
+      "registeredAnchorId": "ntokens",
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "sl8.online",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "crypto-only",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "listed",
+        "listed:sl8",
+        "stellar.expert-directory",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": "sl8",
+      "listedKind": "crypto-rails",
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "slx.sl8.online",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "crypto-only",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["listed", "listed:sl8", "stellar.expert-assets", "top-assets:rating"],
+      "registeredAnchorId": null,
+      "listedAnchorId": "sl8",
+      "listedKind": "crypto-rails",
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "sofizpay.com",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "unknown",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "registry",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": "sofizpay",
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "sslx.sl8.online",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "crypto-only",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "listed",
+        "listed:sl8",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": "sl8",
+      "listedKind": "crypto-rails",
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "uaf.sl8.online",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "crypto-only",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "listed",
+        "listed:sl8",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": "sl8",
+      "listedKind": "crypto-rails",
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "ultracapital.xyz",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "crypto-only",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "listed",
+        "listed:ultra-capital",
+        "stellar.expert-directory",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": "ultra-capital",
+      "listedKind": "crypto-rails",
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "ultrastellar.com",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "unknown",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["listed", "listed:ultra-capital"],
+      "registeredAnchorId": null,
+      "listedAnchorId": "ultra-capital",
+      "listedKind": "crypto-rails",
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "zeam.money",
+      "tier": "routable",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": true,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": true,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["EUR", "GBP", "MWK", "ZAR"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "registry",
+        "stellar.expert-directory",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines",
+        "sdf-anchor-directory"
+      ],
+      "registeredAnchorId": "zeam",
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "clic.world",
+      "tier": "health-only",
+      "seps": {
+        "sep6": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": false,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "unknown",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "dead.apay.io",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep10": false
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": false,
+        "sep12": false,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "crypto-only",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["stellar.expert-directory"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "finclusive.com",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["USD"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["sdf-anchor-directory"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "luxbank.co",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["COP", "LUX"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["stellar.expert-directory"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "mykobo.co",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": true,
+        "sep24": true,
+        "sep31": true,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["EUR"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["registry", "stellar.expert-directory", "sdf-anchor-directory"],
+      "registeredAnchorId": "mykobo",
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "pubnet-sep.latamex.com",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["ARS", "BRL", "USD"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "registry",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": "latamex",
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "ramp.aps.money",
+      "tier": "health-only",
+      "seps": {
+        "sep6": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": false,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["USD"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["registry"],
+      "registeredAnchorId": "aps",
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "stablecoin.anchorusd.com",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["USD"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    },
+    {
+      "domain": "stellarport.io",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "crypto-only",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "stellar.expert-directory",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines"
+      ],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2026-12-23T15:41:13.997Z"
+    }
+  ]
 }

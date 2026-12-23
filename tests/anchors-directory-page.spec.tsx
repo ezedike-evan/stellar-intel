@@ -161,7 +161,20 @@ describe('Anchor directory page (ANC057)', () => {
     render(jsx);
 
     expect(screen.getByText('The census has not been generated yet.')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getAllByRole('table').map((t) => t.getAttribute('aria-label'))).toEqual([
+      'Testnet reference anchors',
+    ]);
+  });
+
+  it('lists testnet anchors apart, without a link for the known-bad one', async () => {
+    render(await AnchorDirectoryPage({ census: MOCK_CENSUS }));
+
+    const table = screen.getByRole('table', { name: 'Testnet reference anchors' });
+    expect(table.textContent).toContain('Stellar test anchor (testnet)');
+    expect(table.textContent).toContain('Known-bad reference');
+    expect([...table.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      'https://testanchor.stellar.org/.well-known/stellar.toml',
+    ]);
   });
 
   it('registered rows link to /anchors/<id>', async () => {

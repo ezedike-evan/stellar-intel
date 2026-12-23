@@ -74,6 +74,8 @@ export interface Anchor {
   depositEnabled?: boolean;
   /** Structured operator-supplied metadata, as collected by the anchor onboarding template. */
   metadata?: AnchorMetadata;
+  /** A deliberately unreachable reference anchor whose record must read as down. Testnet only. */
+  knownBad?: boolean;
 }
 
 /**

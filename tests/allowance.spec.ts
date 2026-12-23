@@ -5,6 +5,8 @@ import {
   evaluateAllowance,
   loadAllowanceRecord,
   type AllowanceRecord,
+  evaluateCorridorAllowance,
+  UnknownCorridorError,
 } from '@/lib/reputation/allowance';
 import type { RateComparison } from '@/types';
 
@@ -155,5 +157,60 @@ describe('loadAllowanceRecord', () => {
       expect(record?.priceDeviationBps).toBe(120);
       expect(record?.priceCorridor).toBe(c1);
     }
+  });
+});
+
+describe('evaluateCorridorAllowance', () => {
+  const now = Date.parse('2026-12-01T12:00:00.000Z');
+  const onCorridor = ANCHORS.filter((a) => a.corridors.includes('usdc-brl'));
+
+  const deps = (bps: (anchorId: string) => number, degraded?: string) => ({
+    now: () => now,
+    store: null,
+    getLedgerEntry: (anchorId: string) => ({
+      degraded: anchorId === degraded,
+      lastStatus: 'ok' as const,
+      lastCheckedAt: new Date(now - 60_000).toISOString(),
+      consecutiveFailures: 0,
+      lastError: null,
+    }),
+    resolveRates: async () =>
+      ({
+        rates: onCorridor.map((a) => ({ anchorId: a.id, marketDeviationBps: bps(a.id) })),
+      }) as never,
+  });
+
+  it('refuses a corridor it does not know', async () => {
+    await expect(evaluateCorridorAllowance('usdc-zzz')).rejects.toThrow(UnknownCorridorError);
+  });
+
+  it('accepts any case, echoes thresholds and stamps every verdict alike', async () => {
+    const thresholds = { maxStalenessSeconds: 120, maxDeviationBps: 50 };
+    const result = await evaluateCorridorAllowance(
+      'USDC-BRL',
+      thresholds,
+      deps(() => 10)
+    );
+
+    expect(result.corridor).toBe('usdc-brl');
+    expect(result.thresholds).toEqual(thresholds);
+    const verdicts = [...result.passing, ...result.failing];
+    expect(verdicts).toHaveLength(onCorridor.length);
+    expect(new Set(verdicts.map((v) => v.evaluatedAt))).toEqual(new Set([result.evaluatedAt]));
+  });
+
+  it('lists a degraded anchor as failing and orders the rest by deviation', async () => {
+    const degraded = onCorridor[0]!.id;
+    const worse = onCorridor[1]?.id;
+    const result = await evaluateCorridorAllowance(
+      'usdc-brl',
+      undefined,
+      deps((id) => (id === worse ? -200 : 20), degraded)
+    );
+
+    const failed = result.failing.find((v) => v.anchorId === degraded);
+    expect(failed?.reasons.map((r) => r.code)).toContain('ANCHOR_UNHEALTHY');
+    const order = result.passing.map((v) => Math.abs(v.record!.priceDeviationBps!));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 });
