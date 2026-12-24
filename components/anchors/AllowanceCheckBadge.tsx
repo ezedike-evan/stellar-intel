@@ -48,7 +48,7 @@ export function AllowanceCheckBadge({ view }: { view: AllowanceCheckView }) {
         )}
       </p>
       <p className="text-secondary-text mt-3 max-w-prose text-sm text-pretty">
-        This is the same check the Warden cash-out allowance runs before it lets an agent pay this
+        The app runs this check before every cash-out, and an agent can call it before it pays this
         anchor.{' '}
         <Link
           href="/methodology"

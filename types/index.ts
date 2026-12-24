@@ -352,6 +352,8 @@ export interface Sep1TomlData {
   /** Optional non-standard support page URL some anchors publish. */
   ORG_SUPPORT_URL: string | null;
   CURRENCIES: Array<{ code: string; issuer?: string }>;
+  /** Cash-out server keys the file does list but whose address we refused; see `safeServerUrl`. */
+  rejectedServers?: string[];
   capabilities: AnchorCapabilities;
   /** Normalized SEP capability flags for easy consumption by callers. */
   seps?: Array<'sep6' | 'sep10' | 'sep24' | 'sep31' | 'sep38'>;

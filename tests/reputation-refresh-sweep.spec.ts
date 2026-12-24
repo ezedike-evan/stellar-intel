@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   probeAllAnchorIntegrity: vi.fn(),
   probeAllAnchorSep31: vi.fn(),
   probeAllAnchorDeposits: vi.fn(),
+  probeAllAnchorWithdrawals: vi.fn(),
   probeAllAnchorTls: vi.fn(),
   probeAllAnchorPrices: vi.fn(),
   probeSep38Prices: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock('@/lib/reputation/probe', async (importOriginal) => {
     probeAllAnchorIntegrity: mocks.probeAllAnchorIntegrity,
     probeAllAnchorSep31: mocks.probeAllAnchorSep31,
     probeAllAnchorDeposits: mocks.probeAllAnchorDeposits,
+    probeAllAnchorWithdrawals: mocks.probeAllAnchorWithdrawals,
     probeAllAnchorTls: mocks.probeAllAnchorTls,
     probeAllAnchorPrices: mocks.probeAllAnchorPrices,
     probeSep38Prices: mocks.probeSep38Prices,
@@ -80,6 +82,7 @@ beforeEach(() => {
   mocks.probeAllAnchorIntegrity.mockResolvedValue([{}]);
   mocks.probeAllAnchorSep31.mockResolvedValue([{}, {}, {}, {}]);
   mocks.probeAllAnchorDeposits.mockResolvedValue([{}, {}, {}, {}, {}, {}]);
+  mocks.probeAllAnchorWithdrawals.mockResolvedValue([{}, {}, {}]);
   mocks.probeAllAnchorTls.mockResolvedValue([{}, {}]);
   mocks.probeAllAnchorPrices.mockResolvedValue([{}, {}]);
   mocks.probeSep38Prices.mockResolvedValue([{}, {}, {}, {}, {}]);
@@ -104,6 +107,7 @@ describe('POST /api/reputation/refresh probe sweep', () => {
       [mocks.probeAllAnchorIssuers, 'issuer-mismatch'],
       [mocks.probeAllAnchorIntegrity, 'toml-integrity'],
       [mocks.probeAllAnchorDeposits, 'deposit'],
+      [mocks.probeAllAnchorWithdrawals, 'withdraw'],
       [mocks.probeAllAnchorTls, 'tls-expiry'],
       [mocks.probeAllAnchorPrices, 'price'],
     ];
