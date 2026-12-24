@@ -34,6 +34,15 @@ export interface AnchorHealth {
    * record and no longer refreshed; absent on every anchor that is still probed.
    */
   switchedOff?: boolean;
+  /**
+   * Whether the anchor's own /info takes cash-outs for its registered asset. Absent when
+   * stellar.toml could not be read or no cash-out rail is declared. Separate from the
+   * fields above, which only say that stellar.toml resolves.
+   */
+  cashout?: Pick<
+    AnchorHealth,
+    'consecutiveFailures' | 'lastCheckedAt' | 'lastStatus' | 'lastError'
+  >;
 }
 
 /**

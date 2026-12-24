@@ -16,6 +16,16 @@ const TOML_RETRY_BUDGET_MS = 5000; // wall-clock budget; stop before exceeding i
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
+/**
+ * An error's message, plus the code behind it. `fetch` reports every network fault as
+ * "fetch failed" and keeps the reason, such as CERT_HAS_EXPIRED, in its `cause`.
+ */
+function describeError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const code = (err.cause as { code?: unknown } | undefined)?.code;
+  return typeof code === 'string' ? `${err.message} (${code})` : err.message;
+}
+
 function normalizeDomain(domain: string): string {
   const normalized = domain.trim().toLowerCase();
 
@@ -86,6 +96,12 @@ function toSep1TomlData(domain: string, raw: Record<string, unknown>): Sep1TomlD
   const quoteServer = safeServerUrl(domain, raw, 'ANCHOR_QUOTE_SERVER');
   const sep6TransferServer = safeServerUrl(domain, raw, 'TRANSFER_SERVER');
   const directPaymentServer = safeServerUrl(domain, raw, 'DIRECT_PAYMENT_SERVER');
+  // A refused address reads as absent everywhere else, which would blame the anchor
+  // for leaving it out.
+  const rejectedServers = [
+    ...(transferServer === null ? ['TRANSFER_SERVER_SEP0024'] : []),
+    ...(sep6TransferServer === null ? ['TRANSFER_SERVER'] : []),
+  ].filter((key) => getString(raw, key) !== null);
 
   return {
     domain,
@@ -100,6 +116,7 @@ function toSep1TomlData(domain: string, raw: Record<string, unknown>): Sep1TomlD
     ORG_SUPPORT_EMAIL: getString(raw, 'ORG_SUPPORT_EMAIL'),
     ORG_SUPPORT_URL: getString(raw, 'ORG_SUPPORT_URL'),
     CURRENCIES: getCurrencies(raw),
+    ...(rejectedServers.length > 0 ? { rejectedServers } : {}),
     capabilities: {
       sep10: Boolean(webAuthEndpoint),
       sep24: Boolean(transferServer),
@@ -302,11 +319,7 @@ export async function resolveAnchor(
   }
 
   invalidateCachedToml(cacheKey);
-  throw new Error(
-    `Failed to resolve stellar.toml for "${cacheKey}": ${
-      lastError instanceof Error ? lastError.message : String(lastError)
-    }`
-  );
+  throw new Error(`Failed to resolve stellar.toml for "${cacheKey}": ${describeError(lastError)}`);
 }
 
 // ─── Public safe resolver (never throws) ─────────────────────────────────────

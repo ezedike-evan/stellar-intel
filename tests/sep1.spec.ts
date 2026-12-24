@@ -181,3 +181,16 @@ describe('SEP-1 server URL filtering (#1353)', () => {
     expect(data.capabilities.sep24).toBe(true);
   });
 });
+
+describe('resolveToml network errors', () => {
+  it('keeps the reason fetch hides in its cause', async () => {
+    const failure = new TypeError('fetch failed', { cause: { code: 'CERT_HAS_EXPIRED' } });
+    vi.spyOn(StellarToml.Resolver, 'resolve').mockRejectedValue(failure);
+    const result = await resolveToml('expired.example');
+    expect(result).toEqual({
+      ok: false,
+      error:
+        'Failed to resolve stellar.toml for "expired.example": fetch failed (CERT_HAS_EXPIRED)',
+    });
+  });
+});

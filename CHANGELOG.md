@@ -11,6 +11,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- Each anchor page now says what is failing, since when, whose side it is on and how the anchor can fix it, with the evidence. `lib/reputation/diagnosis.ts` compares the nightly check with our production server's own checks, so a fault only we can see is not blamed on the anchor. The refresh sweep now records whether each anchor takes cash-outs (`withdraw`), and the nightly ledger gains a `cashout` entry per anchor.
+- The nightly check reports a web page served in place of `stellar.toml` as that. It used to record MoneyGram's as a missing `TRANSFER_SERVER_SEP0024`.
+- The app checks an anchor's health and price before a cash-out or deposit starts, and again before a cash-out is signed (#2629). It stops on a confirmed fault and asks for confirmation when the price cannot be verified.
 - Sharing an anchor page now previews that anchor's own card, with its corridors and last nightly check, and each anchor page carries Dataset structured data (#2495).
 - Reference rates are looked up once per UTC minute, and concurrent requests for the FX table share one fetch (#2486). `GET /api/v1/corridors/{corridor}/reference` now returns `asOfMinute`.
 - `/anchors` says so when the anchor health ledger is older than 48 hours or has never been written (#2471). `StaleLedgerBanner` (`components/anchors/StaleLedgerBanner.tsx`) shows "Health data may be out of date" with the ledger's age in days and its UTC date, using the existing `status-unknown` tokens, and renders nothing while the ledger is fresh. `lib/stellar/health-ledger.ts` gains `LEDGER_STALE_AFTER_MS`, `ledgerAgeMs` and `isLedgerStale`.

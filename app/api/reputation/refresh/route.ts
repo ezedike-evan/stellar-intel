@@ -12,6 +12,7 @@ import {
   probeAllAnchorQuotes,
   probeAllAnchorIssuers,
   probeAllAnchorDeposits,
+  probeAllAnchorWithdrawals,
   probeAllAnchorIntegrity,
   probeAllAnchorSep31,
   probeSep38Prices,
@@ -40,6 +41,8 @@ interface ProbeSweepCounts {
   sep31Info: number;
   /** SEP-24 deposit-availability samples, one per deposit asset (ONR029). */
   deposit: number;
+  /** Cash-out availability samples, one per anchor with a live corridor. */
+  withdraw: number;
   /** SEP-38 indicative price rows recorded into quote_history (#1509). */
   sep38Prices: number;
   /** Uptime samples for the testnet reference anchors. */
@@ -60,6 +63,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
   const integritySink = new DurableProbeStore(store, 'toml-integrity');
   const sep31Sink = new DurableProbeStore(store, 'sep31-info');
   const depositSink = new DurableProbeStore(store, 'deposit');
+  const withdrawSink = new DurableProbeStore(store, 'withdraw');
   const tlsExpirySink = new DurableProbeStore(store, 'tls-expiry');
   const priceSink = new DurableProbeStore(store, 'price');
   // Testnet anchors get the uptime probe only: the issuer check reads mainnet
@@ -73,6 +77,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     integritySamples,
     sep31Samples,
     depositSamples,
+    withdrawSamples,
     sep38PriceRows,
     testnetUptimeSamples,
     tlsExpiryRows,
@@ -84,6 +89,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     probeAllAnchorIntegrity(integritySink),
     probeAllAnchorSep31(sep31Sink),
     probeAllAnchorDeposits(depositSink),
+    probeAllAnchorWithdrawals(withdrawSink),
     probeSep38Prices(ANCHORS, store),
     probeAllAnchors(testnetUptimeSink, undefined, TESTNET_ANCHORS),
     probeAllAnchorTls(tlsExpirySink),
@@ -97,6 +103,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     integritySink,
     sep31Sink,
     depositSink,
+    withdrawSink,
     testnetUptimeSink,
     tlsExpirySink,
     priceSink,
@@ -110,6 +117,7 @@ async function runProbeSweep(): Promise<ProbeSweepCounts> {
     tomlIntegrity: integritySamples.length,
     sep31Info: sep31Samples.length,
     deposit: depositSamples.length,
+    withdraw: withdrawSamples.length,
     sep38Prices: sep38PriceRows.length,
     testnetUptime: testnetUptimeSamples.size,
     tlsExpiry: tlsExpiryRows.length,

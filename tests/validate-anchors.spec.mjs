@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
+  isWebPage,
+  nextCashout,
   nextHealth,
   applyProbes,
   formatLedgerDigest,
@@ -703,5 +705,33 @@ code = "ABC"
       { code: 'EURC', issuer: null, status: 'live', anchorAssetType: 'fiat', anchorAsset: 'EUR' },
       { code: 'ABC', issuer: null, status: null, anchorAssetType: null, anchorAsset: null },
     ]);
+  });
+});
+
+describe('isWebPage', () => {
+  it('spots a page served in place of stellar.toml', () => {
+    expect(isWebPage('<!DOCTYPE html>\n<html lang="en">')).toBe(true);
+    expect(isWebPage('\n  <html>')).toBe(true);
+    expect(isWebPage('# <html> in a comment\nVERSION="2.0.0"')).toBe(false);
+  });
+});
+
+describe('nextCashout', () => {
+  const now = '2026-12-24T11:00:00.000Z';
+
+  it('is open when any rail is open, and clears the streak', () => {
+    const prev = { consecutiveFailures: 4, lastCheckedAt: now, lastStatus: 'fail', lastError: 'x' };
+    expect(nextCashout(prev, ['HTTP 403', null], now)).toEqual({
+      consecutiveFailures: 0,
+      lastCheckedAt: now,
+      lastStatus: 'ok',
+      lastError: null,
+    });
+  });
+
+  it('counts nights and keeps the reason from the first rail when none is open', () => {
+    const first = nextCashout(undefined, ['HTTP 403', 'HTTP 500'], now);
+    expect(first).toMatchObject({ consecutiveFailures: 1, lastError: 'HTTP 403' });
+    expect(nextCashout(first, ['HTTP 403'], now).consecutiveFailures).toBe(2);
   });
 });

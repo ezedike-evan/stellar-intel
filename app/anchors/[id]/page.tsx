@@ -20,6 +20,8 @@ import { TlsExpiryNotice } from '@/components/anchors/TlsExpiryNotice';
 import { loadTlsExpiry } from '@/lib/reputation/tls-expiry-view';
 import { TLS_EXPIRY_WARN_DAYS } from '@/lib/reputation/thresholds';
 import { AllowanceCheckBadge } from '@/components/anchors/AllowanceCheckBadge';
+import { AnchorDiagnosisCard } from '@/components/anchors/AnchorDiagnosisCard';
+import { loadAnchorDiagnosis } from '@/lib/reputation/diagnosis';
 import { loadAllowanceCheckView } from '@/lib/reputation/allowance-view';
 import { ExecutionSlaCard } from '@/components/anchors/ExecutionSlaCard';
 import { StatusTimeline } from '@/components/anchors/StatusTimeline';
@@ -125,6 +127,7 @@ export default async function AnchorDetailPage({
 
   const rows = await loadAnchorRows(anchor.id);
   const allowance = await loadAllowanceCheckView(anchor.id);
+  const diagnosis = await loadAnchorDiagnosis(anchor);
   const tls = await loadTlsExpiry(anchor);
   const quotes = await loadAnchorQuotes(anchor.id, recordedCorridorIds(anchor)[0]);
   const marketDeviation = summarizeMarketDeviation(quotes);
@@ -238,6 +241,7 @@ export default async function AnchorDetailPage({
           </>
         }
       />
+      <AnchorDiagnosisCard diagnosis={diagnosis} />
       <StatusTimeline days={timeline} />
       <AllowanceCheckBadge view={allowance} />
       <ScorecardCard

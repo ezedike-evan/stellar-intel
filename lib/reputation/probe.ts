@@ -18,6 +18,7 @@ import { getLogger } from '@/lib/logger';
 import { resolveToml, validateTomlIntegrity, type TomlResult } from '@/lib/stellar/sep1';
 import { assertSep38Capable, getSep38Price, getSep38Prices } from '@/lib/stellar/sep38';
 import { getSep24Info, type Sep24InfoResponse } from '@/lib/stellar/sep24';
+import { getSep6Info, Sep6AssetDisabledError } from '@/lib/stellar/sep6';
 import { getSep31Info, sep31ReceiveAssets } from '@/lib/stellar/sep31';
 import { getCorridorById } from '@/lib/stellar/anchors';
 import { cachedReferenceMidPrice, referenceMidPrice } from '@/lib/fx/reference-mid';
@@ -1249,6 +1250,112 @@ export async function probeAllAnchorDeposits(
     'deposit-availability probe run complete'
   );
   return samples;
+}
+
+// ─── Cash-out availability ─────────────────────────────────────────────────────
+//
+// A resolving stellar.toml does not mean an anchor takes cash-outs. This records
+// what the anchor's own /info says about its registered asset. It feeds the
+// diagnosis on the anchor page and no score.
+
+/** Injectable dependencies for the cash-out probe. */
+export interface WithdrawProbeDeps {
+  fetchToml?: (domain: string) => Promise<TomlResult>;
+  fetchSep24Info?: (transferServer: string) => Promise<Sep24InfoResponse>;
+  /** Resolves when SEP-6 cash-out is open for the asset; throws otherwise. */
+  fetchSep6Info?: (transferServer: string, assetCode: string) => Promise<unknown>;
+  now?: () => number;
+}
+
+async function openSep6Withdraw(transferServer: string, assetCode: string): Promise<unknown> {
+  try {
+    return await getSep6Info(transferServer, assetCode);
+  } catch (err) {
+    if (!(err instanceof Sep6AssetDisabledError)) throw err;
+    return getSep6Info(transferServer, assetCode, { exchange: true });
+  }
+}
+
+/**
+ * Records one `withdraw:<CODE>` sample saying whether the anchor takes cash-outs,
+ * over SEP-24 or SEP-6. Records nothing when stellar.toml cannot be read: that is
+ * the uptime probe's finding, not a second fault. Never throws.
+ */
+export async function probeWithdrawAvailability(
+  anchor: Anchor,
+  store: ProbeSampleStore,
+  deps: WithdrawProbeDeps = {}
+): Promise<ProbeSample[]> {
+  const fetchToml = deps.fetchToml ?? resolveToml;
+  const fetchSep24Info = deps.fetchSep24Info ?? getSep24Info;
+  const fetchSep6Info = deps.fetchSep6Info ?? openSep6Withdraw;
+  const now = deps.now ?? Date.now;
+  const domain = anchor.serviceDomain ?? anchor.homeDomain;
+  const code = anchor.assetCode;
+  const start = now();
+
+  const toml = await fetchToml(domain).catch(() => null);
+  if (!toml?.ok) return [];
+  const { TRANSFER_SERVER_SEP0024: sep24, TRANSFER_SERVER: sep6, rejectedServers } = toml.data;
+
+  // One entry per listed server, null where cash-out is open. SEP-24 comes first,
+  // so its answer is the one recorded when neither is.
+  const problems: (string | null)[] = [];
+  if (sep24) {
+    try {
+      const entry = (await fetchSep24Info(sep24)).withdraw[code];
+      problems.push(
+        entry?.enabled === true
+          ? null
+          : `${code} withdraw is ${entry ? 'disabled' : 'absent'} on SEP-24 /info`
+      );
+    } catch (err) {
+      problems.push(errorMessage(err));
+    }
+  }
+  if (sep6 && !problems.includes(null)) {
+    try {
+      await fetchSep6Info(sep6, code);
+      problems.push(null);
+    } catch (err) {
+      problems.push(
+        err instanceof Sep6AssetDisabledError
+          ? `${code} withdraw is disabled on SEP-6 /info`
+          : errorMessage(err)
+      );
+    }
+  }
+  if (problems.length === 0) {
+    problems.push(
+      rejectedServers?.length
+        ? `${rejectedServers.join(' and ')} not accepted: the address is not on a registered domain`
+        : 'missing TRANSFER_SERVER_SEP0024 and TRANSFER_SERVER'
+    );
+  }
+
+  const error = problems.includes(null) ? null : problems[0]!;
+  const sample: ProbeSample = {
+    domain,
+    corridor: `withdraw:${code}`,
+    reachable: error === null,
+    latencyMs: Math.max(0, now() - start),
+    at: start,
+    failureType: error === null ? null : classifyFailure(error),
+    ...(error === null ? {} : { error }),
+  };
+  store.record(sample);
+  return [sample];
+}
+
+/** Runs the cash-out probe for every anchor that serves a live corridor. */
+export async function probeAllAnchorWithdrawals(
+  store: ProbeSampleStore,
+  deps?: WithdrawProbeDeps,
+  anchors: readonly Anchor[] = ANCHORS
+): Promise<ProbeSample[]> {
+  const live = anchors.filter((a) => a.corridors.length > 0);
+  const perAnchor = await Promise.all(live.map((a) => probeWithdrawAvailability(a, store, deps)));
+  return perAnchor.flat();
 }
 
 // ─── Durable persistence adapter (Issue #D007) ─────────────────────────────────
