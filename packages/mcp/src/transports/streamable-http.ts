@@ -23,6 +23,9 @@ export interface StreamableHttpOptions {
 
 /** Largest request body read before answering 413. */
 const MAX_BODY_BYTES = 1_048_576;
+
+/** How long a refused body may keep arriving before the connection is dropped. */
+const DRAIN_TIMEOUT_MS = 2_000;
 /** Most concurrent sessions held; an initialize beyond this gets 503. */
 const MAX_SESSIONS = 100;
 
@@ -54,7 +57,8 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   // A chunked body declares nothing, so the cap is enforced as it is read.
   const chunks: Buffer[] = [];
   let received = 0;
-  for await (const chunk of req) {
+  // Leaving the loop early must not destroy the socket: the 413 still has to be sent.
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     received += buf.length;
     if (received > MAX_BODY_BYTES) {
@@ -186,6 +190,13 @@ export async function startStreamableHttpServer(
       sendJson(res, 400, BAD_REQUEST);
     } catch (err) {
       if (err instanceof PayloadTooLargeError) {
+        // Discard what is still arriving. Closing on unread data resets the
+        // connection, and on Windows the client then never sees the 413. Bounded,
+        // so a client that keeps sending cannot hold the socket open.
+        req.resume();
+        const cutoff = setTimeout(() => req.destroy(), DRAIN_TIMEOUT_MS);
+        cutoff.unref();
+        req.once('close', () => clearTimeout(cutoff));
         res.writeHead(413, { 'Content-Type': 'application/json', Connection: 'close' });
         res.end(
           JSON.stringify({
