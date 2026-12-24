@@ -22,11 +22,14 @@ import { KycIframe } from './KycIframe';
 import { ConsentModal } from './ConsentModal';
 import { acceptTerms, hasAcceptedTerms } from '@/lib/consent';
 import { FLAGS } from '@/lib/flags';
+import { blockedMessage, checkBeforePayment, type PaymentCheckReason } from '@/lib/payment-check';
+import { PaymentCheckNotice } from './PaymentCheckNotice';
 
 // ─── Step definitions ─────────────────────────────────────────────────────────
 
 const STEP_LABELS: Record<ExecuteDrawerStep, string> = {
   idle: 'Ready',
+  checking: 'Checking the anchor’s health and price…',
   authenticating: 'Proving wallet ownership to anchor…',
   quoting: 'Locking in a firm quote…',
   initiating: 'Initiating withdrawal…',
@@ -116,6 +119,11 @@ function ExecuteDrawerContent({
   const [kycOrigin, setKycOrigin] = useState<string | null>(null);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [showConsent, setShowConsent] = useState(false);
+  // What we could not verify about this anchor. The user has to accept it before
+  // the flow starts; a confirmed fault never gets this far.
+  const [warnings, setWarnings] = useState<PaymentCheckReason[]>([]);
+  // Warning codes the user accepted for the open anchor and corridor.
+  const acceptedWarningsRef = useRef<ReadonlySet<string>>(new Set());
   const asset = rate ? getCorridorAsset(rate.corridorId) : null;
 
   // The firm SEP-38 quote locked in for this execution, when the anchor
@@ -150,6 +158,13 @@ function ExecuteDrawerContent({
 
   const isOpen = rate !== null;
   const openedForRef = useRef<string | null>(null);
+
+  // Accepting a warning applies to one anchor on one corridor, for one opening.
+  const checkKey = rate ? `${rate.anchorId}:${rate.corridorId}` : null;
+  useEffect(() => {
+    setWarnings([]);
+    acceptedWarningsRef.current = new Set();
+  }, [checkKey]);
 
   // Fire when the drawer opens for a specific anchor + amount (once per open).
   useEffect(() => {
@@ -283,9 +298,7 @@ function ExecuteDrawerContent({
       anchor: rate.anchorId,
       amount_bucket: amountBucket(amount),
     };
-    trackFunnelEvent(FUNNEL_EVENTS.executionConfirmed, funnelProps);
-
-    setStep('authenticating');
+    setStep('checking');
     setErrorMsg(null);
     setIsNonRetryable(false);
     setEstimateNote(null);
@@ -308,7 +321,41 @@ function ExecuteDrawerContent({
       trackFunnelEvent(FUNNEL_EVENTS.executionFailed, { error_class: 'below_min_receive' });
     };
 
+    // Runs the health and price check. False means the flow has ended, or is
+    // waiting for the user to accept a warning.
+    const passesCheck = async (): Promise<boolean> => {
+      const check = await checkBeforePayment({
+        anchorId: rate.anchorId,
+        corridorId: rate.corridorId,
+        direction: 'offramp',
+        signal,
+      });
+      if (check.decision === 'block') {
+        setErrorMsg(blockedMessage(check));
+        setIsNonRetryable(true);
+        setErrorIsRetryable(false);
+        setStep('error');
+        trackFunnelEvent(FUNNEL_EVENTS.executionFailed, {
+          ...funnelProps,
+          error_class: 'anchor_check_blocked',
+        });
+        return false;
+      }
+      if (check.reasons.some((r) => !acceptedWarningsRef.current.has(r.code))) {
+        setWarnings(check.reasons);
+        setStep('idle');
+        return false;
+      }
+      return true;
+    };
+
     try {
+      // Before anything else: is this anchor safe to pay right now?
+      if (!(await passesCheck())) return;
+      setWarnings([]);
+      trackFunnelEvent(FUNNEL_EVENTS.executionConfirmed, funnelProps);
+      setStep('authenticating');
+
       // Step 0 — Resolve anchor capabilities
       const anchor = await getResolvedAnchorById(rate.anchorId);
       const anchorName = anchor.name ?? rate.anchorName ?? 'Anchor';
@@ -423,6 +470,10 @@ function ExecuteDrawerContent({
         );
       }
 
+      // The anchor's window can stay open for a long time, so check again before
+      // the user signs. A new warning returns them to the start to accept it.
+      if (!(await passesCheck())) return;
+
       // Step 5 — Build payment
       const tx = await buildWithdrawPayment({
         sourcePublicKey: publicKey,
@@ -534,6 +585,11 @@ function ExecuteDrawerContent({
 
   const handleKycError = (error: Error) => {
     kycRejectRef.current?.(error);
+  };
+
+  const handleAcceptWarnings = () => {
+    acceptedWarningsRef.current = new Set(warnings.map((w) => w.code));
+    void handleExecute();
   };
 
   const handleConsentAccept = () => {
@@ -698,12 +754,17 @@ function ExecuteDrawerContent({
             </p>
           )}
 
+          {step === 'idle' && <PaymentCheckNotice reasons={warnings} />}
+
           {/* Step indicator — hidden during KYC iframe and SEP-6 form */}
           {step !== 'kyc' && step !== 'form' && <StepIndicator step={step} />}
 
           {/* Error message */}
           {step === 'error' && errorMsg && (
-            <p className="mt-3 rounded-lg bg-bg-sunken px-3 py-2 text-sm text-status-down">
+            <p
+              role="alert"
+              className="mt-3 rounded-lg bg-bg-sunken px-3 py-2 text-sm text-status-down"
+            >
               {errorMsg}
             </p>
           )}
@@ -729,10 +790,14 @@ function ExecuteDrawerContent({
               {step === 'idle' && (
                 <div className="flex flex-col items-center">
                   <button
-                    onClick={handleExecute}
+                    onClick={warnings.length > 0 ? handleAcceptWarnings : handleExecute}
                     className="w-full rounded-xl bg-accent py-3 text-sm font-semibold text-background transition-colors hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2"
                   >
-                    {FLAGS.INTENT_FLOW ? 'Sign intent' : 'Start Off-ramp'}
+                    {warnings.length > 0
+                      ? 'I understand, continue'
+                      : FLAGS.INTENT_FLOW
+                        ? 'Sign intent'
+                        : 'Start Off-ramp'}
                   </button>
                   {FLAGS.INTENT_FLOW && (
                     <p className="mt-2 text-center text-xs text-fg-muted">
@@ -882,6 +947,7 @@ function ExecuteDrawerErrorFallback({
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 const ORDERED_STEPS: ExecuteDrawerStep[] = [
+  'checking',
   'authenticating',
   'quoting',
   'initiating',
@@ -898,7 +964,7 @@ function StepIndicator({ step }: { step: ExecuteDrawerStep }) {
   return (
     <ol className="space-y-1">
       {ORDERED_STEPS.map((s) => {
-        const currentIdx = ORDERED_STEPS.indexOf(step === 'error' ? 'authenticating' : step);
+        const currentIdx = ORDERED_STEPS.indexOf(step === 'error' ? 'checking' : step);
         const thisIdx = ORDERED_STEPS.indexOf(s);
         const isComplete = step !== 'error' && thisIdx < ORDERED_STEPS.indexOf(step);
         const isActive = s === step && step !== 'error' && step !== 'done';

@@ -107,6 +107,8 @@ describe('fetchCorridorRates with a mismatched sell_amount', () => {
     // (100 - 1) x 5.5, not the quote server's 17.
     expect(result.rates).toHaveLength(1);
     expect(result.rates[0]).toMatchObject({ source: 'sep24-fee', totalReceived: 544.5 });
+    expect(result.rates[0]?.quoteRejected).toMatch(/contradicts itself/);
+    expect(result.bestRateId).toBe('');
     expect(result.errors).toEqual([]);
   });
 });

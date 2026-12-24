@@ -214,6 +214,11 @@ export interface AnchorRate {
   marketReferenceRate?: number;
   /** True when the quote is too far from the reference to be trusted; see `isOffMarket`. */
   offMarket?: boolean;
+  /**
+   * Why the anchor's own SEP-38 quote was refused as untrustworthy. The figures in
+   * this row are then our estimate, never the anchor's price, and never rank best.
+   */
+  quoteRejected?: string;
   /** Reference source for indicative estimates ('fx' for fiat peg, 'sdex+fx' for SDEX mid converted via FX). */
   referenceSource?: 'fx' | 'sdex+fx';
   /** Human-readable explanation of how the reference price was derived. */
@@ -250,6 +255,8 @@ export interface AnchorRateError {
   anchorId: string;
   anchorName: string;
   reason: string;
+  /** Set when the anchor answered with a quote we refused; see AnchorRate.quoteRejected. */
+  quoteRejected?: string;
 }
 
 /** The result of comparing all anchor rates for a single corridor. */
@@ -826,6 +833,7 @@ export type RiskLevel = 'low' | 'medium' | 'high';
 /** Steps in the ExecuteDrawer off-ramp flow state machine. */
 export type ExecuteDrawerStep =
   | 'idle'
+  | 'checking'
   | 'authenticating'
   | 'quoting'
   | 'initiating'

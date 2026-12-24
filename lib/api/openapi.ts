@@ -263,6 +263,12 @@ const AnchorRateSchema = registry.register(
       .describe(
         'True when the quote is more than 20% from the reference mid; such a rate is never bestRateId'
       ),
+    quoteRejected: z
+      .string()
+      .optional()
+      .describe(
+        "Why the anchor's own quote was refused; the row is then an estimate and never bestRateId"
+      ),
     settleP95Ms: z.number().optional(),
     settleSampleSize: z.number().int().optional(),
   })
@@ -2499,6 +2505,7 @@ const AllowanceVerdictResponseSchema = registry.register(
             'ANCHOR_UNKNOWN',
             'ANCHOR_UNHEALTHY',
             'RECORD_STALE',
+            'PRICE_REJECTED',
             'PRICE_OFF_MARKET',
             'PRICE_UNKNOWN',
           ])
@@ -2514,6 +2521,7 @@ const AllowanceVerdictResponseSchema = registry.register(
         checkedAt: z.string().nullable(),
         priceDeviationBps: z.number().nullable(),
         priceCorridor: z.string().nullable(),
+        quoteRejected: z.string().optional().describe("Why the anchor's own quote was refused"),
       })
       .nullable(),
     thresholds: z.object({ maxStalenessSeconds: z.number(), maxDeviationBps: z.number() }),

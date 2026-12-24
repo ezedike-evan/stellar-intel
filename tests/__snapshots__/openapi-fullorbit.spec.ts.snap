@@ -1085,6 +1085,7 @@ exports[`OpenAPI Full Orbit routes (#2511) > resolves $ref and strips prose for 
                               "ANCHOR_UNKNOWN",
                               "ANCHOR_UNHEALTHY",
                               "RECORD_STALE",
+                              "PRICE_REJECTED",
                               "PRICE_OFF_MARKET",
                               "PRICE_UNKNOWN",
                             ],
@@ -1124,6 +1125,10 @@ exports[`OpenAPI Full Orbit routes (#2511) > resolves $ref and strips prose for 
                             "number",
                             "null",
                           ],
+                        },
+                        "quoteRejected": {
+                          "description": "",
+                          "type": "string",
                         },
                         "status": {
                           "enum": [

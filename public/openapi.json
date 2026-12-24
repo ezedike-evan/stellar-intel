@@ -388,6 +388,10 @@
             "type": "boolean",
             "description": "True when the quote is more than 20% from the reference mid; such a rate is never bestRateId"
           },
+          "quoteRejected": {
+            "type": "string",
+            "description": "Why the anchor's own quote was refused; the row is then an estimate and never bestRateId"
+          },
           "settleP95Ms": {
             "type": "number"
           },
@@ -2255,6 +2259,7 @@
                     "ANCHOR_UNKNOWN",
                     "ANCHOR_UNHEALTHY",
                     "RECORD_STALE",
+                    "PRICE_REJECTED",
                     "PRICE_OFF_MARKET",
                     "PRICE_UNKNOWN"
                   ],
@@ -2324,6 +2329,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "quoteRejected": {
+                "type": "string",
+                "description": "Why the anchor's own quote was refused"
               }
             },
             "required": [

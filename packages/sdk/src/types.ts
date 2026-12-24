@@ -21,6 +21,8 @@ export interface AnchorRate {
   marketDeviationBps?: number;
   marketReferenceRate?: number;
   offMarket?: boolean;
+  /** Why the anchor's own quote was refused; the row is then an estimate. */
+  quoteRejected?: string;
 }
 
 export interface RateComparison {
@@ -391,7 +393,12 @@ export interface AllowanceVerdict {
   passes: boolean;
   reasons: {
     code:
-      'ANCHOR_UNKNOWN' | 'ANCHOR_UNHEALTHY' | 'RECORD_STALE' | 'PRICE_OFF_MARKET' | 'PRICE_UNKNOWN';
+      | 'ANCHOR_UNKNOWN'
+      | 'ANCHOR_UNHEALTHY'
+      | 'RECORD_STALE'
+      | 'PRICE_REJECTED'
+      | 'PRICE_OFF_MARKET'
+      | 'PRICE_UNKNOWN';
     detail: string;
   }[];
   checks: { clean: boolean; fresh: boolean; fairlyPriced: boolean };

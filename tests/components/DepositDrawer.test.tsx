@@ -17,6 +17,11 @@ vi.mock('@/lib/stellar/sep24', async () => {
 
 vi.mock('@/lib/stellar/anchors', () => ({ getResolvedAnchorById: vi.fn() }));
 
+vi.mock('@/lib/payment-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/payment-check')>()),
+  checkBeforePayment: vi.fn(),
+}));
+
 vi.mock('@/lib/analytics', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/analytics')>()),
   trackFunnelEvent: vi.fn(),
@@ -67,7 +72,9 @@ import * as sep24 from '@/lib/stellar/sep24';
 import * as anchors from '@/lib/stellar/anchors';
 import * as consent from '@/lib/consent';
 import { trackFunnelEvent } from '@/lib/analytics';
+import { checkBeforePayment } from '@/lib/payment-check';
 
+const mockCheck = vi.mocked(checkBeforePayment);
 const mockAuthenticate = vi.mocked(sep10.authenticate);
 const mockStartDepositFlow = vi.mocked(sep24.startDepositFlow);
 const mockGetResolvedAnchorById = vi.mocked(anchors.getResolvedAnchorById);
@@ -124,6 +131,7 @@ async function startAndPassPreflight() {
 beforeEach(() => {
   vi.clearAllMocks();
   mockHasAcceptedTerms.mockReturnValue(true);
+  mockCheck.mockResolvedValue({ decision: 'allow', reasons: [], alternatives: [] });
   mockGetResolvedAnchorById.mockResolvedValue(ANCHOR as never);
   mockAuthenticate.mockResolvedValue(AUTH);
   mockStartDepositFlow.mockResolvedValue({
@@ -339,5 +347,35 @@ describe('toAssetAmount', () => {
     expect(() => toAssetAmount(undefined)).toThrow();
     expect(() => toAssetAmount(0)).toThrow();
     expect(() => toAssetAmount(Number.NaN)).toThrow();
+  });
+});
+
+describe('DepositDrawer — health check', () => {
+  it('blocks a faulty anchor before it is contacted', async () => {
+    mockCheck.mockResolvedValue({
+      decision: 'block',
+      reasons: [{ code: 'ANCHOR_UNHEALTHY', severity: 'block', message: 'Anchor is down.' }],
+      alternatives: [],
+    });
+    renderDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Start deposit' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Anchor is down.');
+    expect(mockAuthenticate).not.toHaveBeenCalled();
+    expect(mockStartDepositFlow).not.toHaveBeenCalled();
+  });
+
+  it('asks the user to accept what it could not verify, then continues', async () => {
+    mockCheck.mockResolvedValue({
+      decision: 'confirm',
+      reasons: [{ code: 'PRICE_UNKNOWN', severity: 'confirm', message: 'Price not verified.' }],
+      alternatives: [],
+    });
+    renderDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Start deposit' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'I understand, continue' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Wallet ready' }));
+    expect(await screen.findByTestId('kyc-iframe')).toBeTruthy();
   });
 });

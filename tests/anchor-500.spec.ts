@@ -47,6 +47,13 @@ vi.mock('@/lib/stellar/horizon', () => ({
   signAndSubmitPayment: vi.fn(),
 }));
 
+// The health and price check runs before the anchor is contacted; this suite is
+// about what happens after it passes. A plain function, so restoreAllMocks keeps it.
+vi.mock('@/lib/payment-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/payment-check')>()),
+  checkBeforePayment: async () => ({ decision: 'allow', reasons: [], alternatives: [] }),
+}));
+
 import * as sep10 from '@/lib/stellar/sep10';
 import * as sep24 from '@/lib/stellar/sep24';
 import * as anchors from '@/lib/stellar/anchors';
