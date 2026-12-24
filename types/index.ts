@@ -870,14 +870,6 @@ export interface SwapRoute {
   lastUpdated: Date;
 }
 
-// ─── KYC iframe ────────────────────────────────────────────────────────────────
-
-/** PostMessage data structure for KYC iframe communication */
-export interface KycPostMessage {
-  type: 'stellar_transaction_created' | 'stellar_cancel';
-  transaction_id?: string;
-}
-
 // ─── SEP-6 ────────────────────────────────────────────────────────────────────
 
 /** Parameters for the SEP-6 GET /withdraw request. */

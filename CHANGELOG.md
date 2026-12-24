@@ -9,6 +9,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed
+
+- Cash-outs and deposits now work with anchors that follow SEP-24. The anchor's page opens in a small window, because anchors refuse to be embedded, and the app reads the transaction status to know when the user has finished. It used to show a blank frame and wait for a message SEP-24 does not define.
+- The payment to the anchor carries the memo the anchor asked for (`withdraw_memo`). It was read from a field SEP-24 does not use, so the payment would have been sent without one. Hash memos are decoded from base64.
+
 ### Added
 
 - Each anchor page now says what is failing, since when, whose side it is on and how the anchor can fix it, with the evidence. `lib/reputation/diagnosis.ts` compares the nightly check with our production server's own checks, so a fault only we can see is not blamed on the anchor. The refresh sweep now records whether each anchor takes cash-outs (`withdraw`), and the nightly ledger gains a `cashout` entry per anchor.

@@ -9,7 +9,7 @@ import { acceptTerms, hasAcceptedTerms } from '@/lib/consent';
 import { Button } from '@/components/ui/Button';
 import { ONRAMP_FUNNEL_EVENTS, amountBucket, trackFunnelEvent } from '@/lib/analytics';
 import { ConsentModal } from '@/components/offramp/ConsentModal';
-import { KycIframe } from '@/components/offramp/KycIframe';
+import { AnchorWindow } from '@/components/offramp/AnchorWindow';
 import { PaymentCheckNotice } from '@/components/offramp/PaymentCheckNotice';
 import { blockedMessage, checkBeforePayment, type PaymentCheckReason } from '@/lib/payment-check';
 import { TrustlinePreflight } from './TrustlinePreflight';
@@ -106,7 +106,12 @@ export function DepositDrawer({
   const [step, setStep] = useState<DepositDrawerStep>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [errorIsRetryable, setErrorIsRetryable] = useState(true);
-  const [interactive, setInteractive] = useState<{ url: string; origin: string } | null>(null);
+  const [interactive, setInteractive] = useState<{
+    url: string;
+    transferServer: string;
+    transactionId: string;
+    jwt: string;
+  } | null>(null);
   const [showConsent, setShowConsent] = useState(false);
   // What we could not verify about this anchor, for the user to accept first.
   const [warnings, setWarnings] = useState<PaymentCheckReason[]>([]);
@@ -276,7 +281,12 @@ export function DepositDrawer({
       );
 
       // Step 4 — the anchor's window, where KYC and the fiat payment happen.
-      setInteractive({ url: session.depositUrl, origin: new URL(session.depositUrl).origin });
+      setInteractive({
+        url: session.depositUrl,
+        transferServer: session.transferServer,
+        transactionId: session.transactionId,
+        jwt: auth.jwt,
+      });
       setStep('interactive');
       trackFunnelEvent(ONRAMP_FUNNEL_EVENTS.onrampDepositStarted, {
         direction: 'onramp',
@@ -432,9 +442,10 @@ export function DepositDrawer({
 
           {step === 'interactive' && interactive && (
             <div className="mb-5">
-              <KycIframe
-                url={interactive.url}
-                origin={interactive.origin}
+              <AnchorWindow
+                {...interactive}
+                anchorName={rate?.anchorName ?? 'the anchor'}
+                direction="deposit"
                 onComplete={(transactionId) => kycResolveRef.current?.(transactionId)}
                 onCancel={() => kycRejectRef.current?.(new Error(CANCELLED))}
                 onError={(error) => kycRejectRef.current?.(error)}

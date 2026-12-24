@@ -258,6 +258,21 @@ describe('buildWithdrawPayment', () => {
     expect(Buffer.from(tx.memo.value as Uint8Array).toString('utf8')).toBe('abc123');
   });
 
+  it('decodes a base64 hash memo, the form SEP-24 sends', async () => {
+    const tx = await buildWithdrawPayment({
+      sourcePublicKey: SOURCE_KEY,
+      anchorAccount: ANCHOR_ACCOUNT,
+      amount: '100',
+      memo: Buffer.alloc(32, 7).toString('base64'),
+      memoType: 'hash',
+      assetCode: 'USDC',
+      assetIssuer: USDC_ISSUER,
+    });
+
+    expect(tx.memo.type).toBe('hash');
+    expect(Buffer.from(tx.memo.value as Uint8Array)).toEqual(Buffer.alloc(32, 7));
+  });
+
   it('uses the correct USDC asset code and issuer', async () => {
     const tx = await buildWithdrawPayment({
       sourcePublicKey: SOURCE_KEY,

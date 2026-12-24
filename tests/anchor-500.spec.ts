@@ -201,7 +201,7 @@ describe('[#108] anchor returns 500 mid-flow', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 
-  it('does not render the KYC iframe when withdraw POST fails with 500', async () => {
+  it('does not offer the anchor page when withdraw POST fails with 500', async () => {
     render(
       createElement(ExecuteDrawer, {
         rate: RATE,
@@ -216,7 +216,7 @@ describe('[#108] anchor returns 500 mid-flow', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy());
 
-    expect(screen.queryByRole('dialog', { name: /kyc/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /page/i })).toBeNull();
     expect(mockInitiateWithdraw).toHaveBeenCalledOnce();
     expect(mockAuthenticate).toHaveBeenCalledOnce();
   });
