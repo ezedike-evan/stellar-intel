@@ -1,4 +1,5 @@
-import { ANCHORS } from '@/constants/anchors';
+import { APP_ANCHORS } from '@/constants/app-anchors';
+import { IS_TESTNET_APP } from '@/lib/stellar/app-network';
 import type { AllowanceVerdict, CorridorAllowance } from '@/lib/reputation/allowance';
 
 /**
@@ -93,11 +94,11 @@ function describe(
         };
       }
       const bps = record?.priceDeviationBps ?? 0;
-      return {
-        code,
-        severity: 'block',
-        message: `This anchor’s price is ${Math.abs(bps / 100).toFixed(1)}% ${bps < 0 ? 'below' : 'above'} the market rate.`,
-      };
+      const message = `This anchor’s price is ${Math.abs(bps / 100).toFixed(1)}% ${bps < 0 ? 'below' : 'above'} the market rate.`;
+      // Test tokens are worth nothing, so a test anchor's price is only ever made up.
+      return IS_TESTNET_APP
+        ? { code, severity: 'confirm', message: `${message} Testnet prices are not real.` }
+        : { code, severity: 'block', message };
     }
     case 'PRICE_UNKNOWN':
       return {
@@ -117,7 +118,7 @@ export function decidePayment(
 ): PaymentCheck {
   const alternatives = corridor.passing
     .filter((v) => v.anchorId !== anchorId)
-    .map((v) => ANCHORS.find((a) => a.id === v.anchorId)?.name ?? v.anchorId);
+    .map((v) => APP_ANCHORS.find((a) => a.id === v.anchorId)?.name ?? v.anchorId);
 
   if (corridor.passing.some((v) => v.anchorId === anchorId)) {
     return { decision: 'allow', reasons: [], alternatives };

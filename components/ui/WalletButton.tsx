@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useWallet } from '@/contexts/WalletContext';
 import { truncatePublicKey } from '@/lib/utils';
 import { STELLAR_EXPERT_URL } from '@/constants';
+import { APP_FREIGHTER_NETWORK, APP_NETWORK_LABEL } from '@/lib/stellar/app-network';
 import { Button } from './Button';
 import { CopyButton } from './CopyButton';
 
@@ -63,18 +64,18 @@ export function WalletButton() {
     );
   }
 
-  // State 3: wrong-network — connected but not on Mainnet
-  if (network !== 'PUBLIC') {
+  // State 3: wrong-network — connected but not on the app's network
+  if (network !== APP_FREIGHTER_NETWORK) {
     return (
       <div className="flex flex-col items-end gap-1">
         <div className="flex items-center gap-2 rounded-lg border border-status-unknown/40 bg-bg-sunken px-3 py-1.5 /50">
           <span className="text-sm font-medium text-status-unknown">Wrong network</span>
           <span className="rounded-full bg-bg-sunken px-2 py-0.5 text-xs font-medium text-status-unknown">
-            Mainnet required
+            {APP_NETWORK_LABEL} required
           </span>
         </div>
         <p className="text-xs text-status-unknown">
-          Switch to Mainnet to continue.{' '}
+          Switch to {APP_NETWORK_LABEL} to continue.{' '}
           <a
             href="https://freighter.app"
             target="_blank"
@@ -88,7 +89,7 @@ export function WalletButton() {
     );
   }
 
-  // State 4: connected — on Mainnet with a valid public key
+  // State 4: connected — on the app's network with a valid public key
   return (
     <div ref={containerRef} className="relative">
       <button
@@ -102,7 +103,7 @@ export function WalletButton() {
           {publicKey ? truncatePublicKey(publicKey) : '—'}
         </span>
         <span className="rounded-full bg-accent-subtle px-2 py-0.5 text-xs font-medium text-status-up">
-          Mainnet
+          {APP_NETWORK_LABEL}
         </span>
         <svg
           className={`h-3.5 w-3.5 text-secondary-text transition-transform ${menuOpen ? 'rotate-180' : ''}`}

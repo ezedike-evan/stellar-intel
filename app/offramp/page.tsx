@@ -32,7 +32,8 @@ import { TemplateManager } from '@/components/templates/TemplateManager';
 import { useIntentTemplates } from '@/hooks/useIntentTemplates';
 import type { IntentTemplate, IntentTemplateDraft } from '@/lib/templates/schema';
 import { SaveTemplateForm } from '@/components/templates/SaveTemplateForm';
-import { VISIBLE_CORRIDORS } from '@/constants/anchors';
+import { APP_CORRIDORS, DEFAULT_CORRIDOR_ID } from '@/constants/app-anchors';
+import { APP_FREIGHTER_NETWORK } from '@/lib/stellar/app-network';
 import { getCorridorAsset, getCorridorById } from '@/lib/stellar/anchors';
 import { signIntent } from '@/lib/intent/sign';
 import { quotedAllInRate } from '@/lib/stellar/realized-rate';
@@ -64,9 +65,8 @@ const ExecuteDrawer = dynamic(
   { ssr: false }
 );
 
-const DEFAULT_CORRIDOR_ID = 'usdc-ngn';
 const DEFAULT_AMOUNT = '100';
-const VALID_CORRIDOR_IDS = new Set(VISIBLE_CORRIDORS.map((c) => c.id));
+const VALID_CORRIDOR_IDS = new Set(APP_CORRIDORS.map((c) => c.id));
 const POSITIVE_DECIMAL_RE = /^\d*\.?\d{0,7}$/;
 
 function isValidAmountParam(value: string): boolean {
@@ -240,7 +240,7 @@ function OfframpContent() {
   const handleAssetChange = useCallback(
     (nextAsset: string) => {
       if (nextAsset === selectedAsset) return;
-      const next = VISIBLE_CORRIDORS.find((c) => c.from === nextAsset);
+      const next = APP_CORRIDORS.find((c) => c.from === nextAsset);
       if (!next) return;
       setCorridorId(next.id);
       trackFunnelEvent(FUNNEL_EVENTS.corridorSelected, {
@@ -484,7 +484,7 @@ function OfframpContent() {
         <AssetSelector
           value={selectedAsset}
           onChange={handleAssetChange}
-          corridors={VISIBLE_CORRIDORS}
+          corridors={APP_CORRIDORS}
         />
         <CorridorSelector
           value={corridorId}
@@ -567,7 +567,7 @@ function OfframpContent() {
             refreshInflight={refreshInflight}
             error={error}
             onSelectAnchor={handleSelectAnchor}
-            executeDisabled={network !== 'PUBLIC'}
+            executeDisabled={network !== APP_FREIGHTER_NETWORK}
             onRefresh={() => mutate()}
           />
         </ErrorBoundary>

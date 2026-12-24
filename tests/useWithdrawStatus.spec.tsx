@@ -55,6 +55,30 @@ describe('computeNextWithdrawPollIntervalMs', () => {
 });
 
 describe('useWithdrawStatus', () => {
+  it('shows no error when tracking starts on a panel that was already open', async () => {
+    mockFetch('pending_external');
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      init?.signal?.throwIfAborted();
+      return answer(input, init);
+    });
+    const errors: unknown[] = [];
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string | null }) => {
+        const value = useWithdrawStatus(TRANSFER_SERVER, id, JWT);
+        if (value.error) errors.push(value.error);
+        return value;
+      },
+      { wrapper, initialProps: { id: null as string | null } }
+    );
+
+    // The request starts on the old controller, which the new id then cancels.
+    rerender({ id: TXN_ID });
+    await waitFor(() => expect(result.current.status).toBe('pending_external'));
+    expect(errors).toEqual([]);
+  });
+
   it('polling is enabled (SWR key is non-null) when all three parameters are provided', async () => {
     mockFetch('pending_external');
     const { result } = renderHook(() => useWithdrawStatus(TRANSFER_SERVER, TXN_ID, JWT), {

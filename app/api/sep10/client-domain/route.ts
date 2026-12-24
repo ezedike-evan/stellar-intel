@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Networks, Transaction, TransactionBuilder } from '@stellar/stellar-sdk';
+import { Transaction, TransactionBuilder } from '@stellar/stellar-sdk';
+import { APP_PASSPHRASE } from '@/lib/stellar/app-network';
 import { withRequestLogger } from '@/lib/logger';
 import { enforceRateLimit } from '@/lib/api/response';
-import { ANCHORS, isWithdrawalRetired } from '@/lib/stellar/anchors';
+import { APP_ANCHORS } from '@/constants/app-anchors';
+import { isWithdrawalRetired } from '@/lib/stellar/anchors';
 import { resolveToml } from '@/lib/stellar/sep1';
 import { getClientDomain, getClientDomainKeypair } from '@/lib/stellar/client-domain';
 import { validateSep10Challenge } from '@/lib/stellar/sep10';
@@ -67,7 +69,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // The requested home domain must be an anchor we know, matched on either its
     // registered home domain or its service domain.
     const requested = homeDomain.toLowerCase();
-    const anchor = ANCHORS.find(
+    const anchor = APP_ANCHORS.find(
       (a) =>
         a.homeDomain.toLowerCase() === requested || a.serviceDomain?.toLowerCase() === requested
     );
@@ -103,7 +105,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // the validation is anchored to, and to hold the envelope we will sign.
     let tx: Transaction;
     try {
-      const parsed = TransactionBuilder.fromXDR(transaction, Networks.PUBLIC);
+      const parsed = TransactionBuilder.fromXDR(transaction, APP_PASSPHRASE);
       if (!(parsed instanceof Transaction))
         return badRequest('challenge is a fee-bump transaction');
       tx = parsed;
@@ -117,7 +119,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
       validateSep10Challenge(
         transaction,
-        Networks.PUBLIC,
+        APP_PASSPHRASE,
         {
           serverSigningKey: signingKey,
           homeDomains: [...new Set([tomlDomain, anchor.homeDomain])],

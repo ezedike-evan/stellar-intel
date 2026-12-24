@@ -1,13 +1,13 @@
 import {
   Horizon,
   TransactionBuilder,
-  Networks,
   Asset,
   Operation,
   Memo,
   BASE_FEE,
 } from '@stellar/stellar-sdk';
 import { HORIZON_URL } from '@/constants';
+import { APP_PASSPHRASE } from '@/lib/stellar/app-network';
 import type { SwapRoute, StellarAsset } from '@/types';
 import { UserRejectedError } from './errors';
 
@@ -129,7 +129,7 @@ export async function buildWithdrawPayment(
 
   const builder = new TransactionBuilder(account, {
     fee,
-    networkPassphrase: Networks.PUBLIC,
+    networkPassphrase: APP_PASSPHRASE,
   }).setTimeout(180);
 
   builder.addOperation(
@@ -197,7 +197,7 @@ export async function buildChangeTrustTx(
 
   return new TransactionBuilder(account, {
     fee,
-    networkPassphrase: Networks.PUBLIC,
+    networkPassphrase: APP_PASSPHRASE,
   })
     .setTimeout(180)
     .addOperation(
@@ -221,14 +221,14 @@ export async function signAndSubmitPayment(
   const { signTransaction } = await import('@stellar/freighter-api');
 
   const xdr = transaction.toXDR();
-  const signResult = await signTransaction(xdr, { networkPassphrase: Networks.PUBLIC });
+  const signResult = await signTransaction(xdr, { networkPassphrase: APP_PASSPHRASE });
 
   if (signResult.error) {
     throw new UserRejectedError();
   }
 
   const { TransactionBuilder: TB } = await import('@stellar/stellar-sdk');
-  const signedTx = TB.fromXDR(signResult.signedTxXdr, Networks.PUBLIC);
+  const signedTx = TB.fromXDR(signResult.signedTxXdr, APP_PASSPHRASE);
 
   try {
     return await horizonServer.submitTransaction(signedTx);
