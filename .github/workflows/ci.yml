@@ -178,7 +178,7 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
-          targets: wasm32-unknown-unknown
+          targets: wasm32v1-none
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: contracts/reputation
@@ -192,4 +192,11 @@ jobs:
       # is the CLI wrapper around exactly this; invoking cargo directly keeps the
       # job from having to install the Soroban CLI on every run.
       - name: build deployable wasm
-        run: cargo build --manifest-path contracts/reputation/Cargo.toml --target wasm32-unknown-unknown --release --locked
+        run: cargo build --manifest-path contracts/reputation/Cargo.toml --target wasm32v1-none --release --locked
+      # Kept so the file that is deployed is the one CI built and tested.
+      - name: Upload wasm artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reputation-wasm
+          path: contracts/reputation/target/wasm32v1-none/release/reputation.wasm
+          if-no-files-found: error
