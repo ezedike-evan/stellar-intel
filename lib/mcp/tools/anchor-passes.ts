@@ -44,6 +44,7 @@ export const AllowanceVerdictSchema = z.object({
         'ANCHOR_UNKNOWN',
         'ANCHOR_UNHEALTHY',
         'RECORD_STALE',
+        'PRICE_REJECTED',
         'PRICE_OFF_MARKET',
         'PRICE_UNKNOWN',
       ]),
@@ -58,6 +59,7 @@ export const AllowanceVerdictSchema = z.object({
       checkedAt: z.string().nullable(),
       priceDeviationBps: z.number().nullable(),
       priceCorridor: z.string().nullable(),
+      quoteRejected: z.string().optional(),
     })
     .nullable(),
   thresholds: thresholdsSchema,

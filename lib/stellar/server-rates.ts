@@ -8,7 +8,7 @@ import {
   type CorridorAsset,
 } from './anchors';
 import { resolveAnchor } from './sep1';
-import { assertSep38Capable, getSep38Price } from './sep38';
+import { assertSep38Capable, getSep38Price, Sep38RejectedQuoteError } from './sep38';
 import { getSep24Info } from './sep24';
 import { getSep6Info, Sep6AssetDisabledError } from './sep6';
 import { getFxRate } from '@/lib/fx/rates';
@@ -27,6 +27,8 @@ export interface AnchorRateError {
   anchorId: string;
   anchorName: string;
   reason: string;
+  /** Set when the anchor answered with a quote we refused as untrustworthy. */
+  quoteRejected?: string;
 }
 
 export interface ServerRatesResult extends RateComparison {
@@ -192,7 +194,8 @@ export async function fetchPriceAcrossContexts(
         serverRatesConfig.sep38.retryAttempts
       );
     } catch (err) {
-      lastError = err;
+      // An untrustworthy answer says more than a later context being unsupported.
+      if (!(lastError instanceof Sep38RejectedQuoteError)) lastError = err;
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
@@ -435,7 +438,8 @@ export async function fetchCorridorRates(
 
   let bestRateId = '';
   // An off-market quote is probably a pricing error, so it never ranks as best.
-  const eligible = rates.filter((r) => r.offMarket !== true);
+  // Nor does our estimate for an anchor whose own quote had to be refused.
+  const eligible = rates.filter((r) => r.offMarket !== true && !r.quoteRejected);
   if (eligible.length > 0) {
     const best = eligible.reduce((a, b) =>
       (b.totalReceived ?? 0) > (a.totalReceived ?? 0) ? b : a
@@ -529,6 +533,7 @@ async function quoteAnchorOnCorridor(
   }
 
   const reasons: string[] = [];
+  let quoteRejected: string | undefined;
   const isUnverifiedPayout = anchor.unverifiedCorridors?.includes(corridorId) ?? false;
 
   // Tier 1 — firm SEP-38 quote: the anchor's own live price. Preferred when
@@ -582,6 +587,7 @@ async function quoteAnchorOnCorridor(
     return;
   } catch (err) {
     reasons.push(`SEP-38: ${err instanceof Error ? err.message : String(err)}`);
+    if (err instanceof Sep38RejectedQuoteError) quoteRejected = err.message;
   }
 
   // Tier 2 — indicative estimate: live reference FX × the anchor's own
@@ -601,6 +607,7 @@ async function quoteAnchorOnCorridor(
     if (isUnverifiedPayout) {
       rate.unverifiedPayout = true;
     }
+    if (quoteRejected) rate.quoteRejected = quoteRejected;
     rates.push(rate);
     return;
   } catch (err) {
@@ -625,6 +632,7 @@ async function quoteAnchorOnCorridor(
       if (isUnverifiedPayout) {
         rate.unverifiedPayout = true;
       }
+      if (quoteRejected) rate.quoteRejected = quoteRejected;
       rates.push(rate);
       return;
     } catch (err) {
@@ -636,5 +644,6 @@ async function quoteAnchorOnCorridor(
     anchorId: anchor.id,
     anchorName: anchor.name,
     reason: reasons.join(' | '),
+    ...(quoteRejected ? { quoteRejected } : {}),
   });
 }

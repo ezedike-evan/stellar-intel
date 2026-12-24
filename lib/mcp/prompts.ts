@@ -127,7 +127,7 @@ export function registerAllowanceCheckPrompt(server: McpServer): void {
         '',
         'Steps to follow:',
         `1. Call the tool "intel.anchors.passing" with corridor="${corridor}".`,
-        '2. If "passing" is empty, stop. Report each failing anchor and its reason codes (ANCHOR_UNKNOWN, ANCHOR_UNHEALTHY, RECORD_STALE, PRICE_OFF_MARKET, PRICE_UNKNOWN) in plain words, and do not pay anyone.',
+        '2. If "passing" is empty, stop. Report each failing anchor and its reason codes (ANCHOR_UNKNOWN, ANCHOR_UNHEALTHY, RECORD_STALE, PRICE_REJECTED, PRICE_OFF_MARKET, PRICE_UNKNOWN) in plain words, and do not pay anyone.',
         `3. Call "intel.offramp.quote" with from="${from}", to="${to}", amount="${amount}". If the returned "anchor" is not in the passing list, do not pay it; report that the best quote is from an anchor that fails the check.`,
         '4. Immediately before paying, call "intel.anchor.passes" with that anchor. Continue only if "passes" is true: a record can go stale between steps.',
         '5. If the quote has "executable": false, tell the user to pay through the anchor\'s own flow and stop here. Otherwise continue with "intel.offramp.prepare", sign with your own wallet, then "intel.execute", as in the "intel.offramp.quote-and-prepare" prompt.',

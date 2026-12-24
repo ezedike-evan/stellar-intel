@@ -542,9 +542,11 @@ An anchor passes when its record is:
 
 - **clean**: its health status is `ok`;
 - **fresh**: checked within `maxStalenessSeconds` (default 3600);
-- **fairly priced**: its quote is within `maxDeviationBps` of market (default 500).
+- **fairly priced**: its own SEP-38 quote is within `maxDeviationBps` of market
+  (default 500). An estimate we derive from published fees never counts.
 
 Reason codes: `ANCHOR_UNKNOWN`, `ANCHOR_UNHEALTHY`, `RECORD_STALE`,
-`PRICE_OFF_MARKET`, `PRICE_UNKNOWN`. The verdict is computed off chain today
+`PRICE_REJECTED` (the anchor's quote contradicts itself), `PRICE_OFF_MARKET`,
+`PRICE_UNKNOWN`. The verdict is computed off chain today
 (`source: "offchain"`); `intel.record.contract` says how to read the on-chain
 record.

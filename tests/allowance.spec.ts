@@ -96,6 +96,7 @@ describe('loadAllowanceRecord', () => {
           rates: [
             {
               anchorId: anchor.id,
+              source: 'sep38',
               marketDeviationBps: 120,
             } as unknown as RateComparison['rates'][number],
           ],
@@ -109,6 +110,7 @@ describe('loadAllowanceRecord', () => {
           rates: [
             {
               anchorId: anchor.id,
+              source: 'sep38',
               marketDeviationBps: -640,
             } as unknown as RateComparison['rates'][number],
           ],
@@ -176,8 +178,42 @@ describe('evaluateCorridorAllowance', () => {
     }),
     resolveRates: async () =>
       ({
-        rates: onCorridor.map((a) => ({ anchorId: a.id, marketDeviationBps: bps(a.id) })),
+        rates: onCorridor.map((a) => ({
+          anchorId: a.id,
+          source: 'sep38',
+          marketDeviationBps: bps(a.id),
+        })),
       }) as never,
+  });
+
+  it('never takes our own estimate as proof of a fair price', async () => {
+    const result = await evaluateCorridorAllowance('usdc-brl', undefined, {
+      ...deps(() => 0),
+      resolveRates: async () =>
+        ({
+          rates: onCorridor.map((a) => ({
+            anchorId: a.id,
+            source: 'sep24-fee',
+            marketDeviationBps: -150,
+          })),
+        }) as never,
+    });
+
+    expect(result.passing).toEqual([]);
+    for (const v of result.failing) {
+      expect(v.reasons.map((r) => r.code)).toEqual(['PRICE_UNKNOWN']);
+    }
+  });
+
+  it.each(['rates', 'errors'])('reports a refused quote found in %s', async (key) => {
+    const refused = { anchorId: 'zeam', source: 'sep24-fee', quoteRejected: 'contradicts itself' };
+    const result = await evaluateCorridorAllowance('usdc-brl', undefined, {
+      ...deps(() => 0),
+      resolveRates: async () => ({ rates: [], [key]: [refused] }) as never,
+    });
+
+    const zeam = result.failing.find((v) => v.anchorId === 'zeam');
+    expect(zeam?.reasons).toEqual([{ code: 'PRICE_REJECTED', detail: 'contradicts itself' }]);
   });
 
   it('refuses a corridor it does not know', async () => {

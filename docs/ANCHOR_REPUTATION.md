@@ -137,7 +137,9 @@ of 5.8 that is -681 bps.
   not ranked as best.
 - `DEFAULT_ALLOWANCE_THRESHOLDS.maxDeviationBps` (500,
   `lib/reputation/allowance.ts`): beyond it the allowance check refuses the
-  anchor. With no deviation at all, it refuses with `PRICE_UNKNOWN`.
+  anchor. Only the anchor's own SEP-38 quote counts: our
+  estimates are built from the reference itself. Without one it refuses with
+  `PRICE_UNKNOWN`, and with `PRICE_REJECTED` when the quote contradicts itself.
 
 **On every probe run** (`probePriceDeviation`, `lib/reputation/probe.ts`): each
 SEP-38 anchor's `/price` for 100 units is compared with the reference mid, per

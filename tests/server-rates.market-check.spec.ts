@@ -12,7 +12,8 @@ vi.mock('@/lib/stellar/anchors', async (importActual) => {
   };
 });
 vi.mock('@/lib/stellar/sep1', () => ({ resolveAnchor: vi.fn() }));
-vi.mock('@/lib/stellar/sep38', () => ({
+vi.mock('@/lib/stellar/sep38', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/stellar/sep38')>()),
   assertSep38Capable: vi.fn(),
   getSep38Price: vi.fn(),
 }));

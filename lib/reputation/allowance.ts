@@ -17,7 +17,12 @@ export const DEFAULT_ALLOWANCE_THRESHOLDS: AllowanceThresholds = {
 export type AllowanceStatus = 'ok' | 'degraded' | 'down' | 'unknown';
 
 export type AllowanceReasonCode =
-  'ANCHOR_UNKNOWN' | 'ANCHOR_UNHEALTHY' | 'RECORD_STALE' | 'PRICE_OFF_MARKET' | 'PRICE_UNKNOWN';
+  | 'ANCHOR_UNKNOWN'
+  | 'ANCHOR_UNHEALTHY'
+  | 'RECORD_STALE'
+  | 'PRICE_REJECTED'
+  | 'PRICE_OFF_MARKET'
+  | 'PRICE_UNKNOWN';
 
 export interface AllowanceRecord {
   anchorId: string;
@@ -25,6 +30,8 @@ export interface AllowanceRecord {
   checkedAt: string | null;
   priceDeviationBps: number | null;
   priceCorridor: string | null;
+  /** Why the anchor's own quote was refused, on any corridor checked. */
+  quoteRejected?: string;
 }
 
 export interface AllowanceVerdict {
@@ -98,7 +105,9 @@ export function evaluateAllowance(
   }
 
   let fairlyPriced = false;
-  if (record.priceDeviationBps === null) {
+  if (record.quoteRejected) {
+    reasons.push({ code: 'PRICE_REJECTED', detail: record.quoteRejected });
+  } else if (record.priceDeviationBps === null) {
     reasons.push({ code: 'PRICE_UNKNOWN', detail: 'no live quote to compare with the market' });
   } else if (Math.abs(record.priceDeviationBps) <= thresholds.maxDeviationBps) {
     fairlyPriced = true;
@@ -183,11 +192,19 @@ export async function loadAllowanceRecord(
 
   let worstDeviationBps: number | null = null;
   let worstCorridor: string | null = null;
+  let quoteRejected: string | undefined;
 
   for (const corridorId of corridors) {
     try {
       const comparison = await resolveRates(corridorId, ALLOWANCE_QUOTE_AMOUNT);
-      const bps = comparison.rates.find((r) => r.anchorId === anchor.id)?.marketDeviationBps;
+      const rate = comparison.rates.find((r) => r.anchorId === anchor.id);
+      quoteRejected ??=
+        rate?.quoteRejected ??
+        comparison.errors?.find((e) => e.anchorId === anchor.id)?.quoteRejected;
+      // Only the anchor's own quote is evidence of its price. The other sources
+      // are our estimates, built from the same market rate they would be compared
+      // with, so they would always look fair.
+      const bps = rate?.source === 'sep38' ? rate.marketDeviationBps : undefined;
       if (typeof bps === 'number' && Number.isFinite(bps)) {
         if (worstDeviationBps === null || Math.abs(bps) > Math.abs(worstDeviationBps)) {
           worstDeviationBps = bps;
@@ -205,6 +222,7 @@ export async function loadAllowanceRecord(
     checkedAt,
     priceDeviationBps: worstDeviationBps,
     priceCorridor: worstCorridor,
+    ...(quoteRejected ? { quoteRejected } : {}),
   };
 }
 

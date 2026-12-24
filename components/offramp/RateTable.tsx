@@ -103,7 +103,11 @@ export function RateTable({
   // meaningful (and only shown) when there are at least two comparable rates.
   const savingsVsWorst = useMemo(() => {
     const available = (rates?.rates ?? []).filter(
-      (r) => r.source !== 'unavailable' && r.totalReceived !== null && r.offMarket !== true
+      (r) =>
+        r.source !== 'unavailable' &&
+        r.totalReceived !== null &&
+        r.offMarket !== true &&
+        !r.quoteRejected
     );
     if (available.length < 2) return null;
 
@@ -341,6 +345,18 @@ export function RateTable({
                             }
                           >
                             <Badge variant="warning">Unverified payout</Badge>
+                          </Tooltip>
+                        )}
+                        {rate.quoteRejected && (
+                          <Tooltip
+                            content={
+                              <span>
+                                This anchor&apos;s own quote does not add up, so we do not show it.
+                                The amount here is our estimate from its published fees.
+                              </span>
+                            }
+                          >
+                            <Badge variant="danger">Quote refused</Badge>
                           </Tooltip>
                         )}
                         {rate.offMarket && (
