@@ -45,24 +45,26 @@ vi.mock('@/components/onramp/TrustlinePreflight', () => ({
   ),
 }));
 
-vi.mock('@/components/offramp/KycIframe', () => ({
-  KycIframe: ({
+vi.mock('@/components/offramp/AnchorWindow', () => ({
+  AnchorWindow: ({
     url,
-    origin,
+    transactionId,
     onComplete,
     onCancel,
     onError,
   }: {
     url: string;
-    origin: string;
+    transactionId: string;
     onComplete: (transactionId: string) => void;
     onCancel: () => void;
     onError: (error: Error) => void;
   }) => (
-    <div data-testid="kyc-iframe" data-url={url} data-origin={origin}>
+    <div data-testid="anchor-window" data-url={url} data-transaction={transactionId}>
       <button onClick={() => onComplete('txn-deposit-123')}>Anchor complete</button>
       <button onClick={onCancel}>Anchor cancel</button>
-      <button onClick={() => onError(new Error('Failed to load KYC iframe'))}>Anchor error</button>
+      <button onClick={() => onError(new Error('The anchor closed this transaction'))}>
+        Anchor error
+      </button>
     </div>
   ),
 }));
@@ -157,9 +159,9 @@ describe('DepositDrawer (#1478)', () => {
     const props = renderDrawer();
     await startAndPassPreflight();
 
-    const iframe = await screen.findByTestId('kyc-iframe');
-    expect(iframe.getAttribute('data-url')).toBe('https://anchor.example/deposit?token=abc');
-    expect(iframe.getAttribute('data-origin')).toBe('https://anchor.example');
+    const page = await screen.findByTestId('anchor-window');
+    expect(page.getAttribute('data-url')).toBe('https://anchor.example/deposit?token=abc');
+    expect(page.getAttribute('data-transaction')).toBe('txn-deposit-123');
     expect(mockGetResolvedAnchorById).toHaveBeenCalledWith('cowrie');
     expect(mockAuthenticate).toHaveBeenCalledWith(ANCHOR, PUBLIC_KEY);
     expect(mockStartDepositFlow).toHaveBeenCalledWith(
@@ -212,12 +214,12 @@ describe('DepositDrawer (#1478)', () => {
   it('returns to idle when the user cancels in the anchor’s window', async () => {
     const props = renderDrawer();
     await startAndPassPreflight();
-    await screen.findByTestId('kyc-iframe');
+    await screen.findByTestId('anchor-window');
 
     fireEvent.click(screen.getByRole('button', { name: 'Anchor cancel' }));
 
     await screen.findByRole('button', { name: 'Start deposit' });
-    expect(screen.queryByTestId('kyc-iframe')).toBeNull();
+    expect(screen.queryByTestId('anchor-window')).toBeNull();
     expect(props.onDepositStarted).not.toHaveBeenCalled();
     expect(props.onClose).not.toHaveBeenCalled();
   });
@@ -304,7 +306,7 @@ describe('DepositDrawer analytics (#1491)', () => {
     expect(track).not.toHaveBeenCalledWith('onramp_deposit_started', expect.anything());
 
     fireEvent.click(screen.getByRole('button', { name: 'Wallet ready' }));
-    await screen.findByTestId('kyc-iframe');
+    await screen.findByTestId('anchor-window');
 
     expect(track).toHaveBeenCalledWith('onramp_deposit_started', {
       direction: 'onramp',
@@ -317,7 +319,7 @@ describe('DepositDrawer analytics (#1491)', () => {
   it('never sends the raw amount or the account', async () => {
     renderDrawer();
     await startAndPassPreflight();
-    await screen.findByTestId('kyc-iframe');
+    await screen.findByTestId('anchor-window');
 
     const sent = JSON.stringify(track.mock.calls);
     expect(sent).not.toContain('150000');
@@ -376,6 +378,6 @@ describe('DepositDrawer — health check', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'I understand, continue' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Wallet ready' }));
-    expect(await screen.findByTestId('kyc-iframe')).toBeTruthy();
+    expect(await screen.findByTestId('anchor-window')).toBeTruthy();
   });
 });

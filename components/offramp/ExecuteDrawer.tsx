@@ -18,7 +18,7 @@ import { classifyExecuteError, isRetryableExecuteError } from '@/lib/errors/mess
 import type { AnchorRate, ExecuteDrawerStep, Sep38Quote } from '@/types';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { QuotePill } from '@/components/ui/QuotePill';
-import { KycIframe } from './KycIframe';
+import { AnchorWindow } from './AnchorWindow';
 import { ConsentModal } from './ConsentModal';
 import { acceptTerms, hasAcceptedTerms } from '@/lib/consent';
 import { FLAGS } from '@/lib/flags';
@@ -33,7 +33,7 @@ const STEP_LABELS: Record<ExecuteDrawerStep, string> = {
   authenticating: 'Proving wallet ownership to anchor…',
   quoting: 'Locking in a firm quote…',
   initiating: 'Initiating withdrawal…',
-  kyc: 'Complete KYC in popup…',
+  kyc: 'Finish on the anchor’s page…',
   form: 'Complete KYC form…',
   building: 'Building payment transaction…',
   signing: 'Sign transaction in Freighter…',
@@ -115,8 +115,12 @@ function ExecuteDrawerContent({
   const [isNonRetryable, setIsNonRetryable] = useState(false);
   const [estimateNote, setEstimateNote] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
-  const [kycUrl, setKycUrl] = useState<string | null>(null);
-  const [kycOrigin, setKycOrigin] = useState<string | null>(null);
+  const [anchorSession, setAnchorSession] = useState<{
+    url: string;
+    transferServer: string;
+    transactionId: string;
+    jwt: string;
+  } | null>(null);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [showConsent, setShowConsent] = useState(false);
   // What we could not verify about this anchor. The user has to accept it before
@@ -141,7 +145,7 @@ function ExecuteDrawerContent({
   const [dragOffset, setDragOffset] = useState(0);
   const touchStartY = useRef<number | null>(null);
 
-  // Holds the resolve/reject for the KYC Promise so KycIframe callbacks can
+  // Holds the resolve/reject for the KYC Promise so AnchorWindow callbacks can
   // settle it without touching window globals.
   const kycResolveRef = useRef<((transactionId: string) => void) | null>(null);
   const kycRejectRef = useRef<((error: Error) => void) | null>(null);
@@ -421,13 +425,17 @@ function ExecuteDrawerContent({
         signal
       );
 
-      // Step 3 — KYC iframe
+      // Step 3 — the anchor's own page, where the user gives their details
+      const transferServer = anchor.TRANSFER_SERVER_SEP0024!;
+      setAnchorSession({
+        url: withdrawResp.url,
+        transferServer,
+        transactionId: withdrawResp.id,
+        jwt: auth.jwt,
+      });
       setStep('kyc');
-      const url = new URL(withdrawResp.url);
-      setKycUrl(withdrawResp.url);
-      setKycOrigin(url.origin);
 
-      // Wait for KYC completion signalled by KycIframe callbacks.
+      // Settled by AnchorWindow once the anchor is ready to be paid.
       const transactionId = await new Promise<string>((resolve, reject) => {
         kycResolveRef.current = resolve;
         kycRejectRef.current = reject;
@@ -444,7 +452,6 @@ function ExecuteDrawerContent({
 
       // Step 4 — Fetch transaction record
       setStep('building');
-      const transferServer = anchor.TRANSFER_SERVER_SEP0024!;
       const record = await getWithdrawTransactionRecord(
         transferServer,
         transactionId,
@@ -727,12 +734,13 @@ function ExecuteDrawerContent({
             </div>
           )}
 
-          {/* KYC iframe — shown only during the kyc step */}
-          {step === 'kyc' && kycUrl && kycOrigin && (
+          {/* The anchor's page — offered only during the kyc step */}
+          {step === 'kyc' && anchorSession && (
             <div className="mb-5">
-              <KycIframe
-                url={kycUrl}
-                origin={kycOrigin}
+              <AnchorWindow
+                {...anchorSession}
+                anchorName={rate?.anchorName ?? 'the anchor'}
+                direction="withdraw"
                 onComplete={handleKycComplete}
                 onCancel={handleKycCancel}
                 onError={handleKycError}

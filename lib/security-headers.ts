@@ -20,8 +20,8 @@ export const SECURITY_HEADERS: readonly SecurityHeader[] = [
  * Content-Security-Policy, shipped report-only. The browser talks to anchor
  * endpoints that come from the registry, so an enforcing policy needs a period
  * of observation first. `'unsafe-inline'` covers the inline theme script in
- * app/layout.tsx; plausible.io is the analytics script; `frame-src https:` is
- * the anchors' KYC iframe.
+ * app/layout.tsx; plausible.io is the analytics script. Anchor pages open in their
+ * own window, so nothing is framed.
  */
 export function buildCspReportOnly(): string {
   return [
@@ -31,7 +31,7 @@ export function buildCspReportOnly(): string {
     "img-src 'self' data: https:",
     "font-src 'self' data:",
     "connect-src 'self' https:",
-    'frame-src https:',
+    "frame-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

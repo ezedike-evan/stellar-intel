@@ -34,7 +34,7 @@ describe('buildCspReportOnly (#1360)', () => {
     expect(csp).toBe(
       "default-src 'self'; script-src 'self' 'unsafe-inline' https://plausible.io; " +
         "style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; " +
-        "connect-src 'self' https:; frame-src https:; frame-ancestors 'none'; " +
+        "connect-src 'self' https:; frame-src 'none'; frame-ancestors 'none'; " +
         "base-uri 'self'; form-action 'self'; object-src 'none'"
     );
   });

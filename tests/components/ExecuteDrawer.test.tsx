@@ -61,15 +61,14 @@ vi.mock('@/lib/payment-check', async (importOriginal) => ({
   checkBeforePayment: vi.fn(),
 }));
 
-vi.mock('@/components/offramp/KycIframe', async () => {
+vi.mock('@/components/offramp/AnchorWindow', async () => {
   const React = await import('react');
   return {
-    KycIframe: ({
-      origin,
+    AnchorWindow: ({
+      url,
       onComplete,
       onCancel,
     }: {
-      origin: string;
       onComplete: (transactionId: string) => void;
       onCancel: () => void;
       onError: (error: Error) => void;
@@ -81,7 +80,7 @@ vi.mock('@/components/offramp/KycIframe', async () => {
       // message and times the test out.
       React.useLayoutEffect(() => {
         const handler = (event: MessageEvent) => {
-          if (event.origin !== origin) return;
+          if (event.origin !== new URL(url).origin) return;
           const data = event.data as { type?: string; transaction_id?: string };
           if (data.type === 'stellar_transaction_created' && data.transaction_id) {
             onComplete(data.transaction_id);
@@ -91,9 +90,9 @@ vi.mock('@/components/offramp/KycIframe', async () => {
         };
         window.addEventListener('message', handler);
         return () => window.removeEventListener('message', handler);
-      }, [origin, onCancel, onComplete]);
+      }, [url, onCancel, onComplete]);
 
-      return React.createElement('div', { 'data-testid': 'kyc-iframe-mock' });
+      return React.createElement('div', { 'data-testid': 'anchor-window-mock' });
     },
   };
 });
@@ -276,7 +275,7 @@ describe('ExecuteDrawer', () => {
 
     expect(mockAuthenticate).toHaveBeenCalledWith(RESOLVED_ANCHOR, PUBLIC_KEY);
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
     // In happy path, simulate completion
     act(() => {
@@ -313,7 +312,7 @@ describe('ExecuteDrawer', () => {
     expect(screen.getByText('2 BRL')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Start Off-ramp'));
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
     expect(mockPostSep38Quote).toHaveBeenCalledWith(
       'https://quotes.cowrie.exchange',
       AUTH.jwt,
@@ -525,7 +524,7 @@ describe('ExecuteDrawer', () => {
     // as soon as initiateWithdraw has merely been *called* loses the event on a
     // slow runner, because the drawer has not reached 'kyc' yet and never gets
     // to 'done'. The happy-path test waits the same way.
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
     // Settle KYC to reach done step
     act(() => {
@@ -632,7 +631,7 @@ describe('ExecuteDrawer', () => {
 
       fireEvent.click(screen.getByText('Start Off-ramp'));
 
-      await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
       // Let the quote's expiry timer fire before the (human-driven) KYC step completes.
       await act(async () => {
@@ -681,7 +680,7 @@ describe('ExecuteDrawer', () => {
 
     fireEvent.click(screen.getByText('Start Off-ramp'));
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
     act(() => {
       window.dispatchEvent(
@@ -729,7 +728,7 @@ describe('ExecuteDrawer', () => {
 
     fireEvent.click(screen.getByText('Start Off-ramp'));
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
     act(() => {
       window.dispatchEvent(
@@ -767,7 +766,7 @@ describe('ExecuteDrawer', () => {
 
     fireEvent.click(screen.getByText('Start Off-ramp'));
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
     act(() => {
       window.dispatchEvent(
@@ -896,7 +895,7 @@ describe('ExecuteDrawer', () => {
       );
 
       fireEvent.click(screen.getByText('Start Off-ramp'));
-      await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
       act(() => {
         window.dispatchEvent(
           new MessageEvent('message', {
@@ -938,7 +937,7 @@ describe('ExecuteDrawer', () => {
     );
 
     fireEvent.click(screen.getByText('Start Off-ramp'));
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
     act(() => {
       window.dispatchEvent(
         new MessageEvent('message', {
@@ -1043,7 +1042,7 @@ describe('ExecuteDrawer — health and price check', () => {
   }
 
   async function completeKyc() {
-    await screen.findByTestId('kyc-iframe-mock');
+    await screen.findByTestId('anchor-window-mock');
     act(() => {
       window.dispatchEvent(
         new MessageEvent('message', {

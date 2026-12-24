@@ -143,7 +143,10 @@ export async function buildWithdrawPayment(
   // Apply memo from SEP-24 transaction record
   if (memo) {
     if (memoType === 'hash') {
-      builder.addMemo(Memo.hash(memo));
+      // SEP-24 sends a hash memo as base64; the SDK's string form is hex.
+      builder.addMemo(
+        Memo.hash(/^[0-9a-f]{64}$/i.test(memo) ? memo : Buffer.from(memo, 'base64').toString('hex'))
+      );
     } else if (memoType === 'id') {
       builder.addMemo(Memo.id(memo));
     } else {
