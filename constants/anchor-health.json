@@ -1,18 +1,18 @@
 {
   "thresholdNights": 3,
-  "updatedAt": "2026-12-23T11:29:49.227Z",
+  "updatedAt": "2026-12-24T11:29:46.605Z",
   "anchors": {
     "moneygram": {
-      "consecutiveFailures": 20,
+      "consecutiveFailures": 21,
       "degraded": true,
-      "lastCheckedAt": "2026-12-23T11:29:49.227Z",
+      "lastCheckedAt": "2026-12-24T11:29:46.605Z",
       "lastStatus": "fail",
       "lastError": "missing TRANSFER_SERVER_SEP0024 (SEP-24)"
     },
     "cowrie": {
-      "consecutiveFailures": 11,
+      "consecutiveFailures": 12,
       "degraded": true,
-      "lastCheckedAt": "2026-12-23T11:29:49.227Z",
+      "lastCheckedAt": "2026-12-24T11:29:46.605Z",
       "lastStatus": "fail",
       "lastError": "TypeError:ECONNRESET"
     },
@@ -27,35 +27,35 @@
     "latamex": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-23T11:29:49.227Z",
+      "lastCheckedAt": "2026-12-24T11:29:46.605Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "ngnc": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-23T11:29:49.227Z",
+      "lastCheckedAt": "2026-12-24T11:29:46.605Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "ntokens": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-23T11:29:49.227Z",
+      "lastCheckedAt": "2026-12-24T11:29:46.605Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "zeam": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-23T11:29:49.227Z",
+      "lastCheckedAt": "2026-12-24T11:29:46.605Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "aps": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-23T11:29:49.227Z",
+      "lastCheckedAt": "2026-12-24T11:29:46.605Z",
       "lastStatus": "ok",
       "lastError": null
     },
@@ -70,21 +70,21 @@
     "clpx": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-23T11:29:49.227Z",
+      "lastCheckedAt": "2026-12-24T11:29:46.605Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "sofizpay": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-23T11:29:49.227Z",
+      "lastCheckedAt": "2026-12-24T11:29:46.605Z",
       "lastStatus": "ok",
       "lastError": null
     },
     "mykobo": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-23T11:29:49.227Z",
+      "lastCheckedAt": "2026-12-24T11:29:46.605Z",
       "lastStatus": "ok",
       "lastError": null
     }
