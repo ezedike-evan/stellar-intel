@@ -13,7 +13,8 @@ import { useWallet } from '@/contexts/WalletContext';
 import { useDepositRates } from '@/hooks/useDepositRates';
 import { useIntentTemplates } from '@/hooks/useIntentTemplates';
 import { useTransferStatus, type OutcomeAppendContext } from '@/hooks/useWithdrawStatus';
-import { VISIBLE_CORRIDORS } from '@/constants/anchors';
+import { APP_CORRIDORS, DEFAULT_CORRIDOR_ID } from '@/constants/app-anchors';
+import { APP_FREIGHTER_NETWORK, walletNetworkError } from '@/lib/stellar/app-network';
 import { getCorridorById } from '@/lib/stellar/anchors';
 import {
   ONRAMP_FUNNEL_EVENTS,
@@ -60,9 +61,8 @@ const DepositDrawer = dynamic(
  * cleared once the transaction reaches a terminal status.
  */
 
-const DEFAULT_CORRIDOR_ID = 'usdc-ngn';
 const DEFAULT_AMOUNT = '100';
-const VALID_CORRIDOR_IDS = new Set(VISIBLE_CORRIDORS.map((c) => c.id));
+const VALID_CORRIDOR_IDS = new Set(APP_CORRIDORS.map((c) => c.id));
 const POSITIVE_DECIMAL_RE = /^\d*\.?\d{0,7}$/;
 
 function isValidAmountParam(value: string): boolean {
@@ -245,7 +245,7 @@ function OnrampContent() {
     if (value === '' || POSITIVE_DECIMAL_RE.test(value)) setAmount(value);
   }, []);
 
-  const depositDisabled = !isConnected || network !== 'PUBLIC';
+  const depositDisabled = !isConnected || network !== APP_FREIGHTER_NETWORK;
 
   /**
    * Once the anchor session exists, bind this deposit to the wallet by signing the
@@ -408,9 +408,9 @@ function OnrampContent() {
           Connect your Freighter wallet to deposit.
         </div>
       )}
-      {isConnected && network !== 'PUBLIC' && (
+      {isConnected && network !== APP_FREIGHTER_NETWORK && (
         <div className="border-status-unknown/40 bg-bg-sunken text-status-unknown rounded-xl border px-4 py-3 text-sm">
-          Switch Freighter to the public network to deposit.
+          {walletNetworkError(network)} to deposit.
         </div>
       )}
 

@@ -149,7 +149,12 @@ for mainnet). To point at the Stellar testnet, set:
 ```bash
 NEXT_PUBLIC_STELLAR_NETWORK=testnet
 NEXT_PUBLIC_HORIZON_URL=https://horizon-testnet.stellar.org
+NEXT_PUBLIC_USDC_ISSUER=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
+NEXT_PUBLIC_STELLAR_EXPERT_URL=https://stellar.expert/explorer/testnet
 ```
+
+A testnet build offers only the Stellar test anchor (USDC to USD, 1 to 10 USDC) and signs
+only for testnet. Set Freighter to Testnet to use it.
 
 ### Server-side / production
 

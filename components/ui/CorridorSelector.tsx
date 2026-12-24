@@ -1,5 +1,5 @@
 'use client';
-import { VISIBLE_CORRIDORS } from '@/constants/anchors';
+import { APP_CORRIDORS } from '@/constants/app-anchors';
 import { getAnchorsByCorridorId } from '@/lib/stellar/anchors';
 
 const COUNTRY_FLAGS: Record<string, string> = {
@@ -18,9 +18,7 @@ const COUNTRY_FLAGS: Record<string, string> = {
 
 // Only show corridors that are visible to the app and still served by at least
 // one healthy, transfer-capable anchor.
-const SELECTABLE_CORRIDORS = VISIBLE_CORRIDORS.filter(
-  (c) => getAnchorsByCorridorId(c.id).length > 0
-);
+const SELECTABLE_CORRIDORS = APP_CORRIDORS.filter((c) => getAnchorsByCorridorId(c.id).length > 0);
 
 interface CorridorSelectorProps {
   value: string;

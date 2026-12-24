@@ -565,14 +565,14 @@ exports[`HomePage > matches snapshot 1`] = `
                     Best
                   </span>
                   <span
-                    aria-label="Firm quote expires in 60 seconds"
+                    aria-label="Firm quote expires in 1m 00s"
                     aria-live="polite"
                     class="rounded-full bg-accent-subtle px-2 py-0.5 text-xs font-medium text-status-up"
                     role="timer"
                   >
                     Firm · 
-                    60
-                    s left
+                    1m 00s
+                     left
                   </span>
                 </div>
               </td>

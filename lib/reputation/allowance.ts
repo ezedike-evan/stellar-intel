@@ -1,4 +1,6 @@
-import { ANCHORS } from '@/constants/anchors';
+import { APP_ANCHORS } from '@/constants/app-anchors';
+import { anchorNetwork } from '@/constants/testnet-anchors';
+import { getAnchorStatus } from '@/lib/oracle/read';
 import { getAnchorHealth, isValidCorridorId } from '@/lib/stellar/anchors';
 import { resolveCorridorRates } from '@/lib/api/rates-resolver';
 import { tryGetReputationStore, type ReputationStore } from '@/lib/reputation/store';
@@ -51,6 +53,7 @@ export interface AllowanceDeps {
   now?: () => number;
   getLedgerEntry?: typeof getAnchorHealth;
   store?: Pick<ReputationStore, 'queryProbeSamples'> | null;
+  readOnChainStatus?: typeof getAnchorStatus;
   resolveRates?: (corridorId: string, amount: string) => Promise<RateComparison>;
 }
 
@@ -144,7 +147,7 @@ export async function loadAllowanceRecord(
   options: { corridorId?: string } = {},
   deps: AllowanceDeps = {}
 ): Promise<AllowanceRecord | null> {
-  const anchor = ANCHORS.find((a) => a.id === anchorId);
+  const anchor = APP_ANCHORS.find((a) => a.id === anchorId);
   if (!anchor) return null;
 
   const getLedgerEntry = deps.getLedgerEntry ?? getAnchorHealth;
@@ -162,6 +165,20 @@ export async function loadAllowanceRecord(
   }
 
   let checkedAt: string | null = ledger?.lastCheckedAt ?? null;
+
+  // The nightly ledger covers mainnet only. A testnet anchor's health is read from the
+  // on-chain record. Unreadable leaves it unknown and unchecked, which stops a payment.
+  if (!ledger && anchorNetwork(anchor) === 'testnet') {
+    try {
+      const onChain = await (deps.readOnChainStatus ?? getAnchorStatus)(anchor.id);
+      if (onChain) {
+        status = onChain.status;
+        checkedAt = onChain.checkedAt;
+      }
+    } catch {
+      // Left unknown.
+    }
+  }
 
   const store = deps.store !== undefined ? deps.store : tryGetReputationStore();
   if (store) {
@@ -255,7 +272,7 @@ export async function evaluateCorridorAllowance(
 
   // The registry rather than getAnchorsByCorridorId: a degraded anchor has to
   // appear as failing, with its reason.
-  const anchors = ANCHORS.filter((a) => a.corridors.includes(corridor));
+  const anchors = APP_ANCHORS.filter((a) => a.corridors.includes(corridor));
   const now = (deps.now ?? Date.now)();
   const verdicts = await Promise.all(
     anchors.map(async (a) =>

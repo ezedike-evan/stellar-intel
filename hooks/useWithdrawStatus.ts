@@ -134,10 +134,18 @@ export function useWithdrawStatus(
     };
   }, [transferServer, transactionId, jwt]);
 
-  const fetcher = useCallback(
-    (swrKey: [string, string, string]) => fetchTransaction(swrKey, abortRef.current?.signal),
-    []
-  );
+  const fetcher = useCallback(async (swrKey: [string, string, string]) => {
+    const signal = abortRef.current?.signal;
+    try {
+      return await fetchTransaction(swrKey, signal);
+    } catch (err) {
+      // SWR starts a request before the effect above swaps the controller, so the first
+      // one can be cancelled by us. Ask again; it is not something to show the user.
+      const current = abortRef.current?.signal;
+      if (signal?.aborted && current) return fetchTransaction(swrKey, current);
+      throw err;
+    }
+  }, []);
 
   const { data, error, isLoading } = useSWR<Sep24Transaction, Error>(key, fetcher, {
     refreshInterval: pollIntervalMs,

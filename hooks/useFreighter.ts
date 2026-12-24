@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { walletNetworkError } from '@/lib/stellar/app-network';
 import type { FreighterState } from '@/types';
 
 const STORAGE_KEY = 'freighter_connected';
@@ -56,7 +57,7 @@ export function useFreighter() {
         if (cancelled || !mountedRef.current) return;
 
         const networkName = netResult.network ?? null;
-        const networkError = networkName !== 'PUBLIC' ? 'Please switch Freighter to Mainnet' : null;
+        const networkError = walletNetworkError(networkName);
         const addr = addrResult as { address?: string; publicKey?: string };
         const pk = addr.address ?? addr.publicKey ?? null;
 
@@ -86,8 +87,7 @@ export function useFreighter() {
           if (cancelled || !mountedRef.current) return;
           const pk = result.address ?? null;
           const networkName = result.network ?? null;
-          const networkError =
-            pk && networkName !== 'PUBLIC' ? 'Please switch Freighter to Mainnet' : null;
+          const networkError = pk ? walletNetworkError(networkName) : null;
 
           setState((s) => {
             if (s.publicKey === pk && s.network === networkName && s.error === networkError)
@@ -130,7 +130,7 @@ export function useFreighter() {
       if (!mountedRef.current) return;
 
       const networkName = netResult.network ?? null;
-      const networkError = networkName !== 'PUBLIC' ? 'Please switch Freighter to Mainnet' : null;
+      const networkError = walletNetworkError(networkName);
       const addr = addrResult as { address?: string; publicKey?: string };
 
       try {

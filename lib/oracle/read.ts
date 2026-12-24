@@ -249,6 +249,35 @@ export async function getCorridorAggregateV2(
   }
 }
 
+// ── Anchor status ──────────────────────────────────────────────────────
+
+const ANCHOR_STATUSES = ['ok', 'degraded', 'down'] as const;
+
+export interface OnChainAnchorStatus {
+  status: (typeof ANCHOR_STATUSES)[number];
+  /** When the probe behind the status ran. */
+  checkedAt: string;
+}
+
+/**
+ * `get_status(anchor_id)`, or null when the anchor was never published. A status this
+ * code does not know throws rather than being read as healthy.
+ */
+export async function getAnchorStatus(
+  anchorId: string,
+  config: OracleReadConfig = {}
+): Promise<OnChainAnchorStatus | null> {
+  const view = (await simulateRead(
+    'get_status',
+    [nativeToScVal(anchorId, { type: 'string' })],
+    config
+  )) as { status: number; checked_at_ms: bigint } | null | undefined;
+  if (!view) return null;
+  const status = ANCHOR_STATUSES[view.status];
+  if (!status) throw new Error(`Unknown on-chain anchor status ${view.status}`);
+  return { status, checkedAt: new Date(Number(view.checked_at_ms)).toISOString() };
+}
+
 // ── Volume + savings oracle (issue #826) ────────────────────────────────
 
 export interface VolumeSavings {
