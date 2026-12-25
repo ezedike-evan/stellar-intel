@@ -22,5 +22,8 @@ export const APP_CORRIDORS: Corridor[] = IS_TESTNET_APP
   ? CORRIDORS.filter((c) => Object.values(TESTNET_LANES).some((ids) => ids.includes(c.id)))
   : VISIBLE_CORRIDORS;
 
-/** The corridor a page opens on when the link names none. */
-export const DEFAULT_CORRIDOR_ID = IS_TESTNET_APP ? (APP_CORRIDORS[0]?.id ?? '') : 'usdc-ngn';
+/**
+ * The corridor a page opens on when the link names none. It must be one of
+ * APP_CORRIDORS, or the picker and the table show different corridors.
+ */
+export const DEFAULT_CORRIDOR_ID = IS_TESTNET_APP ? (APP_CORRIDORS[0]?.id ?? '') : 'usdc-brl';

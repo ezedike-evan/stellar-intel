@@ -48,7 +48,8 @@ describe('mainnet build', () => {
     expect(net.walletNetworkError('TESTNET')).toBe('Please switch Freighter to Mainnet');
     expect(app.APP_ANCHORS).toBe(ANCHORS);
     expect(app.APP_CORRIDORS).toBe(VISIBLE_CORRIDORS);
-    expect(app.DEFAULT_CORRIDOR_ID).toBe('usdc-ngn');
+    expect(app.DEFAULT_CORRIDOR_ID).toBe('usdc-brl');
+    expect(app.APP_CORRIDORS.map((c) => c.id)).toContain(app.DEFAULT_CORRIDOR_ID);
   });
 
   it('still blocks a price far from the market', async () => {

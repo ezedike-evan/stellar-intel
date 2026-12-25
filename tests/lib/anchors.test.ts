@@ -31,13 +31,16 @@ describe('ANCHORS', () => {
     expect(ids.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('MoneyGram covers all five primary corridors', () => {
+  it('MoneyGram serves nothing, and its five corridors are recorded as retired', () => {
     const mg = ANCHORS.find((a) => a.id === 'moneygram')!;
-    expect(mg.corridors).toContain('usdc-ngn');
-    expect(mg.corridors).toContain('usdc-kes');
-    expect(mg.corridors).toContain('usdc-ghs');
-    expect(mg.corridors).toContain('usdc-mxn');
-    expect(mg.corridors).toContain('usdc-brl');
+    expect(mg.corridors).toEqual([]);
+    expect(mg.retiredCorridors).toEqual([
+      'usdc-ngn',
+      'usdc-kes',
+      'usdc-ghs',
+      'usdc-mxn',
+      'usdc-brl',
+    ]);
   });
 });
 
@@ -89,11 +92,10 @@ describe('getAnchorsByCorridorId', () => {
     expect(ids).toEqual(['cowrie']);
   });
 
-  it('returns MoneyGram but not Cowrie or NGNC for usdc-ngn', () => {
-    const ids = getAnchorsByCorridorId('usdc-ngn').map((a) => a.id);
-    expect(ids).toContain('moneygram');
-    expect(ids).not.toContain('cowrie');
-    expect(ids).not.toContain('ngnc');
+  it('returns the anchors that serve usdc-brl, without MoneyGram', () => {
+    const ids = getAnchorsByCorridorId('usdc-brl').map((a) => a.id);
+    expect(ids).toEqual(expect.arrayContaining(['latamex', 'zeam', 'aps']));
+    expect(ids).not.toContain('moneygram');
   });
 
   it('returns NGNC for ngnc-ngn', () => {
@@ -102,17 +104,12 @@ describe('getAnchorsByCorridorId', () => {
     expect(ids).toEqual(['ngnc']);
   });
 
-  it('returns MoneyGram for usdc-kes', () => {
-    const anchors = getAnchorsByCorridorId('usdc-kes');
-    const ids = anchors.map((a) => a.id);
-    expect(ids).toEqual(['moneygram']);
-  });
-
-  it('returns only MoneyGram for usdc-mxn', () => {
-    const anchors = getAnchorsByCorridorId('usdc-mxn');
-    expect(anchors).toHaveLength(1);
-    expect(anchors[0]?.id).toBe('moneygram');
-  });
+  it.each(['usdc-ngn', 'usdc-kes', 'usdc-ghs', 'usdc-mxn'])(
+    'returns no anchor for %s: MoneyGram is switched off (2026-12-25)',
+    (corridorId) => {
+      expect(getAnchorsByCorridorId(corridorId)).toEqual([]);
+    }
+  );
 
   it('returns no anchor for ars-ars or pen-pen: Anclap is switched off (2026-12-01)', () => {
     expect(getAnchorsByCorridorId('ars-ars')).toEqual([]);
@@ -126,24 +123,22 @@ describe('getAnchorsByCorridorId', () => {
 
 describe('getDepositCapableAnchors', () => {
   it('excludes an anchor with depositEnabled: false while getAnchorsByCorridorId includes it', () => {
-    const moneygram = getAnchorById('moneygram');
-    const original = moneygram.depositEnabled;
-    moneygram.depositEnabled = false;
+    const latamex = getAnchorById('latamex');
+    const original = latamex.depositEnabled;
+    latamex.depositEnabled = false;
     try {
-      expect(getAnchorsByCorridorId('usdc-mxn').map((a) => a.id)).toContain('moneygram');
-      expect(getDepositCapableAnchors('usdc-mxn')).toEqual([]);
+      expect(getAnchorsByCorridorId('arst-ars').map((a) => a.id)).toContain('latamex');
+      expect(getDepositCapableAnchors('arst-ars')).toEqual([]);
     } finally {
-      if (original === undefined) delete moneygram.depositEnabled;
-      else moneygram.depositEnabled = original;
+      if (original === undefined) delete latamex.depositEnabled;
+      else latamex.depositEnabled = original;
     }
   });
 
-  it('returns deposit-capable anchors for usdc-ngn', () => {
-    const depositCapable = getDepositCapableAnchors('usdc-ngn');
-    const ids = depositCapable.map((a) => a.id);
-    expect(ids).toContain('moneygram');
-    expect(ids).not.toContain('cowrie'); // cowrie now serves ngnt-ngn (#1274)
-    expect(ids).not.toContain('ngnc'); // ngnc now serves ngnc-ngn, not usdc-ngn (#1275)
+  it('returns deposit-capable anchors for usdc-brl', () => {
+    const ids = getDepositCapableAnchors('usdc-brl').map((a) => a.id);
+    expect(ids).toContain('zeam');
+    expect(ids).not.toContain('moneygram');
   });
 
   it('returns an empty array for an unknown corridor', () => {
@@ -256,18 +251,18 @@ describe('getTrackedAnchors', () => {
 });
 
 describe('getAnchorsByCorridorId excludes non-routable anchors', () => {
-  it('returns only transfer-capable anchors for usdc-ngn', () => {
-    const results = getAnchorsByCorridorId('usdc-ngn');
+  it('returns only transfer-capable anchors for usdc-brl', () => {
+    const results = getAnchorsByCorridorId('usdc-brl');
+    expect(results.length).toBeGreaterThan(0);
     for (const anchor of results) {
       expect(transferCapable(anchor)).toBe(true);
     }
   });
 
-  it('does not include anchors lacking transfer SEPs', () => {
-    const results = getAnchorsByCorridorId('usdc-ngn');
-    const ids = results.map((a) => a.id);
-    expect(ids).toContain('moneygram');
-    expect(ids).not.toContain('cowrie');
+  it('does not include an anchor that serves the corridor over SEP-31 only', () => {
+    const cowrie = getAnchorById('cowrie');
+    expect(cowrie.sep31Corridors).toContain('usdc-ngn');
+    expect(getAnchorsByCorridorId('usdc-ngn')).toEqual([]);
   });
 
   it('excludes a SEP-31-only anchor even if its corridors field names the corridor', () => {

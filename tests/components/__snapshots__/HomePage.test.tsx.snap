@@ -73,10 +73,13 @@ exports[`HomePage > matches snapshot 1`] = `
           class="border-border text-fg-muted flex items-center justify-between border-b px-4 py-3 font-mono text-xs tracking-wide"
         >
           <span>
-            usdc → ngn
+            usdc
+             → 
+            brl
           </span>
           <span>
-            100.00 USDC
+            100.00 
+            USDC
           </span>
         </div>
         <div
@@ -93,7 +96,7 @@ exports[`HomePage > matches snapshot 1`] = `
             <p
               class="text-accent mt-2 font-mono text-4xl font-medium tracking-tight tabular-nums"
             >
-              NGN 158,000.00
+              R$158,000.00
             </p>
             <dl
               class="border-border mt-5 space-y-2 border-t pt-4 font-mono text-xs"
@@ -123,7 +126,7 @@ exports[`HomePage > matches snapshot 1`] = `
                 <dd
                   class="text-secondary-text tabular-nums"
                 >
-                  1 USDC = 1,600 NGN
+                  1 USDC = 1,600 BRL
                 </dd>
               </div>
             </dl>

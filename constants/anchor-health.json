@@ -7,7 +7,8 @@
       "degraded": true,
       "lastCheckedAt": "2026-12-25T11:32:08.884Z",
       "lastStatus": "fail",
-      "lastError": "stellar.toml is a web page (HTML)"
+      "lastError": "stellar.toml is a web page (HTML)",
+      "switchedOff": true
     },
     "cowrie": {
       "consecutiveFailures": 13,

@@ -4,6 +4,7 @@
  * Runs in the Node environment (not jsdom): Keypair.random() relies on Node's
  * crypto for secure entropy, which jsdom does not provide.
  */
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   Account,

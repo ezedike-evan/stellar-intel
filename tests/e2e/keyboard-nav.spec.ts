@@ -111,14 +111,14 @@ test.describe('[#104] keyboard-only navigation', () => {
 
   // ── Amount suggestion chips ─────────────────────────────────────────────────
 
-  test('$50 chip is Tab-reachable and activatable with Enter', async ({ page }) => {
-    const chip = page.getByRole('button', { name: '$50' });
+  test('$250 chip is Tab-reachable and activatable with Enter', async ({ page }) => {
+    const chip = page.getByRole('button', { name: '$250' });
     await chip.focus();
 
     await expect(chip).toBeFocused();
     await page.keyboard.press('Enter');
 
-    await expect(page.getByLabel('Amount (USDC)')).toHaveValue('50');
+    await expect(page.getByLabel('Amount (USDC)')).toHaveValue('250');
   });
 
   test('$100 chip updates amount without mouse', async ({ page }) => {

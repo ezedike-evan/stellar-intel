@@ -32,8 +32,9 @@ function mockScoringInputs(metrics: Record<string, unknown>, missing: string[] =
   }));
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetModules();
+  await import('@/tests/fixtures/moneygram-served');
   vi.stubEnv('ANCHOR_PAYMENT_ACCOUNTS', BOTH_ANCHORS);
 });
 

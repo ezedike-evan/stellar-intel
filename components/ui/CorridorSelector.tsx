@@ -29,7 +29,6 @@ interface CorridorSelectorProps {
 
 /**
  * Dropdown for selecting an off-ramp corridor.
- * Defaults to usdc-ngn (Nigeria) as the first option.
  * Excludes corridors served only by issuer-only anchors.
  */
 export function CorridorSelector({ value, onChange, assetCode }: CorridorSelectorProps) {

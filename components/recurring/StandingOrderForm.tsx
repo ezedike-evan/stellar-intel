@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from 'react';
 import { ANCHORS } from '@/constants/anchors';
+import { DEFAULT_CORRIDOR_ID } from '@/constants/app-anchors';
 import { AmountInput } from '@/components/ui/AmountInput';
 import { Button } from '@/components/ui/Button';
 import { CorridorSelector } from '@/components/ui/CorridorSelector';
@@ -23,8 +24,6 @@ import {
   STANDING_AUTHORIZATION_PERIODS,
   type StandingAuthorizationPeriod,
 } from '@/types/recurring';
-
-const DEFAULT_CORRIDOR_ID = 'usdc-ngn';
 
 const PERIOD_LABELS: Record<StandingAuthorizationPeriod, string> = {
   daily: 'Daily',

@@ -43,7 +43,9 @@ describe('SEP-38 capability capture (#720)', () => {
   });
 
   it('records that USDC→NGN has no firm-quote anchor', () => {
-    const ngnAnchors = ANCHORS.filter((a) => a.corridors.includes('usdc-ngn')).map((a) => a.id);
+    const ngnAnchors = ANCHORS.filter((a) =>
+      [...a.corridors, ...(a.retiredCorridors ?? [])].includes('usdc-ngn')
+    ).map((a) => a.id);
     expect(ngnAnchors.length).toBeGreaterThan(0);
 
     // The finding: all three NGN anchors are reachable and serve transfer

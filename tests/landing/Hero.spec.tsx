@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 
 vi.mock('next/link', () => ({
@@ -7,30 +7,34 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-vi.mock('@/hooks/useAnchorRates', () => ({
-  useAnchorRates: () => ({
-    rates: {
-      bestRateId: 'cowrie',
-      rates: [
-        {
-          anchorId: 'cowrie',
-          anchorName: 'Cowrie Exchange',
-          exchangeRate: 1580,
-          totalReceived: 154840,
-          source: 'sep24-fee',
-        },
-        {
-          anchorId: 'moneygram',
-          anchorName: 'MoneyGram',
-          exchangeRate: 1560,
-          totalReceived: 153200,
-          source: 'sep24-fee',
-        },
-      ],
+const live = {
+  bestRateId: 'latamex',
+  rates: [
+    {
+      anchorId: 'latamex',
+      anchorName: 'Latamex',
+      exchangeRate: 5.6,
+      totalReceived: 548.8,
+      source: 'sep6-fee',
     },
-    isLoading: false,
-  }),
+    {
+      anchorId: 'zeam',
+      anchorName: 'Zeam Money',
+      exchangeRate: 5.5,
+      totalReceived: 539,
+      source: 'sep24-fee',
+    },
+  ],
+};
+let rates: unknown = live;
+
+vi.mock('@/hooks/useAnchorRates', () => ({
+  useAnchorRates: () => ({ rates, isLoading: false }),
 }));
+
+afterEach(() => {
+  rates = live;
+});
 
 import { Hero } from '@/components/landing/Hero';
 
@@ -38,6 +42,26 @@ describe('Hero', () => {
   it('matches the visual snapshot with live rate + leaderboard data', () => {
     const { container } = render(<Hero />);
     expect(container.firstChild).toMatchSnapshot();
+  });
+
+  it('never shows a refused quote as the best value', () => {
+    // Zeam on usdc-brl, 2026-12-25: its quote contradicts itself, so nothing is ranked.
+    rates = {
+      bestRateId: '',
+      rates: [
+        {
+          anchorId: 'zeam',
+          anchorName: 'Zeam Money',
+          exchangeRate: 5.56,
+          totalReceived: 556.4,
+          source: 'sep24-fee',
+          quoteRejected: "The anchor's SEP-38 quote contradicts itself",
+        },
+      ],
+    };
+    const { container } = render(<Hero />);
+    expect(container.textContent).not.toContain('556');
+    expect(container.textContent).toContain('No anchor gives a price we can stand behind');
   });
 });
 

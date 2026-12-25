@@ -1,3 +1,4 @@
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { TransactionBuilder } from '@stellar/stellar-sdk';

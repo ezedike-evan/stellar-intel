@@ -1,3 +1,4 @@
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Anchor, Corridor, Sep1TomlData } from '@/types';
 import { USDC_ASSET } from '@/constants/anchors';

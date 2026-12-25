@@ -380,7 +380,7 @@ describe('what people are told', () => {
 
   it('renders no notice for an anchor with nothing retired', () => {
     const { container } = render(
-      <RetiredWithdrawalNotice anchor={ANCHORS.find((a) => a.id === 'moneygram')!} />
+      <RetiredWithdrawalNotice anchor={ANCHORS.find((a) => a.id === 'zeam')!} />
     );
     expect(container.innerHTML).toBe('');
   });

@@ -1,3 +1,4 @@
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/lib/stellar/anchors', async () => {

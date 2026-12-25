@@ -8,6 +8,7 @@
  * All network I/O is mocked.
  */
 
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Anchor, Sep1TomlData } from '@/types';
 

@@ -7,6 +7,7 @@
  * the suite performs no network I/O.
  */
 
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Anchor, Corridor, Sep1TomlData } from '@/types';
 import { SepError } from '@/lib/stellar/errors';

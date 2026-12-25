@@ -10,6 +10,7 @@
  * Everything is mocked; the suite performs no network I/O.
  */
 
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Anchor, Sep1TomlData } from '@/types';
 
