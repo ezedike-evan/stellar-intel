@@ -15,7 +15,8 @@ exports[`Hero > matches the visual snapshot with live rate + leaderboard data 1`
         aria-hidden="true"
         class="bg-control-border inline-block h-px w-6"
       />
-      probed every 5 minutes · 4 signals
+      probed on a schedule
+       · 4 signals
     </p>
     <h1
       class="type-display"
@@ -36,8 +37,8 @@ exports[`Hero > matches the visual snapshot with live rate + leaderboard data 1`
       class="text-secondary-text measure mt-6 text-base sm:text-lg"
     >
       A directory records what an anchor declares about itself, and stays correct until that anchor's deployment changes without the listing changing with it. This is the other half: 
-      eleven
-       registered off-ramp anchors, probed on a clock, with the scoring method published and small samples labelled as small.
+      twelve
+       registered off-ramp anchors, probed on a recurring schedule, with the scoring method published and small samples labelled as small.
     </p>
     <div
       class="mt-10 flex flex-wrap items-center gap-3"
@@ -64,10 +65,13 @@ exports[`Hero > matches the visual snapshot with live rate + leaderboard data 1`
         class="border-border text-fg-muted flex items-center justify-between border-b px-4 py-3 font-mono text-xs tracking-wide"
       >
         <span>
-          usdc → ngn
+          usdc
+           → 
+          brl
         </span>
         <span>
-          100.00 USDC
+          100.00 
+          USDC
         </span>
       </div>
       <div
@@ -84,7 +88,7 @@ exports[`Hero > matches the visual snapshot with live rate + leaderboard data 1`
           <p
             class="text-accent mt-2 font-mono text-4xl font-medium tracking-tight tabular-nums"
           >
-            NGN 154,840.00
+            R$548.80
           </p>
           <dl
             class="border-border mt-5 space-y-2 border-t pt-4 font-mono text-xs"
@@ -100,7 +104,7 @@ exports[`Hero > matches the visual snapshot with live rate + leaderboard data 1`
               <dd
                 class="text-secondary-text"
               >
-                Cowrie Exchange
+                Latamex
               </dd>
             </div>
             <div
@@ -114,7 +118,7 @@ exports[`Hero > matches the visual snapshot with live rate + leaderboard data 1`
               <dd
                 class="text-secondary-text tabular-nums"
               >
-                1 USDC = 1,580 NGN
+                1 USDC = 5.6 BRL
               </dd>
             </div>
           </dl>

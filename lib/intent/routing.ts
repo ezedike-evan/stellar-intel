@@ -66,7 +66,8 @@ export async function selectAnchor(
     const { comparison } = await resolveCorridorRates(corridorId, amount);
     ratesByAnchor = Object.fromEntries(
       comparison.rates
-        .filter((r) => r.totalReceived !== null)
+        // An off-market or refused quote is probably a pricing error; it earns no rate score.
+        .filter((r) => r.totalReceived !== null && r.offMarket !== true && !r.quoteRejected)
         .map((r) => [r.anchorId, r.totalReceived as number])
     );
   } catch (err) {

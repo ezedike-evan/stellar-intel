@@ -71,8 +71,9 @@ describe('oracle deployment address (#723)', () => {
 });
 
 describe('the demo surface renders the on-chain read (#723)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
+    await import('@/tests/fixtures/moneygram-served');
   });
 
   it('puts get_score_for_corridor output in the leaderboard payload', async () => {

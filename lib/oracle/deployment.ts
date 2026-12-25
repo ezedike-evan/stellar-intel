@@ -77,3 +77,60 @@ export function resolveOracleContractId(
   }
   return contractId;
 }
+
+export const ORACLE_RPC_URLS: Record<OracleNetwork, string> = {
+  mainnet: 'https://mainnet.sorobanrpc.com',
+  testnet: 'https://soroban-testnet.stellar.org',
+};
+
+export const ORACLE_PASSPHRASES: Record<OracleNetwork, string> = {
+  mainnet: 'Public Global Stellar Network ; September 2015',
+  testnet: 'Test SDF Network ; September 2015',
+};
+
+export const ORACLE_EXPLORER_BASE: Record<OracleNetwork, string> = {
+  mainnet: 'https://stellar.expert/explorer/public',
+  testnet: 'https://stellar.expert/explorer/testnet',
+};
+
+/**
+ * Network the health record contract lives on. Independent of the site's
+ * network: testnet until a mainnet record is deployed. `NEXT_PUBLIC_` so client
+ * components can link to the right explorer; it is not a secret. The default
+ * reads the variable by name so Next.js can inline it in the browser bundle.
+ */
+export function recordNetwork(
+  env: Record<string, string | undefined> = {
+    NEXT_PUBLIC_ORACLE_RECORD_NETWORK: process.env.NEXT_PUBLIC_ORACLE_RECORD_NETWORK,
+  }
+): OracleNetwork {
+  return env.NEXT_PUBLIC_ORACLE_RECORD_NETWORK === 'mainnet' ? 'mainnet' : 'testnet';
+}
+
+export interface RecordTarget {
+  network: OracleNetwork;
+  contractId: string;
+  rpcUrl: string;
+  networkPassphrase: string;
+  explorerBaseUrl: string;
+}
+
+/** Everything needed to read the record and link to it, from one network name. */
+export function resolveRecordTarget(env?: Record<string, string | undefined>): RecordTarget {
+  const network = recordNetwork(env);
+  return {
+    network,
+    contractId: resolveOracleContractId(undefined, network),
+    rpcUrl: ORACLE_RPC_URLS[network],
+    networkPassphrase: ORACLE_PASSPHRASES[network],
+    explorerBaseUrl: ORACLE_EXPLORER_BASE[network],
+  };
+}
+
+/** Explorer link for a transaction that wrote to the record. */
+export function recordExplorerTxUrl(
+  txHash: string,
+  env?: Record<string, string | undefined>
+): string {
+  return `${ORACLE_EXPLORER_BASE[recordNetwork(env)]}/tx/${txHash}`;
+}

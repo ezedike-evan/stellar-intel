@@ -9,17 +9,27 @@ import { acceptTerms, hasAcceptedTerms } from '@/lib/consent';
 import { Button } from '@/components/ui/Button';
 import { ONRAMP_FUNNEL_EVENTS, amountBucket, trackFunnelEvent } from '@/lib/analytics';
 import { ConsentModal } from '@/components/offramp/ConsentModal';
-import { KycIframe } from '@/components/offramp/KycIframe';
+import { AnchorWindow } from '@/components/offramp/AnchorWindow';
+import { PaymentCheckNotice } from '@/components/offramp/PaymentCheckNotice';
+import { blockedMessage, checkBeforePayment, type PaymentCheckReason } from '@/lib/payment-check';
 import { TrustlinePreflight } from './TrustlinePreflight';
 import type { DepositRate } from '@/types';
 
 // ─── Steps ────────────────────────────────────────────────────────────────────
 
 export type DepositDrawerStep =
-  'idle' | 'preflight' | 'authenticating' | 'initiating' | 'interactive' | 'done' | 'error';
+  | 'idle'
+  | 'checking'
+  | 'preflight'
+  | 'authenticating'
+  | 'initiating'
+  | 'interactive'
+  | 'done'
+  | 'error';
 
 const STEP_LABELS: Record<DepositDrawerStep, string> = {
   idle: 'Ready',
+  checking: 'Checking the anchor’s health…',
   preflight: 'Checking your wallet can receive the asset…',
   authenticating: 'Proving wallet ownership to the anchor…',
   initiating: 'Opening the anchor’s deposit window…',
@@ -29,6 +39,7 @@ const STEP_LABELS: Record<DepositDrawerStep, string> = {
 };
 
 const ORDERED_STEPS: DepositDrawerStep[] = [
+  'checking',
   'preflight',
   'authenticating',
   'initiating',
@@ -95,8 +106,16 @@ export function DepositDrawer({
   const [step, setStep] = useState<DepositDrawerStep>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [errorIsRetryable, setErrorIsRetryable] = useState(true);
-  const [interactive, setInteractive] = useState<{ url: string; origin: string } | null>(null);
+  const [interactive, setInteractive] = useState<{
+    url: string;
+    transferServer: string;
+    transactionId: string;
+    jwt: string;
+  } | null>(null);
   const [showConsent, setShowConsent] = useState(false);
+  // What we could not verify about this anchor, for the user to accept first.
+  const [warnings, setWarnings] = useState<PaymentCheckReason[]>([]);
+  const acceptedWarningsRef = useRef<ReadonlySet<string>>(new Set());
 
   // Settle the awaits inside handleDeposit from component callbacks, without
   // reaching for window globals.
@@ -119,11 +138,13 @@ export function DepositDrawer({
   }, []);
 
   // A fresh drawer for a different anchor starts from the top.
-  const rateKey = rate ? `${rate.anchorId}:${rate.asset}` : null;
+  const rateKey = rate ? `${rate.anchorId}:${rate.corridorId}:${rate.asset}` : null;
   useEffect(() => {
     setStep('idle');
     setErrorMsg(null);
     setInteractive(null);
+    setWarnings([]);
+    acceptedWarningsRef.current = new Set();
   }, [rateKey]);
 
   // Focus trap, Escape and focus restore, as in the off-ramp ExecuteDrawer.
@@ -209,6 +230,28 @@ export function DepositDrawer({
     setInteractive(null);
 
     try {
+      // Before anything else: is this anchor safe to use right now? The fiat is
+      // paid inside the anchor's window, so this is the last point we can stop it.
+      setStep('checking');
+      const check = await checkBeforePayment({
+        anchorId: rate.anchorId,
+        corridorId: rate.corridorId,
+        direction: 'onramp',
+        signal,
+      });
+      if (check.decision === 'block') {
+        setErrorMsg(blockedMessage(check));
+        setErrorIsRetryable(false);
+        setStep('error');
+        return;
+      }
+      if (check.reasons.some((r) => !acceptedWarningsRef.current.has(r.code))) {
+        setWarnings(check.reasons);
+        setStep('idle');
+        return;
+      }
+      setWarnings([]);
+
       // Step 1 — the wallet must exist and hold a trustline, or the payout cannot land.
       setStep('preflight');
       await new Promise<void>((resolve, reject) => {
@@ -238,7 +281,12 @@ export function DepositDrawer({
       );
 
       // Step 4 — the anchor's window, where KYC and the fiat payment happen.
-      setInteractive({ url: session.depositUrl, origin: new URL(session.depositUrl).origin });
+      setInteractive({
+        url: session.depositUrl,
+        transferServer: session.transferServer,
+        transactionId: session.transactionId,
+        jwt: auth.jwt,
+      });
       setStep('interactive');
       trackFunnelEvent(ONRAMP_FUNNEL_EVENTS.onrampDepositStarted, {
         direction: 'onramp',
@@ -284,6 +332,11 @@ export function DepositDrawer({
       kycRejectRef.current = null;
     }
   }
+
+  const handleAcceptWarnings = () => {
+    acceptedWarningsRef.current = new Set(warnings.map((w) => w.code));
+    void handleDeposit();
+  };
 
   const handleConsentAccept = () => {
     acceptTerms(publicKey);
@@ -389,15 +442,18 @@ export function DepositDrawer({
 
           {step === 'interactive' && interactive && (
             <div className="mb-5">
-              <KycIframe
-                url={interactive.url}
-                origin={interactive.origin}
+              <AnchorWindow
+                {...interactive}
+                anchorName={rate?.anchorName ?? 'the anchor'}
+                direction="deposit"
                 onComplete={(transactionId) => kycResolveRef.current?.(transactionId)}
                 onCancel={() => kycRejectRef.current?.(new Error(CANCELLED))}
                 onError={(error) => kycRejectRef.current?.(error)}
               />
             </div>
           )}
+
+          {step === 'idle' && <PaymentCheckNotice reasons={warnings} />}
 
           {step !== 'idle' && step !== 'interactive' && <StepIndicator step={step} />}
 
@@ -412,8 +468,11 @@ export function DepositDrawer({
 
           <div className="mt-5 flex gap-3">
             {step === 'idle' && (
-              <Button className="w-full" onClick={() => void handleDeposit()}>
-                Start deposit
+              <Button
+                className="w-full"
+                onClick={warnings.length > 0 ? handleAcceptWarnings : () => void handleDeposit()}
+              >
+                {warnings.length > 0 ? 'I understand, continue' : 'Start deposit'}
               </Button>
             )}
             {(step === 'preflight' || step === 'interactive') && (
@@ -421,7 +480,7 @@ export function DepositDrawer({
                 Cancel deposit
               </Button>
             )}
-            {(step === 'authenticating' || step === 'initiating') && (
+            {(step === 'checking' || step === 'authenticating' || step === 'initiating') && (
               <Button className="w-full" disabled>
                 {STEP_LABELS[step]}
               </Button>

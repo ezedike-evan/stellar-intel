@@ -1,11 +1,5 @@
-import {
-  TransactionBuilder,
-  Networks,
-  Asset,
-  Operation,
-  Memo,
-  BASE_FEE,
-} from '@stellar/stellar-sdk';
+import { TransactionBuilder, Asset, Operation, Memo, BASE_FEE } from '@stellar/stellar-sdk';
+import { APP_PASSPHRASE } from '@/lib/stellar/app-network';
 import { fetchAccount, horizonServer } from './horizon';
 
 export interface BuildIntentCommitmentParams {
@@ -38,7 +32,7 @@ export async function buildIntentCommitmentTx(
 
   const builder = new TransactionBuilder(account, {
     fee,
-    networkPassphrase: Networks.PUBLIC,
+    networkPassphrase: APP_PASSPHRASE,
     timebounds: { minTime: 0, maxTime: deadline.toString() },
   });
 

@@ -1,6 +1,6 @@
 # Anchor Onboarding
 
-**Last reviewed:** 2026-12-01
+**Last reviewed:** 2026-12-22
 
 Listing on Stellar Intel is **carrot, not stick**: we aggregate your quotes,
 publish your track record to a public reputation oracle, and never custody user
@@ -259,6 +259,47 @@ constraint above. Do not hand-edit `constants/anchor-health.json` or
 `scripts/anchor-survey.snapshot.json`; both are generated, and the next run
 overwrites them.
 
+## Watch-only anchors
+
+A **watch-only anchor** is registered in `constants/anchors.ts` so Stellar Intel probes its `stellar.toml` and health signals on each sweep and records the history on its health record, while **never quoting, routing, or counting the anchor as routable**.
+
+### When to choose watch-only
+
+Choose the watch-only path when an operator publishes a working `stellar.toml` and transfer SEP endpoints, but:
+
+- does not yet serve a corridor supported by the Stellar Intel router, or
+- wants an observable public uptime and TOML-integrity record before enabling live routing.
+
+### Entry shape and flat-entry constraint
+
+A watch-only entry lives in `ANCHORS` in [`constants/anchors.ts`](../constants/anchors.ts) with `corridors: []` and `seps` matching the exact SEP keys advertised in its `stellar.toml`.
+
+The entry is marked `watchOnly: true`. MyKobo's, as registered:
+
+```ts
+{
+  id: 'mykobo',
+  name: 'MyKobo',
+  homeDomain: 'mykobo.co',
+  corridors: [],
+  watchOnly: true,
+  assetCode: 'EURC',
+  assetIssuer: 'GAQRF3UGHBT6JYQZ7YSUYCIYWAF4T2SAA5237Q5LIQYJOHHFAWDXZ7NM',
+  seps: ['sep6', 'sep10', 'sep24', 'sep31'],
+},
+```
+
+Just like routable entries, **keep the entry flat** (no nested object literals anywhere inside the entry) so `scripts/validate-anchors.mjs` and `scripts/check-registry.mjs` do not silently skip the anchor during their `\{[^{}]*\}` scan.
+
+### Which checks apply
+
+- **Applies:** nightly TOML validator (`npm run validate:anchors`), registry guard (`npm run check:registry`), and the uptime / TOML-integrity / issuer-match health probes.
+- **Does not apply:** quote comparison, corridor routing, and deposit/routing checks that require at least one configured corridor.
+
+### Moving from watch-only to routable
+
+To promote a watch-only entry to a routable listing, add its verified corridor IDs to `corridors` (registering any new corridor in `CORRIDORS` first) and satisfy every routable check in [What gets registered](#what-gets-registered).
+
 ## Listed operators (issuer-only and crypto-only)
 
 Not all operators on Stellar operate fiat ramps. Many reputable operators issue tokens or operate crypto-to-crypto rails on Stellar without offering fiat deposit or withdrawal. To provide transparency across the broader Stellar ecosystem without confusing users, these operators are catalogued in the **listed-anchor registry** (`constants/listed-anchors/`) and marked on the matching rows of the Anchor Directory (`/anchors/directory`): a row whose domain belongs to a listed operator carries its `listedAnchorId` and `listedKind`, and `crypto-rails` operators show a "Crypto only" badge. The directory does not read the registry directly, so an operator appears there only when its domain is in the survey results.
@@ -421,6 +462,6 @@ own SEP flow.
 - [ ] Every SEP claimed in `seps` is backed by its toml key, and at least one of `sep6` / `sep24` / `sep31` is claimed.
 - [ ] `serviceDomain` supplied whenever SEP endpoints are not on the home domain.
 - [ ] Registry entry is flat — no nested object literal anywhere in it.
-- [ ] Corridors named by their registry ids, and the fee/rate model documented in the onboarding issue.
+- [ ] Corridors named by their registry ids, and the fee/rate model documented in the onboarding issue (or `corridors: []` for a watch-only listing).
 - [ ] `ANCHOR_QUOTE_SERVER` supplied if you want firm quotes and quote-latency samples (required from v1.1).
 - [ ] Technical contact who can answer toml/SEP-10/KYC questions within a day.

@@ -17,13 +17,18 @@ import { recordPublisherError, recordPublisherRun } from '@/lib/metrics';
 import { getPool } from '@/lib/reputation/pool';
 import { getReputationStore } from '@/lib/reputation/store';
 import { loadProbeCoverageReport } from '@/lib/reputation/probeCoverage';
-import { resolveOracleContractId, TESTNET_ORACLE_CONTRACT_ID } from '@/lib/oracle/deployment';
+import {
+  recordNetwork,
+  resolveOracleContractId,
+  TESTNET_ORACLE_CONTRACT_ID,
+} from '@/lib/oracle/deployment';
 import { deriveAllCorridorRates } from '@/lib/oracle/corridor-rate';
 import { deriveCorridorMetrics } from '@/lib/oracle/corridor-metrics';
 import { mapOutcomeRow } from '@/lib/oracle/outcome-rows';
 import { emitHealthChanges } from '@/lib/webhooks/health-diff';
+import { emitStatusChanges } from '@/lib/webhooks/status-diff';
 import { emitWebhookEvent } from '@/lib/webhooks/emit';
-import { ANCHORS } from '@/constants/anchors';
+import { domainToAnchorIdForNetwork, probeRowsForNetwork } from '@/lib/reputation/network-filter';
 import type { ProbeLedgerRow } from '@/types/reputation';
 
 export const runtime = 'nodejs';
@@ -126,24 +131,15 @@ async function loadCorridorMetrics() {
  * probe runner (D007) may not have run — and the batch will publish outcomes
  * only (empty-data path).
  */
-async function loadProbeSamples(): Promise<readonly ProbeLedgerRow[]> {
+async function loadProbeSamples(network: string): Promise<readonly ProbeLedgerRow[]> {
   try {
     const store = getReputationStore();
-    return await store.queryProbeSamples();
+    const rows = await store.queryProbeSamples();
+    // The testnet record also holds the mainnet anchors (see the map below).
+    return network === 'testnet' ? rows : probeRowsForNetwork(rows, 'mainnet');
   } catch {
     return [];
   }
-}
-
-function buildDomainToAnchorId(): Record<string, string> {
-  const map: Record<string, string> = {};
-  for (const a of ANCHORS) {
-    const domain = (a.serviceDomain ?? a.homeDomain).toLowerCase();
-    map[domain] = a.id;
-    // Also map raw homeDomain for anchors where serviceDomain differs.
-    map[a.homeDomain.toLowerCase()] = a.id;
-  }
-  return map;
 }
 
 async function tick(): Promise<{ result: BatchResult; network: string; oracleContractId: string }> {
@@ -193,8 +189,13 @@ async function tick(): Promise<{ result: BatchResult; network: string; oracleCon
     loadCorridorMetrics,
     probeSignals: {
       ...(windowDays ? { windowDays } : {}),
-      domainToAnchorId: buildDomainToAnchorId(),
-      loadProbeSamples,
+      // The testnet contract currently holds the mainnet anchors' records too,
+      // so a testnet tick carries both (#2500, #2505).
+      domainToAnchorId:
+        network.network === 'testnet'
+          ? { ...domainToAnchorIdForNetwork('mainnet'), ...domainToAnchorIdForNetwork('testnet') }
+          : domainToAnchorIdForNetwork('mainnet'),
+      loadProbeSamples: () => loadProbeSamples(network.network),
     },
   };
 
@@ -214,6 +215,25 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (unavailable) {
       logger.warn({ event: 'publisher_tick_store_unavailable' });
       return unavailable;
+    }
+
+    // The publisher must write to the network the site reads. An unset
+    // STELLAR_NETWORK is left for the tick itself to report.
+    let publisherNetwork: string | null = null;
+    try {
+      publisherNetwork = resolveNetwork().network;
+    } catch {
+      publisherNetwork = null;
+    }
+    const readNetwork = recordNetwork();
+    if (publisherNetwork && publisherNetwork !== readNetwork) {
+      logger.error({ event: 'publisher_tick_network_mismatch', publisherNetwork, readNetwork });
+      return NextResponse.json(
+        {
+          error: `STELLAR_NETWORK is ${publisherNetwork} but NEXT_PUBLIC_ORACLE_RECORD_NETWORK is ${readNetwork}; the publisher must write to the network the site reads.`,
+        },
+        { status: 500 }
+      );
     }
 
     const acquired = await acquireLease(LOCK_KEY, LOCK_TTL_MS);
@@ -248,6 +268,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       // sites, which is why /api/publisher/health always reported "never ran"
       // (#910).
       recordPublisherRun(result.submitted);
+
+      // Tell subscribers about anchors whose record status moved. Like the health
+      // changes above, it can never fail the tick.
+      if (result.probePayload?.signals.length) {
+        try {
+          const count = await emitStatusChanges(result.probePayload.signals, network);
+          if (count > 0) logger.info({ event: 'anchor_status_changes_emitted', count });
+        } catch (err) {
+          logger.warn({
+            event: 'anchor_status_changes_failed',
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
 
       if (
         (!result.gate || result.gate.allowed) &&

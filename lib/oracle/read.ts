@@ -5,10 +5,11 @@
  * funded account — generalizing the pattern proven in
  * packages/publisher/tests/e2e.spec.ts's `countOnChain()` helper.
  *
- * Targets the network named by NEXT_PUBLIC_STELLAR_NETWORK (testnet unless it
- * is `mainnet`): the recorded deployment in .deployments/<network>.json, and
- * that network's Soroban RPC and passphrase. Reads against mainnet throw until a
- * mainnet oracle is recorded (see docs/ORACLE_SPEC.md and docs/MAINNET_LAUNCH.md).
+ * Targets the record's own network, NEXT_PUBLIC_ORACLE_RECORD_NETWORK (testnet
+ * unless it is `mainnet`), whatever network the site itself runs on: the recorded
+ * deployment in .deployments/<network>.json, and that network's Soroban RPC and
+ * passphrase. Reads against mainnet throw until a mainnet oracle is recorded
+ * (see docs/ORACLE_SPEC.md and docs/MAINNET_LAUNCH.md).
  * `SOROBAN_RPC_URL` and `STELLAR_NETWORK_PASSPHRASE` override the defaults.
  */
 import {
@@ -24,7 +25,12 @@ import {
 } from '@stellar/stellar-sdk';
 
 // Sourced from .deployments/testnet.json rather than hardcoded (#723).
-import { currentNetwork, resolveOracleContractId, type OracleNetwork } from './deployment';
+import {
+  currentNetwork,
+  recordNetwork,
+  resolveOracleContractId,
+  type OracleNetwork,
+} from './deployment';
 
 const TESTNET_RPC_URL = 'https://soroban-testnet.stellar.org';
 const MAINNET_RPC_URL = 'https://mainnet.sorobanrpc.com';
@@ -52,9 +58,10 @@ export interface OracleReadConfig {
 }
 
 function resolveConfig(config: OracleReadConfig): Required<OracleReadConfig> {
-  const defaults = resolveReadDefaults();
+  const network = recordNetwork();
+  const defaults = resolveReadDefaults(network);
   return {
-    contractId: resolveOracleContractId(config.contractId),
+    contractId: resolveOracleContractId(config.contractId, network),
     rpcUrl: config.rpcUrl ?? process.env.SOROBAN_RPC_URL ?? defaults.rpcUrl,
     networkPassphrase:
       config.networkPassphrase ??
@@ -240,6 +247,35 @@ export async function getCorridorAggregateV2(
   } catch {
     return getCorridorAggregate(anchorId, corridor, config);
   }
+}
+
+// ── Anchor status ──────────────────────────────────────────────────────
+
+const ANCHOR_STATUSES = ['ok', 'degraded', 'down'] as const;
+
+export interface OnChainAnchorStatus {
+  status: (typeof ANCHOR_STATUSES)[number];
+  /** When the probe behind the status ran. */
+  checkedAt: string;
+}
+
+/**
+ * `get_status(anchor_id)`, or null when the anchor was never published. A status this
+ * code does not know throws rather than being read as healthy.
+ */
+export async function getAnchorStatus(
+  anchorId: string,
+  config: OracleReadConfig = {}
+): Promise<OnChainAnchorStatus | null> {
+  const view = (await simulateRead(
+    'get_status',
+    [nativeToScVal(anchorId, { type: 'string' })],
+    config
+  )) as { status: number; checked_at_ms: bigint } | null | undefined;
+  if (!view) return null;
+  const status = ANCHOR_STATUSES[view.status];
+  if (!status) throw new Error(`Unknown on-chain anchor status ${view.status}`);
+  return { status, checkedAt: new Date(Number(view.checked_at_ms)).toISOString() };
 }
 
 // ── Volume + savings oracle (issue #826) ────────────────────────────────

@@ -569,7 +569,7 @@ sequenceDiagram
   Route->>Store: Insert row into outcome_log (attested = TRUE)
   Route-->>Client: 201 Created { ok: true, intentHash, attested: true }
 
-  loop Every 5 minutes
+  loop On each scheduled tick (see /methodology for the measured cadence)
     Cron->>Pub: Trigger tick
     Pub->>Store: Select reconciled, unpublished outcomes
     Pub->>Pub: Canonicalize outcome batch & sign with publisher key
@@ -726,6 +726,9 @@ and read reputation — with zero held keys.
 | `intel.probe.coverage`    | Reports whether probe history is trustworthy yet: fleetThresholdMet, daysUntilFleetThreshold, and per-anchor continuous days.                     | ✓                   |
 | `intel.leaderboard`       | Returns anchors ranked by composite reputation score (fill rate, settlement speed, slippage).                                                     | ✓                   |
 | `intel.corridors`         | Lists every corridor Stellar Intel currently surfaces, with its id, display name, source asset, destination fiat currency, country, and anchors.  | ✓                   |
+| `intel.anchor.passes`     | Whether an anchor passes the cash-out allowance check now, with reasons.                                                                          | ✓                   |
+| `intel.anchors.passing`   | Which anchors on a corridor pass that check, and why the others do not.                                                                           | ✓                   |
+| `intel.record.contract`   | Where the on-chain health record lives and how to read it.                                                                                        | ✓                   |
 
 ### Agent-safety invariants
 
@@ -945,6 +948,7 @@ the hardening contract (see `lib/api/v1.ts`):
 - **Anchors**
   - [`GET /api/v1/anchor-health/ledger`](#get-apiv1anchor-healthledger)
   - [`GET /api/v1/anchors/census`](#get-apiv1anchorscensus)
+  - [`GET /api/v1/anchors/passing`](#get-apiv1anchorspassing)
   - [`GET /api/v1/anchors/{id}/badge.svg`](#get-apiv1anchorsidbadgesvg)
   - [`GET /api/v1/anchors/{id}/health`](#get-apiv1anchorsidhealth)
   - [`GET /api/v1/anchors/{id}/price-history`](#get-apiv1anchorsidprice-history)
@@ -1198,6 +1202,7 @@ Serves the committed anchor census (constants/anchor-census-rows.json), covering
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `tier` | `query` | `"routable" | "health-only" | "listed"` | No | Restrict the response to one tier. Omit for every row. |
+| `fiat` | `query` | `"fiat" | "crypto-only" | "unknown"` | No | Restrict to anchors by what backs their currencies. Omit for every row. |
 | `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
@@ -1205,7 +1210,31 @@ Serves the committed anchor census (constants/anchor-census-rows.json), covering
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor census, optionally filtered by tier | `application/json` | `AnchorCensusResponse` |
-| `400` | Invalid `tier` or `network` value | `application/json` | `ApiError` |
+| `400` | Invalid `tier`, `fiat` or `network` value | `application/json` | `ApiError` |
+| `429` | Rate limited | `application/json` | `ApiError` |
+
+---
+
+### `GET /api/v1/anchors/passing`
+
+**Summary:** List the anchors on a corridor that pass the allowance check  
+
+Which anchors on a corridor the cash-out allowance would let an agent pay now, best priced first, and why the others are refused. Required scope: quotes:read.
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `corridor` | `query` | `string` | **Yes** | Corridor id, e.g. usdc-brl |
+| `maxStalenessSeconds` | `query` | `integer` | No | - |
+| `maxDeviationBps` | `query` | `integer` | No | - |
+
+#### Responses
+
+| Status | Description | Content-Type | Schema |
+| :--- | :--- | :--- | :--- |
+| `200` | Passing and failing anchors with reasons | `application/json` | `CorridorAllowance` |
+| `400` | Missing or unknown corridor, or a threshold out of range | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 
 ---
@@ -3250,18 +3279,38 @@ Source of truth: [`lib/graphql/typeDefs.ts`](../lib/graphql/typeDefs.ts) (schema
 [`lib/graphql/resolvers.ts`](../lib/graphql/resolvers.ts), and the route
 [`app/api/graphql/route.ts`](../app/api/graphql/route.ts).
 
+## Allowance check
+
+```graphql
+{
+  passing(corridor: "usdc-brl") {
+    passing {
+      anchorId
+    }
+    failing {
+      anchorId
+      reasons {
+        code
+        detail
+      }
+    }
+  }
+}
+```
+
 ## No forked business logic
 
 Every resolver calls the exact same `lib/` functions the REST routes call —
 none of these resources have a second implementation:
 
-| Resource | GraphQL field                   | Shared with REST via                                                                                                     |
-| -------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Anchors  | `Query.anchor`, `Query.anchors` | `lib/stellar/anchors.ts` (`getAnchorById`, `getAnchorsByCorridorId`)                                                     |
-| Health   | `Query.health`                  | `lib/stellar/anchors.ts` (degraded anchors), `lib/metrics.ts` (`getPublisherHealth`, `getMetricsSnapshot`)               |
-| Rates    | `Query.rates`                   | `lib/api/rates-resolver.ts` (`resolveCorridorRates`) — the same cache-aware resolver `GET /api/rates/[corridor]` calls   |
-| SLA      | `Query.anchorSla`               | `lib/reputation/execution-sla.ts` (`buildExecutionSlaReport`) — the same builder `GET /api/reputation/{anchor}/sla` uses |
-| Intents  | `Mutation.submitOfframpIntent`  | `lib/intent/offramp.ts` (`createOfframpIntent`) — the same routing/tx-building logic `POST /api/intent/offramp` calls    |
+| Resource  | GraphQL field                   | Shared with REST via                                                                                                     |
+| --------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Anchors   | `Query.anchor`, `Query.anchors` | `lib/stellar/anchors.ts` (`getAnchorById`, `getAnchorsByCorridorId`)                                                     |
+| Health    | `Query.health`                  | `lib/stellar/anchors.ts` (degraded anchors), `lib/metrics.ts` (`getPublisherHealth`, `getMetricsSnapshot`)               |
+| Rates     | `Query.rates`                   | `lib/api/rates-resolver.ts` (`resolveCorridorRates`) — the same cache-aware resolver `GET /api/rates/[corridor]` calls   |
+| SLA       | `Query.anchorSla`               | `lib/reputation/execution-sla.ts` (`buildExecutionSlaReport`) — the same builder `GET /api/reputation/{anchor}/sla` uses |
+| Intents   | `Mutation.submitOfframpIntent`  | `lib/intent/offramp.ts` (`createOfframpIntent`) — the same routing/tx-building logic `POST /api/intent/offramp` calls    |
+| Allowance | `Query.passing`                 | `lib/reputation/allowance.ts` (`evaluateCorridorAllowance`), the same function `intel.anchors.passing` calls             |
 
 `lib/api/rates-resolver.ts` and `lib/intent/offramp.ts` were factored out
 of the REST routes specifically so both surfaces resolve through one function
@@ -4209,6 +4258,9 @@ The entry points expose the full tool set:
 | `intel.probe.coverage`    | ✓                   | ✓              | ✓                             |
 | `intel.leaderboard`       | ✓                   | ✓              | ✓                             |
 | `intel.corridors`         | ✓                   | ✓              | ✓                             |
+| `intel.record.contract`   | ✓                   | ✓              | ✓                             |
+| `intel.anchor.passes`     | ✓                   | ✓              | ✓                             |
+| `intel.anchors.passing`   | ✓                   | ✓              | ✓                             |
 | `intel.onramp.quote`      | ✓                   | ✓              | ✓                             |
 | `intel.onramp.prepare`    | ✓                   | ✓              | ✓                             |
 
@@ -4284,19 +4336,22 @@ While an API key (`sik_…`) can be passed directly, it is strongly recommended 
 
 Every tool call on the hosted endpoint requires a specific scope. Keys and short-lived tokens are restricted to their granted permissions:
 
-| Tool                      | Scope           | Description                                                           |
-| ------------------------- | --------------- | --------------------------------------------------------------------- |
-| `intel.offramp.quote`     | `quotes:read`   | Read indicative and firm off-ramp quotes across registered anchors    |
-| `intel.offramp.prepare`   | `intents:write` | Build an unsigned off-ramp intent and payment transaction             |
-| `intel.execute`           | `intents:write` | Validate and broadcast a signed transaction (or dry run via `dryRun`) |
-| `intel.probe.coverage`    | `quotes:read`   | Inspect automated quote-probe coverage across anchors                 |
-| `intel.anchor.reputation` | `quotes:read`   | Fetch rolling fill rates, latencies, and scorecards                   |
-| `intel.anchor.sla`        | `quotes:read`   | 30-day settle-time percentiles and SLA breach status for an anchor    |
-| `intel.anchor.health`     | `quotes:read`   | Live health and probe outcomes for an anchor                          |
-| `intel.leaderboard`       | `quotes:read`   | Reputation leaderboard across anchors                                 |
-| `intel.corridors`         | `quotes:read`   | Supported corridors, assets, and active anchors                       |
-| `intel.onramp.quote`      | `quotes:read`   | Indicative quotes and fees for fiat-to-crypto deposits                |
-| `intel.onramp.prepare`    | `intents:write` | Build an unsigned on-ramp deposit intent                              |
+| Tool                      | Scope           | Description                                                            |
+| ------------------------- | --------------- | ---------------------------------------------------------------------- |
+| `intel.offramp.quote`     | `quotes:read`   | Read indicative and firm off-ramp quotes across registered anchors     |
+| `intel.offramp.prepare`   | `intents:write` | Build an unsigned off-ramp intent and payment transaction              |
+| `intel.execute`           | `intents:write` | Validate and broadcast a signed transaction (or dry run via `dryRun`)  |
+| `intel.probe.coverage`    | `quotes:read`   | Inspect automated quote-probe coverage across anchors                  |
+| `intel.anchor.reputation` | `quotes:read`   | Fetch rolling fill rates, latencies, and scorecards                    |
+| `intel.anchor.sla`        | `quotes:read`   | 30-day settle-time percentiles and SLA breach status for an anchor     |
+| `intel.anchor.health`     | `quotes:read`   | Live health and probe outcomes for an anchor                           |
+| `intel.leaderboard`       | `quotes:read`   | Reputation leaderboard across anchors                                  |
+| `intel.corridors`         | `quotes:read`   | Supported corridors, assets, and active anchors                        |
+| `intel.anchor.passes`     | `quotes:read`   | Whether an anchor passes the cash-out allowance check now, and why not |
+| `intel.anchors.passing`   | `quotes:read`   | Which anchors on a corridor pass the allowance check, with reasons     |
+| `intel.record.contract`   | `quotes:read`   | Where the on-chain health record lives and how to read it              |
+| `intel.onramp.quote`      | `quotes:read`   | Indicative quotes and fees for fiat-to-crypto deposits                 |
+| `intel.onramp.prepare`    | `intents:write` | Build an unsigned on-ramp deposit intent                               |
 
 ### Error codes and `_meta` payloads
 
@@ -4717,6 +4772,21 @@ an intent rather than assembling the tool calls itself:
 npm run test -- tests/mcp-offramp.spec.ts tests/mcp-e2e.spec.ts tests/mcp-http-e2e.spec.ts
 ```
 
+## Allowance check
+
+An anchor passes when its record is:
+
+- **clean**: its health status is `ok`;
+- **fresh**: checked within `maxStalenessSeconds` (default 3600);
+- **fairly priced**: its own SEP-38 quote is within `maxDeviationBps` of market
+  (default 500). An estimate we derive from published fees never counts.
+
+Reason codes: `ANCHOR_UNKNOWN`, `ANCHOR_UNHEALTHY`, `RECORD_STALE`,
+`PRICE_REJECTED` (the anchor's quote contradicts itself), `PRICE_OFF_MARKET`,
+`PRICE_UNKNOWN`. The verdict is computed off chain today
+(`source: "offchain"`); `intel.record.contract` says how to read the on-chain
+record.
+
 <!-- source: docs/WEBHOOKS.md -->
 
 # Webhooks
@@ -4727,7 +4797,7 @@ Stellar Intel can push real-time event notifications to your HTTPS endpoint inst
 
 ## Event types
 
-Fourteen kinds can be subscribed to. "Live" kinds have a producer; the others are accepted
+Fifteen kinds can be subscribed to. "Live" kinds have a producer; the others are accepted
 by `POST /api/webhooks/subscriptions` and start arriving once their producer ships.
 
 | Kind                           | Fires when                                                                                                                | Status |
@@ -4746,6 +4816,7 @@ by `POST /api/webhooks/subscriptions` and start arriving once their producer shi
 | `intent.slippage_breach`       | `POST /api/reputation/append` records an outcome below the intent's `minReceive`                                          | Live   |
 | `refund.opened`                | `POST /api/reputation/append` opens a new refund case (refunded, failed after payment, or a slippage breach)              | Live   |
 | `refund.acknowledged`          | `POST /api/refunds/ack` records the signer's acknowledgement of a refund (200)                                            | Live   |
+| `anchor.status_changed`        | An anchor's derived record status differs from the last one notified                                                      | Live   |
 
 Every payload is built field by field. None carries a sender, recipient, public key,
 signature, dispute reason or JWT.
@@ -4810,7 +4881,7 @@ A new outcome row was appended to the reputation log:
 
 ### anchor.health_status_changed
 
-Emitted by the publisher tick (every five minutes) when an anchor's `degraded` flag in
+Emitted by the publisher tick when an anchor's `degraded` flag in
 the nightly health ledger (`constants/anchor-health.json`) differs from the last
 snapshot it notified, so a change arrives within a tick of the deploy that carries
 it. One event per anchor, in anchor-id order:
@@ -4828,6 +4899,25 @@ it. One event per anchor, in anchor-id order:
 `from` and `to` are `healthy` or `degraded`. The first run only records a baseline and
 emits nothing, and without a database there is no baseline to keep, so nothing is
 emitted. `lastCheckedAt` and `lastError` are `null` when the ledger has none.
+
+### anchor.status_changed
+
+The record status (`ok`, `degraded` or `down`) the publisher derives for an
+anchor and writes on chain. `anchor.health_status_changed` is different: it
+follows the nightly stellar.toml check. The first run stores a baseline and
+emits nothing, and a change of network resets it. An anchor with no uptime
+checks has no status to report.
+
+```json
+{
+  "anchorId": "cowrie",
+  "from": "ok",
+  "to": "down",
+  "uptimeBps": 0,
+  "checkedAt": "2026-12-22T00:00:00.000Z",
+  "network": "testnet"
+}
+```
 
 ### intent.rejected
 
@@ -5020,6 +5110,7 @@ reports, so the same fact always has the same key, even when a producer emits it
 | `intent.slippage_breach`       | `intent.slippage_breach:<intentHash>`                                                 |
 | `refund.opened`                | `refund.opened:<caseId>`                                                              |
 | `refund.acknowledged`          | `refund.acknowledged:<caseId>`                                                        |
+| `anchor.status_changed`        | `anchor.status_changed:<network>:<anchorId>:<to>:<checkedAt or none>`                 |
 
 ## Signature verification
 
@@ -5190,7 +5281,7 @@ SECTION: DATA AND METHODOLOGY
 
 # Anchor Reputation
 
-**Last reviewed:** 2026-11-21
+**Last reviewed:** 2026-12-22
 
 Every quote, fill, failure, and settlement latency an anchor produces is recorded
 as an **outcome**. Outcomes aggregate into a public, user-verifiable score. The
@@ -5212,7 +5303,7 @@ through.
 | -------- | -------------------------------------------------------- | ------------------------------------ |
 | Measures | What we observed by probing                              | What happened when someone settled   |
 | Signals  | uptime, quote availability, issuer match, TOML integrity | fill rate, settlement time, slippage |
-| Source   | `probe_samples`, written every five minutes              | `outcome_log`, written on settlement |
+| Source   | `probe_samples`, written on each probe sweep             | `outcome_log`, written on settlement |
 | Needs    | nothing from the anchor or the user                      | real completed transactions          |
 | Method   | `lib/reputation/health.ts`                               | `lib/reputation/composite.ts`        |
 
@@ -5227,7 +5318,8 @@ the leaderboard response carries an explicit
 ## Probe-derived health
 
 Defined in [`lib/reputation/health.ts`](../lib/reputation/health.ts). Every
-registered anchor is probed on a five-minute clock across four signals, each
+registered anchor is probed on each sweep (target every fifteen minutes; the measured
+cadence is shown on this page) across four signals, each
 stored as a `ProbeKind` row in `probe_samples`, keyed by the anchor's probe
 domain (`serviceDomain ?? homeDomain`):
 
@@ -5297,6 +5389,57 @@ Two further rules follow from the renormalisation, and both are deliberate:
 the two surfaces cannot disagree. A streak whose last observation is older than
 yesterday is reported as `0` — an anchor last probed a week ago is not on a
 seven-day run.
+
+## Price check
+
+An anchor's quoted rate is compared with a market reference.
+
+**Reference mid** (`lib/fx/reference-mid.ts`, `referenceMidPrice`):
+
+- USDC is taken as 1 USD and converted with the USD to fiat rate (`source: 'fx'`).
+- A fiat-pegged asset uses the rate from its peg to the fiat (`source: 'fx'`).
+- Any other asset uses the SDEX order book mid against USDC, then USD to fiat
+  (`source: 'sdex+fx'`). A spread wider than `MAX_SPREAD_RATIO` (5%) is refused.
+
+**Two FX sources** (`lib/fx/rates.ts`): open.er-api and currency-api. Either one
+alone is enough. When both answer and differ by more than
+`FX_MAX_SOURCE_DISAGREEMENT` (3%), neither is used and there is no reference.
+Each source is cached for 10 minutes.
+
+**Deviation** (`lib/fx/deviation.ts`): `(quoted - reference) / reference` in
+basis points. Negative means the user receives less than market. For a recorded
+SEP-38 price the quoted rate is `1 / total_price`, fees included. Example: a
+`total_price` of 0.185 USDC per BRL is 5.405 BRL per USDC; against a reference
+of 5.8 that is -681 bps.
+
+**Limits applied:**
+
+- `OFF_MARKET_DEVIATION_BPS` (2000): a quote beyond it is marked off market and
+  not ranked as best.
+- `DEFAULT_ALLOWANCE_THRESHOLDS.maxDeviationBps` (500,
+  `lib/reputation/allowance.ts`): beyond it the allowance check refuses the
+  anchor. Only the anchor's own SEP-38 quote counts: our
+  estimates are built from the reference itself. Without one it refuses with
+  `PRICE_UNKNOWN`, and with `PRICE_REJECTED` when the quote contradicts itself.
+
+**On every probe run** (`probePriceDeviation`, `lib/reputation/probe.ts`): each
+SEP-38 anchor's `/price` for 100 units is compared with the reference mid, per
+corridor, as `buy_amount / sell_amount` (`priceDeviationBps`,
+`lib/reputation/price-sanity.ts`). The signed basis points are stored in the
+`value` of a `price` probe row, and a row beyond `PRICE_DEVIATION_LIMIT_BPS`
+(500, `lib/reputation/thresholds.ts`) is recorded as a mismatch. When there is no
+reference the row has no value and is not held against the anchor. These rows do
+not change any score.
+
+**Inverted quotes** (`detectQuoteInversion`, `lib/reputation/price-sanity.ts`):
+SEP-38 `price` is sell units per buy unit, so the buy amount should be near
+`sell / price`. A quote is inverted when `buy_amount` is within 2% of
+`sell_amount x price` and more than 50% away from `sell / price`. Zeam's capture
+for 100 USDC to BRL (`price` 0.17, `buy_amount` 17, where about 588 was
+expected) is recorded as `quote inverted: ...`, even without a reference rate.
+
+**What this cannot see:** fees charged outside the quote, the difference between
+an indicative and a firm quote, and corridors with no FX source.
 
 ## Composite score
 
@@ -5769,7 +5912,7 @@ Integrators and anchors can subscribe to webhook notifications for refund events
 
 # Reputation Oracle — Soroban Contract Spec
 
-**Last reviewed:** 2026-08-26
+**Last reviewed:** 2026-12-25
 
 The reputation oracle is a Soroban smart contract that stores anchor outcomes
 on-chain so any consumer can read an anchor's track record without Stellar Intel's
@@ -5780,7 +5923,7 @@ Source of truth: [`contracts/reputation/`](../contracts/reputation/)
 
 > **Status.** The contract is implemented and unit-tested
 > (`contracts/reputation/tests/`) and deployed to testnet at
-> `CCZ54NTEOVL2DKWCGJA5XHTHOGRDS7JHFKYWEC6QH2IMZLYNM3FBFKDG` (see
+> `CADWP7R2B7YRDDXPHZUKTETSH3YP2BOMNR5KOWES75JAW3ISKEYINVGP` (see
 > `.deployments/testnet.json`), with `submitToOracle`
 > (`packages/publisher/src/batch.ts`) wired against it. Mainnet deployment,
 > multi-signer admin, and the public read SDK are roadmap gates — see
@@ -5808,6 +5951,53 @@ pub fn submit_outcome(
 Records a single anchor outcome (the on-chain mirror of an off-chain outcome
 tuple — fill, slippage, settle latency). Writes are restricted to authorized
 publishers via the admin gate.
+
+### Probe signals — `src/probe_signals.rs`, `src/lib.rs`
+
+One record per anchor, overwritten on each publish.
+
+| Field                 | Type           | Unit and bounds                                                                                |
+| --------------------- | -------------- | ---------------------------------------------------------------------------------------------- |
+| `uptime_bps`          | `u32`          | Share of probes that reached the anchor, 0 to 10000                                            |
+| `p50_latency_ms`      | `u32`          | Median latency in ms; never above `p95_latency_ms`                                             |
+| `p95_latency_ms`      | `u32`          | 95th percentile latency in ms                                                                  |
+| `drift_flag_count`    | `u32`          | SEP drift flags the anchor currently has                                                       |
+| `updated_at`          | `u64`          | Ledger timestamp of the write, in seconds                                                      |
+| `publisher`           | `Address`      | Who wrote it                                                                                   |
+| `price_deviation_bps` | `Option<i32>`  | Quote against the market mid, -10000 to 10000; negative pays less. `None` is unknown, not fair |
+| `status`              | `AnchorStatus` | `Ok = 0`, `Degraded = 1`, `Down = 2`. Only `Ok` is safe to pay                                 |
+| `checked_at_ms`       | `u64`          | Unix time in ms when the probe ran. Judge freshness with this                                  |
+
+- **Write:** `publish_probe_signals(publisher, anchor_id, uptime_bps, p50_latency_ms, p95_latency_ms, drift_flag_count, price_deviation_bps, status, checked_at_ms)`.
+  Publisher only. `AnchorNotRegistered` for an unknown anchor. `OutOfRange` when
+  `uptime_bps` exceeds 10000, p50 exceeds p95, the deviation is outside its
+  bounds, `status` is `Ok` with zero uptime, or `checked_at_ms` is zero or more
+  than 60 seconds ahead of the ledger. `StaleProbeSignals` when it is older than
+  the stored record's (equal is accepted).
+- **Read:** `get_probe_signals(anchor_id) -> Option<ProbeSignals>` returns the
+  whole record. `get_status(anchor_id) -> Option<AnchorStatusView>` returns
+  `status`, `price_deviation_bps`, `checked_at_ms` and `updated_at` in one read,
+  without extending the TTL. `None` means never published or not yet migrated:
+  treat it as unknown and refuse.
+- `p50_latency_ms == 0 && p95_latency_ms == 0` means the anchor was probed and
+  never answered. That differs from `None`, which means it was never probed.
+- Every write emits `("probe", anchor_id)` with `(publisher, uptime_bps)`. A
+  first record or a changed status also emits `("status", anchor_id)` with
+  `(publisher, previous, current)`, where `previous` is `None` the first time
+  (`src/events.rs`).
+
+### Payment accounts — `src/anchor_accounts.rs`, `src/lib.rs`
+
+Which anchor a payment address belongs to.
+
+- `set_anchor_account(caller, anchor_id, account)`: admin only. The anchor must
+  be registered; `AnchorAccountTaken` if the account maps to another anchor. To
+  rotate, set the new account, then remove the old one.
+- `remove_anchor_account(caller, account)`: admin only; fine if unmapped.
+- `get_anchor_for_account(account) -> Option<String>`: anyone.
+- `bump_anchor_account(account)`: anyone may extend the mapping's TTL.
+- Events: `("acct_set", account)` and `("acct_rm", account)`, each with
+  `(caller, anchor_id)`.
 
 ### Anchor registry — `src/anchors.rs`, `src/lib.rs`
 
@@ -5855,15 +6045,15 @@ It prints the admin, the upgrade admin, the pending admin and the contract
 version, and warns when the two authorities are the same account — one
 compromised key that can both forge data and replace the code.
 
-> **Current testnet state (checked 2026-08-28, #1149, closed; redeploy pending).**
-> `contract_version` is `0` and the upgrade admin is unset: the deployed
-> bytecode is seven weeks old and predates both the constructor-based
-> `__constructor(admin, upgrade_admin)` binding (see "Fresh deploy" below) and
-> the authorization fixes in #907, so **the live testnet contract still has the
-> unauthenticated `set_corridor_metrics` write path**. Re-deploy before
-> treating testnet reads as trustworthy. The anchor registry is also empty, so
-> every score read returns "no data". `scripts/deploy-oracle-testnet.ts` and
-> `scripts/init-oracle-registry.ts` are ready to do this — see "Fresh deploy".
+> **Current testnet state (checked 2026-12-25).** Redeployed on 2026-12-25 from
+> the WASM that CI built (sha256
+> `2b27361e0937a49498d90911a792ead5cfda2e9d139e1160f7b87299425f065f`).
+> `contract_version` is `1`. The admin, the upgrade admin and the publisher are
+> three different accounts. 14 anchors and 22 corridors are registered, and each
+> anchor has a health record. No outcomes are published yet, so every score read
+> returns "no data". The contract it replaces,
+> `CCZ54NTEOVL2DKWCGJA5XHTHOGRDS7JHFKYWEC6QH2IMZLYNM3FBFKDG`, had the unauthenticated
+> `set_corridor_metrics` write path fixed in #907: do not read it.
 
 ### Who can write what
 
@@ -5871,13 +6061,13 @@ Every state-changing entrypoint is gated. There are two gates, and which one
 applies depends on whether the write is an operational data feed or a
 governance action.
 
-| Gate                                                         | Entrypoints                                                                                                                                                                                   |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Publisher** (`publishers::is_authorized` + `require_auth`) | `submit_outcome`, `set_corridor_metrics`, `publish_corridor_rate`, `add_volume_savings`                                                                                                       |
-| **Admin** (`admin::require_admin`)                           | `register_anchor`, `add_publisher`, `revoke_publisher`, `reset_corridor_aggregate`, `reset_volume_savings`, `propose_admin`, `cancel_admin_proposal`, `migrate_corridor_v2`, `migrate_all_v2` |
-| **Candidate self-auth**                                      | `accept_admin`                                                                                                                                                                                |
-| **Upgrade admin**                                            | `propose_upgrade`, `cancel_upgrade`, `upgrade` (7 days after `propose_upgrade`), `propose_upgrade_admin`, `cancel_upgrade_proposal`                                                           |
-| **Upgrade candidate self-auth**                              | `accept_upgrade_admin`                                                                                                                                                                        |
+| Gate                                                         | Entrypoints                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Publisher** (`publishers::is_authorized` + `require_auth`) | `submit_outcome`, `set_corridor_metrics`, `publish_corridor_rate`, `add_volume_savings`, `publish_probe_signals`                                                                                                                                                         |
+| **Admin** (`admin::require_admin`)                           | `register_anchor`, `add_publisher`, `revoke_publisher`, `reset_corridor_aggregate`, `reset_volume_savings`, `propose_admin`, `cancel_admin_proposal`, `migrate_corridor_v2`, `migrate_all_v2`, `set_anchor_account`, `remove_anchor_account`, `migrate_probe_signals_v2` |
+| **Candidate self-auth**                                      | `accept_admin`                                                                                                                                                                                                                                                           |
+| **Upgrade admin**                                            | `propose_upgrade`, `cancel_upgrade`, `upgrade` (7 days after `propose_upgrade`), `propose_upgrade_admin`, `cancel_upgrade_proposal`                                                                                                                                      |
+| **Upgrade candidate self-auth**                              | `accept_upgrade_admin`                                                                                                                                                                                                                                                   |
 
 `set_corridor_metrics`, `migrate_corridor_v2` and `migrate_all_v2` were
 **unguarded** until #907 — they took no caller at all, so any account could
@@ -5897,7 +6087,7 @@ and the Python SDK (`packages/python-sdk`).
 
 ```bash
 cd contracts/reputation
-cargo test                                          # runs all 14 files in tests/
+cargo test                                          # runs the whole suite
 ```
 
 Deploying is its own section below — `scripts/deploy-oracle-testnet.ts` needs
@@ -5918,6 +6108,12 @@ Migration is admin-gated and idempotent, via `migrate_corridor_v2` (one pair) or
 `migrate_all_v2` (registered anchors × the compiled-in corridor list). The
 runbook, including the corridor-list caveat and what a partial migration means,
 is in [`ORACLE_MIGRATION.md`](ORACLE_MIGRATION.md).
+
+Probe records also have two shapes, and only the current one is readable. After
+an upgrade, `migrate_probe_signals_v2(caller, anchor_ids)` (admin only, at most
+50 ids) rewrites legacy records as `Down` when uptime was 0 and `Degraded`
+otherwise, never `Ok`, with no price deviation. It is idempotent, a newer publish
+wins, and it returns how many it moved.
 
 ## Upgrade & governance
 
@@ -5954,12 +6150,26 @@ If `.deployments/testnet.json` already names a contract, the script refuses to
 overwrite it unless `FORCE_REDEPLOY=true` is also set — the abandonment above
 is deliberate and not the default.
 
+To deploy the exact file CI tested, download the `reputation-wasm` artifact from
+the CI run and point `WASM_PATH` at it.
+
 Then, in order:
 
 ```bash
-# Seed the anchor registry (constants/anchors.ts) on the new contract.
+# The seed script loads the app's config, which needs these.
+export NEXT_PUBLIC_STELLAR_NETWORK=testnet
+export NEXT_PUBLIC_HORIZON_URL=https://horizon-testnet.stellar.org
+export NEXT_PUBLIC_USDC_ISSUER=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
+export NEXT_PUBLIC_APP_NAME="Stellar Intel"
+
+# Register the anchors and corridors (constants/anchors.ts) on the new contract.
 ORACLE_CONTRACT_ID=<new contract ID> ADMIN_SECRET_KEY=... \
   npx tsx --tsconfig tsconfig.scripts.json scripts/init-oracle-registry.ts
+
+# Authorize the publisher, a third account. The contract refuses its records
+# until this is done. PUBLISHER_SECRET must be this account's key.
+stellar contract invoke --id <new contract ID> --source-account <admin identity> \
+  --network testnet -- add_publisher --caller <admin G...> --publisher <publisher G...>
 
 # Confirm no ::warning:: lines remain.
 npx tsx scripts/verify-oracle-read.mts
@@ -6198,7 +6408,7 @@ independently, so that is flagged in `constants/anchors.ts` rather than resolved
 - **Anclap** (`anclap.com`) is registered but its ARS and PEN corridors are switched off since 2026-12-01: its TLS certificate expired on 2026-11-23, so the host cannot be verified. It advertised SEP-6 and SEP-24 (the matrix shows what its TOML last advertised), and its health checks are off too. See [delisted anchors](anchors/delisted.md#anclap-anclap-anclapcom-corridors-ars-ars-and-pen-pen).
 - **PeraHub** (`stellar.perahub.com.ph`) is registered but its SEP-31 `usdc-php` lane is switched off since 2026-12-01: it answers HTTP 403 to every check. It never had SEP-6 or SEP-24. See [delisted anchors](anchors/delisted.md#perahub-perahub-stellarperahubcomph-corridor-usdc-php).
 - **nTokens** (`ntokens.com`) is registered but its BRL corridor is switched off: [nTokens' own site](https://ntokens.com/) says BRL is discontinued. Its TOML still advertises `TRANSFER_SERVER_SEP0024`, a `DIRECT_PAYMENT_SERVER` (SEP-31), and `TRANSFER_SERVER` (SEP-6) on `ntokens-box.bpventures.us`. SEP-38 and SEP-12 are not advertised. See [delisted anchors](anchors/delisted.md#switched-off-still-registered).
-- **MoneyGram** (`stellar.moneygram.com`) is registered but all five of its corridors (NGN, KES, GHS, MXN, BRL) are switched off since 2026-12-08: its `stellar.toml` URL answers an HTML page saying this version of MoneyGram Ramps is no longer supported, so SEP-1 is marked ❌ and the SEP-10 and SEP-24 columns show what its TOML last advertised. It never published a SEP-6 transfer server or an anchor quote server, and its health checks are off too. See [delisted anchors](anchors/delisted.md#moneygram-moneygram-stellarmoneygramcom-corridors-usdc-ngn-usdc-kes-usdc-ghs-usdc-mxn-and-usdc-brl).
+- **MoneyGram** (`stellar.moneygram.com`) is registered but all five of its corridors (NGN, KES, GHS, MXN, BRL) are switched off since 2026-12-25: its `stellar.toml` URL answers an HTML page saying this version of MoneyGram Ramps is no longer supported, so SEP-1 is marked ❌ and the SEP-10 and SEP-24 columns show what its TOML last advertised. It never published a SEP-6 transfer server or an anchor quote server, and its health checks are off too. See [delisted anchors](anchors/delisted.md#moneygram-moneygram-stellarmoneygramcom-corridors-usdc-ngn-usdc-kes-usdc-ghs-usdc-mxn-and-usdc-brl).
 - SEP-12 columns in the matrix above reflect the anchor's advertised capability in `stellar.toml`. The in-app KYC form wires to each anchor's `/customer` endpoint at execution time.
 
 ## Fleet survey
@@ -6213,7 +6423,7 @@ SECTION: ANCHORS
 
 # Anchor Onboarding
 
-**Last reviewed:** 2026-12-01
+**Last reviewed:** 2026-12-22
 
 Listing on Stellar Intel is **carrot, not stick**: we aggregate your quotes,
 publish your track record to a public reputation oracle, and never custody user
@@ -6472,6 +6682,47 @@ constraint above. Do not hand-edit `constants/anchor-health.json` or
 `scripts/anchor-survey.snapshot.json`; both are generated, and the next run
 overwrites them.
 
+## Watch-only anchors
+
+A **watch-only anchor** is registered in `constants/anchors.ts` so Stellar Intel probes its `stellar.toml` and health signals on each sweep and records the history on its health record, while **never quoting, routing, or counting the anchor as routable**.
+
+### When to choose watch-only
+
+Choose the watch-only path when an operator publishes a working `stellar.toml` and transfer SEP endpoints, but:
+
+- does not yet serve a corridor supported by the Stellar Intel router, or
+- wants an observable public uptime and TOML-integrity record before enabling live routing.
+
+### Entry shape and flat-entry constraint
+
+A watch-only entry lives in `ANCHORS` in [`constants/anchors.ts`](../constants/anchors.ts) with `corridors: []` and `seps` matching the exact SEP keys advertised in its `stellar.toml`.
+
+The entry is marked `watchOnly: true`. MyKobo's, as registered:
+
+```ts
+{
+  id: 'mykobo',
+  name: 'MyKobo',
+  homeDomain: 'mykobo.co',
+  corridors: [],
+  watchOnly: true,
+  assetCode: 'EURC',
+  assetIssuer: 'GAQRF3UGHBT6JYQZ7YSUYCIYWAF4T2SAA5237Q5LIQYJOHHFAWDXZ7NM',
+  seps: ['sep6', 'sep10', 'sep24', 'sep31'],
+},
+```
+
+Just like routable entries, **keep the entry flat** (no nested object literals anywhere inside the entry) so `scripts/validate-anchors.mjs` and `scripts/check-registry.mjs` do not silently skip the anchor during their `\{[^{}]*\}` scan.
+
+### Which checks apply
+
+- **Applies:** nightly TOML validator (`npm run validate:anchors`), registry guard (`npm run check:registry`), and the uptime / TOML-integrity / issuer-match health probes.
+- **Does not apply:** quote comparison, corridor routing, and deposit/routing checks that require at least one configured corridor.
+
+### Moving from watch-only to routable
+
+To promote a watch-only entry to a routable listing, add its verified corridor IDs to `corridors` (registering any new corridor in `CORRIDORS` first) and satisfy every routable check in [What gets registered](#what-gets-registered).
+
 ## Listed operators (issuer-only and crypto-only)
 
 Not all operators on Stellar operate fiat ramps. Many reputable operators issue tokens or operate crypto-to-crypto rails on Stellar without offering fiat deposit or withdrawal. To provide transparency across the broader Stellar ecosystem without confusing users, these operators are catalogued in the **listed-anchor registry** (`constants/listed-anchors/`) and marked on the matching rows of the Anchor Directory (`/anchors/directory`): a row whose domain belongs to a listed operator carries its `listedAnchorId` and `listedKind`, and `crypto-rails` operators show a "Crypto only" badge. The directory does not read the registry directly, so an operator appears there only when its domain is in the survey results.
@@ -6634,7 +6885,7 @@ own SEP flow.
 - [ ] Every SEP claimed in `seps` is backed by its toml key, and at least one of `sep6` / `sep24` / `sep31` is claimed.
 - [ ] `serviceDomain` supplied whenever SEP endpoints are not on the home domain.
 - [ ] Registry entry is flat — no nested object literal anywhere in it.
-- [ ] Corridors named by their registry ids, and the fee/rate model documented in the onboarding issue.
+- [ ] Corridors named by their registry ids, and the fee/rate model documented in the onboarding issue (or `corridors: []` for a watch-only listing).
 - [ ] `ANCHOR_QUOTE_SERVER` supplied if you want firm quotes and quote-latency samples (required from v1.1).
 - [ ] Technical contact who can answer toml/SEP-10/KYC questions within a day.
 

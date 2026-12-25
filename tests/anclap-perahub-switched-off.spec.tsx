@@ -95,7 +95,7 @@ describe('registry: both anchors stay registered, serving nothing', () => {
   });
 
   it('only the switched-off anchors stop their health checks, and no other lane is retired', () => {
-    // MoneyGram was switched off with its health checks on 2026-12-08 (see
+    // MoneyGram was switched off with its health checks on 2026-12-25 (see
     // tests/moneygram-switched-off.spec.tsx).
     expect(ANCHORS.filter((a) => a.healthChecksOff).map((a) => a.id)).toEqual([
       'moneygram',

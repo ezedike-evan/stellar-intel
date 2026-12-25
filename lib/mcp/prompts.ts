@@ -103,7 +103,43 @@ export function registerQuoteAndPreparePrompt(server: McpServer): void {
   );
 }
 
+export const ALLOWANCE_CHECK_PROMPT_NAME = 'intel.allowance.check-before-pay';
+
+const allowanceCheckArgs = {
+  from: z.string().min(1).describe('Source asset code, e.g. USDC'),
+  to: z.string().min(1).describe('Destination fiat currency code, e.g. BRL'),
+  amount: z.string().describe('Decimal amount of the source asset to cash out'),
+};
+
+export function registerAllowanceCheckPrompt(server: McpServer): void {
+  server.registerPrompt(
+    ALLOWANCE_CHECK_PROMPT_NAME,
+    {
+      title: 'Cash out under an allowance',
+      description:
+        'Pay only an anchor whose health record is clean, fresh and fairly priced, and stop with reasons when none is.',
+      argsSchema: allowanceCheckArgs,
+    },
+    async ({ from, to, amount }) => {
+      const corridor = `${from}-${to}`.toLowerCase();
+      const text = [
+        `I want to cash out ${amount} ${from} to ${to}, paying only an anchor that passes the allowance check.`,
+        '',
+        'Steps to follow:',
+        `1. Call the tool "intel.anchors.passing" with corridor="${corridor}".`,
+        '2. If "passing" is empty, stop. Report each failing anchor and its reason codes (ANCHOR_UNKNOWN, ANCHOR_UNHEALTHY, RECORD_STALE, PRICE_REJECTED, PRICE_OFF_MARKET, PRICE_UNKNOWN) in plain words, and do not pay anyone.',
+        `3. Call "intel.offramp.quote" with from="${from}", to="${to}", amount="${amount}". If the returned "anchor" is not in the passing list, do not pay it; report that the best quote is from an anchor that fails the check.`,
+        '4. Immediately before paying, call "intel.anchor.passes" with that anchor. Continue only if "passes" is true: a record can go stale between steps.',
+        '5. If the quote has "executable": false, tell the user to pay through the anchor\'s own flow and stop here. Otherwise continue with "intel.offramp.prepare", sign with your own wallet, then "intel.execute", as in the "intel.offramp.quote-and-prepare" prompt.',
+        '6. An allowance contract checks the on-chain record again when the payment is authorised. If it refuses, do not retry with an anchor outside the passing list.',
+      ].join('\n');
+      return { messages: [{ role: 'user', content: { type: 'text', text } }] };
+    }
+  );
+}
+
 export function registerPrompts(server: McpServer): void {
   registerChooseAnchorPrompt(server);
   registerQuoteAndPreparePrompt(server);
+  registerAllowanceCheckPrompt(server);
 }

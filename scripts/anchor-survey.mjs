@@ -47,9 +47,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fetchDirectoryAll } from './lib/directory.mjs';
 import { fetchTopAssetDomains } from './lib/asset-seeds.mjs';
 import { fetchSdfAnchorDirectoryDomains } from './lib/sdf-directory.mjs';
-import { HOSTNAME_RE, parseAnchors, parseCurrencies } from './validate-anchors.mjs';
+import {
+  HOSTNAME_RE,
+  parseAnchors,
+  parseCurrencies,
+  parseCurrencyDetails,
+} from './validate-anchors.mjs';
 import { misconfiguredEndpointReason } from './lib/endpoint-sanity.mjs';
-import { isImpersonation, lookalikeOf } from './lib/impersonation.mjs';
+import { KNOWN_IMPERSONATORS, isImpersonation, lookalikeOf } from './lib/impersonation.mjs';
 import {
   extractAnchorsArray,
   parseAnchors as parseRegistryAnchors,
@@ -193,6 +198,9 @@ export function buildCensus(results, registryAnchors, generatedAt, listedAnchors
         sep38: Boolean(result.sep38),
         sep10: Boolean(result.sep10),
       },
+      capabilities: result.capabilities ?? null,
+      fiat: result.fiat ?? 'unknown',
+      fiatAssets: result.fiatAssets ?? [],
       withdrawAssets: result.withdrawAssets ?? [],
       depositAssets: result.depositAssets ?? [],
       receiveAssets: result.receiveAssets ?? [],
@@ -209,6 +217,29 @@ export function buildCensus(results, registryAnchors, generatedAt, listedAnchors
   const sources = [...new Set(rows.flatMap((r) => r.sources))].sort();
 
   return { generatedAt, sources, counts, rows };
+}
+
+/**
+ * The part of a census that is safe to serve: working anchors only. `listed`
+ * rows are mostly unverified asset issuers, many of them scams, and publishing
+ * them would read as an endorsement. Known impersonators are dropped too and
+ * counted as excluded.
+ */
+export function publishedCensus(census) {
+  const working = census.rows.filter((r) => r.tier !== 'listed');
+  const rows = working.filter((r) => !KNOWN_IMPERSONATORS.has(r.domain.toLowerCase()));
+  const count = (tier) => rows.filter((r) => r.tier === tier).length;
+  return {
+    generatedAt: census.generatedAt,
+    sources: [...new Set(rows.flatMap((r) => r.sources))].sort(),
+    counts: {
+      routable: count('routable'),
+      healthOnly: count('health-only'),
+      listed: 0,
+      excluded: census.counts.excluded + working.length - rows.length,
+    },
+    rows,
+  };
 }
 
 // Notes carried into the recheck ledger for domains that map to a known anchor
@@ -607,7 +638,29 @@ const TOML_ENDPOINT_KEYS = {
   sep38: 'ANCHOR_QUOTE_SERVER',
   sep10: 'WEB_AUTH_ENDPOINT',
   sep12: 'KYC_SERVER',
+  sep45: 'WEB_AUTH_FOR_CONTRACTS_ENDPOINT',
 };
+
+export const CAPABILITY_KEYS = ['sep6', 'sep10', 'sep12', 'sep24', 'sep31', 'sep38', 'sep45'];
+
+/** True when the toml sets `key` at the start of a line, with any value. */
+function tomlHasKey(toml, key) {
+  return new RegExp(`^\\s*${key}\\s*=`, 'im').test(toml);
+}
+
+/**
+ * Which protocols a raw stellar.toml advertises.
+ *
+ * @param {string} toml
+ * @returns {{ sep6: boolean, sep10: boolean, sep12: boolean, sep24: boolean,
+ *   sep31: boolean, sep38: boolean, sep45: boolean }}
+ */
+export function capabilitiesOf(toml) {
+  const text = typeof toml === 'string' ? toml : '';
+  return Object.fromEntries(
+    CAPABILITY_KEYS.map((sep) => [sep, tomlHasKey(text, TOML_ENDPOINT_KEYS[sep])])
+  );
+}
 
 /**
  * Pull SEP endpoint URLs out of a raw stellar.toml without a full TOML parse.
@@ -616,10 +669,19 @@ const TOML_ENDPOINT_KEYS = {
  *
  * @param {string} toml
  * @returns {{ sep6: string | null, sep24: string | null, sep31: string | null,
- *   sep38: string | null, sep10: string | null, sep12: string | null }}
+ *   sep38: string | null, sep10: string | null, sep12: string | null,
+ *   sep45: string | null }}
  */
 export function parseTomlEndpoints(toml) {
-  const out = { sep6: null, sep24: null, sep31: null, sep38: null, sep10: null, sep12: null };
+  const out = {
+    sep6: null,
+    sep24: null,
+    sep31: null,
+    sep38: null,
+    sep10: null,
+    sep12: null,
+    sep45: null,
+  };
   if (typeof toml !== 'string') return out;
   for (const [field, key] of Object.entries(TOML_ENDPOINT_KEYS)) {
     const match = new RegExp(`^\\s*${key}\\s*=\\s*["']([^"']+)["']`, 'im').exec(toml);
@@ -627,6 +689,33 @@ export function parseTomlEndpoints(toml) {
     out[field] = value && value.startsWith('https://') ? value : null;
   }
   return out;
+}
+
+/** Currencies an anchor offers today: `status` omitted or `live`. */
+function liveCurrencies(details) {
+  return details.filter((c) => c.status === null || c.status.toLowerCase() === 'live');
+}
+
+/**
+ * Label a domain by what backs its live currencies.
+ *
+ * @param {Array<{ status: string | null, anchorAssetType: string | null }>} details
+ * @returns {'fiat' | 'crypto-only' | 'unknown'}
+ */
+export function fiatClassOf(details) {
+  const types = liveCurrencies(details)
+    .map((c) => c.anchorAssetType)
+    .filter(Boolean);
+  if (types.includes('fiat')) return 'fiat';
+  return types.length > 0 && types.every((t) => t === 'crypto') ? 'crypto-only' : 'unknown';
+}
+
+/** What the fiat currencies are pegged to, sorted and unique. */
+function fiatAssetsOf(details) {
+  const assets = liveCurrencies(details)
+    .filter((c) => c.anchorAssetType === 'fiat')
+    .map((c) => c.anchorAsset ?? c.code);
+  return [...new Set(assets)].sort();
 }
 
 /** Codes whose entry has `enabled === true` (SEP-6/SEP-24 `/info` asset maps). */
@@ -821,8 +910,9 @@ export async function classify(domain) {
     try {
       const { status, toml } = await attempt(url);
       if (toml == null) return { domain, reachable: false, reason: `HTTP ${status}` };
-      const has = (key) => new RegExp(`^\\s*${key}\\s*=`, 'im').test(toml);
+      const has = (key) => tomlHasKey(toml, key);
       const endpoints = parseTomlEndpoints(toml);
+      const details = parseCurrencyDetails(toml);
       const result = {
         domain,
         reachable: true,
@@ -831,6 +921,9 @@ export async function classify(domain) {
         sep38: has('ANCHOR_QUOTE_SERVER'),
         sep31: has('DIRECT_PAYMENT_SERVER'),
         currencies: parseCurrencies(toml),
+        fiat: fiatClassOf(details),
+        fiatAssets: fiatAssetsOf(details),
+        capabilities: capabilitiesOf(toml),
         rails: {},
       };
       if (isImpersonation(domain, Object.values(endpoints))) {
@@ -916,7 +1009,9 @@ async function main() {
     } catch (e) {
       console.warn(`[anchor-survey] warning: failed to read listed anchors: ${e.message}`);
     }
-    const census = buildCensus(results, registryAnchors, generatedAt, listedAnchors);
+    const census = publishedCensus(
+      buildCensus(results, registryAnchors, generatedAt, listedAnchors)
+    );
     writeFileSync(censusOutPath, JSON.stringify(census, null, 2) + '\n');
   }
 
@@ -962,6 +1057,14 @@ async function main() {
             only24: only24.length,
             sep38: live.filter((r) => r.sep38).length,
             sep31: live.filter((r) => r.sep31).length,
+            fiat: {
+              fiat: live.filter((r) => r.fiat === 'fiat').length,
+              cryptoOnly: live.filter((r) => r.fiat === 'crypto-only').length,
+              unknown: live.filter((r) => r.fiat === 'unknown').length,
+            },
+            capabilities: Object.fromEntries(
+              CAPABILITY_KEYS.map((sep) => [sep, live.filter((r) => r.capabilities?.[sep]).length])
+            ),
             ipv4Fallbacks: { ...ipv4FallbackStats },
             railFailureKinds,
             tiers: {
@@ -1008,6 +1111,7 @@ async function main() {
   line('both SEP-6 & SEP-24:', both.length);
   line('also SEP-38 quotes:', live.filter((r) => r.sep38).length);
   line('also SEP-31 payments:', live.filter((r) => r.sep31).length);
+  line('also SEP-45 sign-in:', live.filter((r) => r.capabilities?.sep45).length);
   line('misconfigured endpoints:', misconfiguredDomains.length);
   line(
     'IPv4 fallbacks (ok/tried):',

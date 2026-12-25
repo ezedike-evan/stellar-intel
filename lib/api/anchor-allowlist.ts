@@ -1,4 +1,5 @@
-import { ANCHORS, isWithdrawalRetired } from '@/constants/anchors';
+import { isWithdrawalRetired } from '@/constants/anchors';
+import { APP_ANCHORS } from '@/constants/app-anchors';
 
 // SSRF allowlist for the server-side SEP-6 / SEP-12 proxies.
 //
@@ -14,7 +15,7 @@ import { ANCHORS, isWithdrawalRetired } from '@/constants/anchors';
 // `stellar.mykobo.co` under `mykobo.co`).
 const ALLOWED_ANCHOR_DOMAINS: readonly string[] = Array.from(
   new Set(
-    ANCHORS.flatMap((a) => [a.homeDomain, a.serviceDomain]).filter(
+    APP_ANCHORS.flatMap((a) => [a.homeDomain, a.serviceDomain]).filter(
       (d): d is string => typeof d === 'string' && d.length > 0
     )
   )
@@ -32,7 +33,7 @@ export function isAllowedAnchorHost(hostname: string): boolean {
 
 // A switched-off anchor stays on the allowlist: a past transaction must still be
 // pollable. Callers that START a transfer check this as well.
-const RETIRED_DOMAINS: readonly string[] = ANCHORS.filter(isWithdrawalRetired)
+const RETIRED_DOMAINS: readonly string[] = APP_ANCHORS.filter(isWithdrawalRetired)
   .flatMap((a) => [a.homeDomain, a.serviceDomain])
   .filter((d): d is string => typeof d === 'string' && d.length > 0)
   .map((d) => d.toLowerCase());

@@ -1,3 +1,4 @@
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect } from 'vitest';
 import {
   computeAuthorizationState,

@@ -1,6 +1,6 @@
 # Positioning
 
-**Last reviewed:** 2026-12-08
+**Last reviewed:** 2026-12-25
 
 Where this project sits relative to the things it is most often confused with.
 Each section states a claim and then says how to check it, because a positioning

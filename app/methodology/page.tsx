@@ -3,11 +3,15 @@ import { join } from 'node:path';
 import type { Metadata } from 'next';
 import { marked } from 'marked';
 import { PROSE_CLASSES } from '@/lib/prose';
+import { describeCadence, loadProbeCadence } from '@/lib/reputation/cadence';
+import { tryGetReputationStore } from '@/lib/reputation/store';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://stellar-intel.vercel.app';
 const TITLE = 'Methodology — Stellar Intel';
 const DESCRIPTION =
   'Understand how Stellar Intel evaluates anchor reputation, corridor performance, and recent outcomes.';
+
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -41,13 +45,39 @@ function renderMethodologyDoc(): string {
   return marked.parse(source, { async: false });
 }
 
+async function cadenceText(): Promise<{ sentence: string; lastSweepAt: string | null }> {
+  const unavailable = {
+    sentence:
+      'Cadence is measured from the probe ledger, which is not available in this environment.',
+    lastSweepAt: null,
+  };
+  try {
+    const store = tryGetReputationStore();
+    if (!store) return unavailable;
+    const cadence = await loadProbeCadence(store);
+    return { sentence: describeCadence(cadence), lastSweepAt: cadence.lastSweepAt };
+  } catch {
+    return unavailable;
+  }
+}
+
 // Shared with /terms so both markdown-rendered pages look identical.
-export default function MethodologyPage() {
+export default async function MethodologyPage() {
   const html = renderMethodologyDoc();
+  const cadence = await cadenceText();
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
       <div className={PROSE_CLASSES} dangerouslySetInnerHTML={{ __html: html }} />
+      <section aria-labelledby="probe-cadence-heading" className={PROSE_CLASSES}>
+        <h2 id="probe-cadence-heading">How often anchors are actually checked</h2>
+        <p>{cadence.sentence}</p>
+        {cadence.lastSweepAt && (
+          <p>
+            Last sweep: <time dateTime={cadence.lastSweepAt}>{cadence.lastSweepAt}</time>
+          </p>
+        )}
+      </section>
       <section aria-labelledby="quotes-estimates-heading" className={PROSE_CLASSES}>
         <h2 id="quotes-estimates-heading">Quotes, estimates and what actually lands</h2>
         <p>

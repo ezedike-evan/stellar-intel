@@ -18,6 +18,11 @@ export interface AnchorRate {
   source: string;
   expiresAt?: string;
   quoteId?: string;
+  marketDeviationBps?: number;
+  marketReferenceRate?: number;
+  offMarket?: boolean;
+  /** Why the anchor's own quote was refused; the row is then an estimate. */
+  quoteRejected?: string;
 }
 
 export interface RateComparison {
@@ -126,6 +131,7 @@ export interface OnrampIntentResponse {
 
 export interface AnchorHealth {
   anchorId: string;
+  network: 'mainnet' | 'testnet';
   status: 'ok' | 'fail' | 'unknown' | 'stale';
   consecutiveFailures: number;
   degraded: boolean;
@@ -142,6 +148,8 @@ export interface AnchorPricePoint {
   price: string;
   totalPrice: string;
   source: string;
+  referenceMid: string | null;
+  deviationBps: number | null;
 }
 
 /**
@@ -205,6 +213,8 @@ export interface CorridorReference {
   detail: string;
   /** When the reference was read (ISO 8601). */
   fetchedAt: string;
+  /** Start of the UTC minute the reference was looked up in (ISO 8601). */
+  asOfMinute: string;
 }
 
 export interface CorridorVolumeSavings {
@@ -235,6 +245,7 @@ export interface AnchorHealthLedgerEntry {
  * `GET /api/v1/anchor-health/ledger`.
  */
 export interface AnchorHealthLedgerArtifact {
+  network: 'mainnet' | 'testnet';
   /** The `YYYY-MM-DD` this ledger describes. Same version means same ledger. */
   version: string;
   /** The date that was asked for, or null when the latest was asked for. */
@@ -253,6 +264,7 @@ export interface AnchorHealthLedgerArtifact {
 /** One row of the anchor census, as published by `GET /api/v1/anchors/census`. */
 export interface AnchorCensusRow {
   domain: string;
+  network: 'mainnet' | 'testnet';
   tier: 'routable' | 'health-only' | 'listed';
   seps: {
     sep6: boolean;
@@ -272,6 +284,7 @@ export interface AnchorCensusRow {
 /** Every surveyed anchor, optionally filtered to one tier. */
 export interface AnchorCensusResponse {
   generatedAt: string | null;
+  network: 'mainnet' | 'testnet';
   counts: {
     routable: number;
     healthOnly: number;
@@ -375,6 +388,40 @@ export interface AdjudicationLogResponse {
   hashFormat: string;
 }
 
+export interface AllowanceVerdict {
+  anchorId: string;
+  passes: boolean;
+  reasons: {
+    code:
+      | 'ANCHOR_UNKNOWN'
+      | 'ANCHOR_UNHEALTHY'
+      | 'RECORD_STALE'
+      | 'PRICE_REJECTED'
+      | 'PRICE_OFF_MARKET'
+      | 'PRICE_UNKNOWN';
+    detail: string;
+  }[];
+  checks: { clean: boolean; fresh: boolean; fairlyPriced: boolean };
+  record: {
+    anchorId: string;
+    status: 'ok' | 'degraded' | 'down' | 'unknown';
+    checkedAt: string | null;
+    priceDeviationBps: number | null;
+    priceCorridor: string | null;
+  } | null;
+  thresholds: { maxStalenessSeconds: number; maxDeviationBps: number };
+  evaluatedAt: string;
+  source: 'offchain';
+}
+
+export interface CorridorAllowance {
+  corridor: string;
+  evaluatedAt: string;
+  thresholds: { maxStalenessSeconds: number; maxDeviationBps: number };
+  passing: AllowanceVerdict[];
+  failing: AllowanceVerdict[];
+}
+
 /**
  * Every endpoint this SDK calls, as `METHOD path`.
  *
@@ -382,6 +429,7 @@ export interface AdjudicationLogResponse {
  * a route rename fails CI here rather than at a consumer's runtime.
  */
 export const OPERATIONS = {
+  getPassingAnchors: 'GET /api/v1/anchors/passing',
   getRates: 'GET /api/rates/{corridor}',
   submitOfframpIntent: 'POST /api/v1/intent/offramp',
   submitOnrampIntent: 'POST /api/v1/intent/onramp',

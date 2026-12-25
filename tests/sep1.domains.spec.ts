@@ -1,3 +1,4 @@
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { StellarToml } from '@stellar/stellar-sdk';
 import { resolveToml, isIssuerOnlyDomain, _clearTomlCache } from '@/lib/stellar/sep1';

@@ -41,7 +41,7 @@ import { parseAnchors } from '../scripts/validate-anchors.mjs';
 import { AnchorCard } from '@/components/anchors/AnchorCard';
 import { RetiredWithdrawalNotice } from '@/components/anchors/RetiredWithdrawalNotice';
 
-// 2026-12-08: MoneyGram is switched off.
+// 2026-12-25: MoneyGram is switched off.
 //
 // https://stellar.moneygram.com/.well-known/stellar.toml now answers an HTML page ("Your
 // wallet app is using an older version of MoneyGram Ramps that is no longer supported")
@@ -245,7 +245,7 @@ describe('health checks skip MoneyGram, by name', () => {
     const health = getAnchorHealth('moneygram');
     expect(health).toMatchObject({
       lastStatus: 'fail',
-      lastError: 'missing TRANSFER_SERVER_SEP0024 (SEP-24)',
+      lastError: 'stellar.toml is a web page (HTML)',
       switchedOff: true,
     });
 
@@ -267,7 +267,7 @@ describe('what people are told', () => {
       screen.getByRole('heading', { name: 'NGN, KES, GHS, MXN, BRL withdrawal is switched off' })
     ).toBeTruthy();
     expect(screen.getByText(/no longer supported/)).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Read what we checked' });
+    const link = screen.getByRole('link', { name: /^Read what we checked/ });
     expect(link.getAttribute('href')).toBe(MONEYGRAM.retiredSourceUrl);
   });
 

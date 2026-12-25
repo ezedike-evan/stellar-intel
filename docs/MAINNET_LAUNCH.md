@@ -23,14 +23,14 @@ empty or thin dataset: a confident-looking score derived from four samples is
 more misleading than no score at all. "Never launch an empty credit bureau" is
 the reason for the 90-day window, not a formality.
 
-Two failures found while building this checklist show why each gate is
-mechanical rather than remembered:
+Two failures on the first **testnet** contract show why each gate is mechanical
+rather than remembered. Both were fixed by the redeploy on 2026-12-25:
 
-- The **testnet** contract's registry is empty, so every score read returns a
-  zeroed tuple. Nothing surfaced that until something read it (#723).
-- The **testnet** bytecode predates the authorization fixes in #907, so the
-  unauthenticated `set_corridor_metrics` path is still live there. The fix was
-  merged and looked done (#913).
+- Its registry was empty, so every score read returned a zeroed tuple. Nothing
+  surfaced that until something read it (#723).
+- Its bytecode predated the authorization fixes in #907, so the unauthenticated
+  `set_corridor_metrics` path stayed live there. The fix was merged and looked
+  done (#913).
 
 Both would have been repeated on mainnet.
 
@@ -70,8 +70,7 @@ SSRF, a compromised dependency, a stray log line). Publisher-level exposure is
 recoverable; admin-level exposure is not, because the admin can revoke and
 replace the publisher before the situation is understood.
 
-On testnet the admin and publisher share an account for convenience. That
-shortcut must not carry over. The preflight check `Publisher is not the contract
+Testnet has used three separate accounts since 2026-12-25. The preflight check `Publisher is not the contract
 admin` enforces this mechanically: it derives the public key from
 `PUBLISHER_SECRET` and fails if it matches `admin()` read from the deployed
 contract.

@@ -10,6 +10,7 @@
  * Everything is mocked; the suite performs no network I/O.
  */
 
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Anchor, Sep1TomlData } from '@/types';
 
@@ -18,7 +19,8 @@ vi.mock('@/lib/stellar/anchors', async (importActual) => {
   return { ...actual, getAnchorsByCorridorId: vi.fn() };
 });
 vi.mock('@/lib/stellar/sep1', () => ({ resolveAnchor: vi.fn() }));
-vi.mock('@/lib/stellar/sep38', () => ({
+vi.mock('@/lib/stellar/sep38', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/stellar/sep38')>()),
   assertSep38Capable: vi.fn(),
   getSep38Price: vi.fn(),
 }));

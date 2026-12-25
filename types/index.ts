@@ -38,6 +38,11 @@ export interface Anchor {
    */
   sep31Corridors?: string[];
   /**
+   * Watch-only (health-only tier): probed, scored and shown, never quoted or routed.
+   * Requires `corridors: []` and no `unverifiedCorridors`.
+   */
+  watchOnly?: true;
+  /**
    * corridors this anchor served and is now switched off on. Never quoted, routed or
    * started; kept so records already made on them still resolve. Must NOT also appear
    * in corridors, and needs retiredNotice and retiredSourceUrl.
@@ -69,6 +74,8 @@ export interface Anchor {
   depositEnabled?: boolean;
   /** Structured operator-supplied metadata, as collected by the anchor onboarding template. */
   metadata?: AnchorMetadata;
+  /** A deliberately unreachable reference anchor whose record must read as down. Testnet only. */
+  knownBad?: boolean;
 }
 
 /**
@@ -77,6 +84,16 @@ export interface Anchor {
  * routable, health-only, or merely listed — not just the ones registered in
  * constants/anchors.ts.
  */
+export interface CensusCapabilities {
+  sep6: boolean;
+  sep10: boolean;
+  sep12: boolean;
+  sep24: boolean;
+  sep31: boolean;
+  sep38: boolean;
+  sep45: boolean;
+}
+
 export interface AnchorCensusRow {
   domain: string;
   tier: 'routable' | 'health-only' | 'listed';
@@ -87,6 +104,10 @@ export interface AnchorCensusRow {
     sep38: boolean;
     sep10: boolean;
   };
+  /** Optional: a census committed before the survey recorded these lacks them. */
+  capabilities?: CensusCapabilities | null;
+  fiat?: 'fiat' | 'crypto-only' | 'unknown';
+  fiatAssets?: string[];
   withdrawAssets: string[];
   depositAssets: string[];
   receiveAssets: string[];
@@ -187,6 +208,17 @@ export interface AnchorRate {
    * live /info; see Anchor.unverifiedCorridors.
    */
   unverifiedPayout?: boolean;
+  /** Signed bps of `exchangeRate` against the reference mid; absent when none was available. */
+  marketDeviationBps?: number;
+  /** Fiat per unit of the sold asset used as that reference. */
+  marketReferenceRate?: number;
+  /** True when the quote is too far from the reference to be trusted; see `isOffMarket`. */
+  offMarket?: boolean;
+  /**
+   * Why the anchor's own SEP-38 quote was refused as untrustworthy. The figures in
+   * this row are then our estimate, never the anchor's price, and never rank best.
+   */
+  quoteRejected?: string;
   /** Reference source for indicative estimates ('fx' for fiat peg, 'sdex+fx' for SDEX mid converted via FX). */
   referenceSource?: 'fx' | 'sdex+fx';
   /** Human-readable explanation of how the reference price was derived. */
@@ -223,6 +255,8 @@ export interface AnchorRateError {
   anchorId: string;
   anchorName: string;
   reason: string;
+  /** Set when the anchor answered with a quote we refused; see AnchorRate.quoteRejected. */
+  quoteRejected?: string;
 }
 
 /** The result of comparing all anchor rates for a single corridor. */
@@ -318,6 +352,8 @@ export interface Sep1TomlData {
   /** Optional non-standard support page URL some anchors publish. */
   ORG_SUPPORT_URL: string | null;
   CURRENCIES: Array<{ code: string; issuer?: string }>;
+  /** Cash-out server keys the file does list but whose address we refused; see `safeServerUrl`. */
+  rejectedServers?: string[];
   capabilities: AnchorCapabilities;
   /** Normalized SEP capability flags for easy consumption by callers. */
   seps?: Array<'sep6' | 'sep10' | 'sep24' | 'sep31' | 'sep38'>;
@@ -799,6 +835,7 @@ export type RiskLevel = 'low' | 'medium' | 'high';
 /** Steps in the ExecuteDrawer off-ramp flow state machine. */
 export type ExecuteDrawerStep =
   | 'idle'
+  | 'checking'
   | 'authenticating'
   | 'quoting'
   | 'initiating'
@@ -831,14 +868,6 @@ export interface SwapRoute {
   path: StellarAsset[];
   estimatedTime: string;
   lastUpdated: Date;
-}
-
-// ─── KYC iframe ────────────────────────────────────────────────────────────────
-
-/** PostMessage data structure for KYC iframe communication */
-export interface KycPostMessage {
-  type: 'stellar_transaction_created' | 'stellar_cancel';
-  transaction_id?: string;
 }
 
 // ─── SEP-6 ────────────────────────────────────────────────────────────────────

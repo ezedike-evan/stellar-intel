@@ -4,7 +4,8 @@ use soroban_sdk::{
     Address, Env, String, Vec,
 };
 use stellar_intel_reputation::{
-    CorridorAggregate, CorridorRate, ProbeSignals, ReputationReader, VolumeSavings,
+    AllowancePolicy, AnchorStatus, AnchorStatusView, CorridorAggregate, CorridorRate, ProbeSignals,
+    Refusal, ReputationReader, VolumeSavings,
 };
 
 /// Storage keys for the extra mock entrypoints below (`list_anchors`,
@@ -171,6 +172,9 @@ impl MockReputationContract {
         drift_flag_count: u32,
     ) {
         let value = ProbeSignals {
+            price_deviation_bps: Some(-85),
+            status: AnchorStatus::Degraded,
+            checked_at_ms: 7,
             uptime_bps,
             p50_latency_ms,
             p95_latency_ms,
@@ -185,6 +189,42 @@ impl MockReputationContract {
 
     pub fn get_probe_signals(env: Env, anchor_id: String) -> Option<ProbeSignals> {
         env.storage().persistent().get(&MockKey::Probe(anchor_id))
+    }
+
+    pub fn set_status(env: Env, anchor_id: String, checked_at_ms: u64) {
+        let record = ProbeSignals {
+            uptime_bps: 10_000,
+            p50_latency_ms: 1,
+            p95_latency_ms: 2,
+            drift_flag_count: 0,
+            updated_at: env.ledger().timestamp(),
+            publisher: env.current_contract_address(),
+            price_deviation_bps: Some(12),
+            status: AnchorStatus::Ok,
+            checked_at_ms,
+        };
+        env.storage()
+            .persistent()
+            .set(&MockKey::Probe(anchor_id), &record);
+    }
+
+    pub fn get_status(env: Env, anchor_id: String) -> Option<AnchorStatusView> {
+        let record: Option<ProbeSignals> =
+            env.storage().persistent().get(&MockKey::Probe(anchor_id));
+        record.map(|r| AnchorStatusView {
+            status: r.status,
+            price_deviation_bps: r.price_deviation_bps,
+            checked_at_ms: r.checked_at_ms,
+            updated_at: r.updated_at,
+        })
+    }
+
+    pub fn set_anchor_account(env: Env, account: Address, anchor_id: String) {
+        env.storage().persistent().set(&account, &anchor_id);
+    }
+
+    pub fn get_anchor_for_account(env: Env, account: Address) -> Option<String> {
+        env.storage().persistent().get(&account)
     }
 
     pub fn publish_corridor_rate(
@@ -562,6 +602,27 @@ fn reads_probe_signals() {
     assert_eq!(signals.drift_flag_count, 2);
     assert_eq!(signals.publisher, publisher);
     assert_eq!(signals.updated_at, env.ledger().timestamp());
+    assert_eq!(signals.price_deviation_bps, Some(-85));
+    assert_eq!(signals.status, AnchorStatus::Degraded);
+    assert_eq!(signals.checked_at_ms, 7);
+}
+
+#[test]
+fn reads_status() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (contract_id, publisher) = setup(&env);
+    let reader = ReputationReader::new(&env, contract_id.clone());
+    let anchor = String::from_str(&env, "cowrie");
+    assert_eq!(reader.status(anchor.clone()), None);
+
+    MockReputationContractClient::new(&env, &contract_id)
+        .publish_probe_signals(&publisher, &anchor, &9_800, &120, &450, &0);
+
+    let view = reader.status(anchor).unwrap();
+    assert_eq!(view.status, AnchorStatus::Degraded);
+    assert_eq!(view.price_deviation_bps, Some(-85));
+    assert_eq!(view.checked_at_ms, 7);
 }
 
 #[test]
@@ -657,4 +718,45 @@ fn a_rate_exactly_at_the_limit_is_still_fresh() {
     env.ledger().with_mut(|l| l.timestamp += 120);
 
     assert!(reader.corridor_rate_fresh(corridor, 120).is_some());
+}
+
+#[test]
+fn reads_the_anchor_for_an_account() {
+    let env = Env::default();
+    let (contract_id, account) = setup(&env);
+    let reader = ReputationReader::new(&env, contract_id.clone());
+    assert_eq!(reader.anchor_for_account(account.clone()), None);
+
+    let anchor = String::from_str(&env, "cowrie");
+    MockReputationContractClient::new(&env, &contract_id).set_anchor_account(&account, &anchor);
+
+    assert_eq!(reader.anchor_for_account(account), Some(anchor));
+}
+
+#[test]
+fn check_allowance_passes_a_fresh_ok_anchor_and_refuses_the_rest() {
+    let env = Env::default();
+    let (contract_id, _) = setup(&env);
+    let reader = ReputationReader::new(&env, contract_id.clone());
+    let anchor = String::from_str(&env, "cowrie");
+    let policy = AllowancePolicy::default();
+    MockReputationContractClient::new(&env, &contract_id).set_status(&anchor, &1_800_000_000_000);
+    env.ledger().set_timestamp(1_800_000_005);
+
+    assert_eq!(
+        reader
+            .check_allowance(anchor.clone(), &policy)
+            .map(|view| view.status),
+        Ok(AnchorStatus::Ok)
+    );
+    assert_eq!(
+        reader.check_allowance(String::from_str(&env, "nobody"), &policy),
+        Err(Refusal::AnchorUnknown)
+    );
+
+    env.ledger().set_timestamp(1_800_003_601);
+    assert_eq!(
+        reader.check_allowance(anchor, &policy),
+        Err(Refusal::RecordStale)
+    );
 }

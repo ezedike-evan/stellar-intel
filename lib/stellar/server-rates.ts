@@ -8,11 +8,12 @@ import {
   type CorridorAsset,
 } from './anchors';
 import { resolveAnchor } from './sep1';
-import { assertSep38Capable, getSep38Price } from './sep38';
+import { assertSep38Capable, getSep38Price, Sep38RejectedQuoteError } from './sep38';
 import { getSep24Info } from './sep24';
 import { getSep6Info, Sep6AssetDisabledError } from './sep6';
 import { getFxRate } from '@/lib/fx/rates';
 import { referenceMidPrice } from '@/lib/fx/reference-mid';
+import { isOffMarket, priceDeviationBps } from '@/lib/fx/deviation';
 import { SepError, TimeoutError } from './errors';
 import { fetchReputationScores } from '@/lib/reputation/scores';
 import { flags } from '@/lib/flags';
@@ -26,6 +27,8 @@ export interface AnchorRateError {
   anchorId: string;
   anchorName: string;
   reason: string;
+  /** Set when the anchor answered with a quote we refused as untrustworthy. */
+  quoteRejected?: string;
 }
 
 export interface ServerRatesResult extends RateComparison {
@@ -167,7 +170,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
 }
 
 /** Fetches a /price, trying each supported context until one is accepted. */
-async function fetchPriceAcrossContexts(
+export async function fetchPriceAcrossContexts(
   quoteServer: string,
   sellAsset: string,
   buyAsset: string,
@@ -191,10 +194,36 @@ async function fetchPriceAcrossContexts(
         serverRatesConfig.sep38.retryAttempts
       );
     } catch (err) {
-      lastError = err;
+      // An untrustworthy answer says more than a later context being unsupported.
+      if (!(lastError instanceof Sep38RejectedQuoteError)) lastError = err;
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+/** What one unit of the sold asset is worth in the payout currency. */
+function referenceRateFor(asset: CorridorAsset, pegCode: string, fiatCode: string) {
+  return pegCode && pegCode !== 'USD'
+    ? getFxRate(pegCode, fiatCode).then((price) => ({
+        price,
+        source: 'fx' as const,
+        detail: `${asset.code} pegged to ${pegCode} × open.er-api ${pegCode}→${fiatCode}`,
+      }))
+    : referenceMidPrice({ code: asset.code, issuer: asset.issuer }, fiatCode, {
+        // Keep one FX source: USDC resolves through getFxRate, as the peg path does.
+        getUsdFxRate: (fiat) => getFxRate('USD', fiat),
+      });
+}
+
+/** The market-check fields for a quoted rate; empty when there is nothing to compare. */
+function marketCheck(quotedRate: number, referenceRate: number) {
+  const marketDeviationBps = priceDeviationBps(quotedRate, referenceRate);
+  if (marketDeviationBps === null) return {};
+  return {
+    marketReferenceRate: referenceRate,
+    marketDeviationBps,
+    offMarket: isOffMarket(marketDeviationBps),
+  };
 }
 
 /**
@@ -227,16 +256,7 @@ async function indicativeRate(
       `${anchor.name} SEP-24 /info`,
       serverRatesConfig.sep24Info.retryAttempts
     ),
-    pegCode && pegCode !== 'USD'
-      ? getFxRate(pegCode, fiatCode).then((price) => ({
-          price,
-          source: 'fx' as const,
-          detail: `${asset.code} pegged to ${pegCode} × open.er-api ${pegCode}→${fiatCode}`,
-        }))
-      : referenceMidPrice({ code: asset.code, issuer: asset.issuer }, fiatCode, {
-          // Keep one FX source: USDC resolves through getFxRate, as the peg path does.
-          getUsdFxRate: (fiat) => getFxRate('USD', fiat),
-        }),
+    referenceRateFor(asset, pegCode, fiatCode),
   ]);
 
   let assetInfo = info.withdraw[asset.code];
@@ -271,6 +291,7 @@ async function indicativeRate(
     source: 'sep24-fee', // rendered as "Indicative" by QuotePill
     referenceSource: ref.source,
     referenceDetail: ref.detail,
+    ...marketCheck(effectiveRate, ref.price),
     updatedAt: new Date(),
   };
 }
@@ -313,16 +334,7 @@ async function sep6IndicativeRate(
       SEP6_INFO_TIMEOUT_MS,
       `${anchor.name} SEP-6 /info`
     ),
-    pegCode && pegCode !== 'USD'
-      ? getFxRate(pegCode, fiatCode).then((price) => ({
-          price,
-          source: 'fx' as const,
-          detail: `${asset.code} pegged to ${pegCode} × open.er-api ${pegCode}→${fiatCode}`,
-        }))
-      : referenceMidPrice({ code: asset.code, issuer: asset.issuer }, fiatCode, {
-          // Keep one FX source: USDC resolves through getFxRate, as the peg path does.
-          getUsdFxRate: (fiat) => getFxRate('USD', fiat),
-        }),
+    referenceRateFor(asset, pegCode, fiatCode),
   ]);
 
   const feeFixed = config.feeFixed;
@@ -349,6 +361,7 @@ async function sep6IndicativeRate(
     source: 'sep6-fee',
     referenceSource: ref.source,
     referenceDetail: ref.detail,
+    ...marketCheck(effectiveRate, ref.price),
     updatedAt: new Date(),
   };
 }
@@ -431,8 +444,13 @@ export async function fetchCorridorRates(
   );
 
   let bestRateId = '';
-  if (rates.length > 0) {
-    const best = rates.reduce((a, b) => ((b.totalReceived ?? 0) > (a.totalReceived ?? 0) ? b : a));
+  // An off-market quote is probably a pricing error, so it never ranks as best.
+  // Nor does our estimate for an anchor whose own quote had to be refused.
+  const eligible = rates.filter((r) => r.offMarket !== true && !r.quoteRejected);
+  if (eligible.length > 0) {
+    const best = eligible.reduce((a, b) =>
+      (b.totalReceived ?? 0) > (a.totalReceived ?? 0) ? b : a
+    );
     bestRateId = best.anchorId;
   }
 
@@ -522,6 +540,7 @@ async function quoteAnchorOnCorridor(
   }
 
   const reasons: string[] = [];
+  let quoteRejected: string | undefined;
   const isUnverifiedPayout = anchor.unverifiedCorridors?.includes(corridorId) ?? false;
 
   // Tier 1 — firm SEP-38 quote: the anchor's own live price. Preferred when
@@ -550,7 +569,17 @@ async function quoteAnchorOnCorridor(
     const feeInSellAsset =
       price.fee && price.fee.asset === sellAsset ? Number(price.fee.total) : null;
 
+    // A missing reference must never drop or fail the anchor's own quote.
+    let market: ReturnType<typeof marketCheck> = {};
+    try {
+      const ref = await referenceRateFor(asset, corridor.fromPeg, corridor.to);
+      market = marketCheck(effectiveRate, ref.price);
+    } catch {
+      /* no reference: the quote stands unchecked */
+    }
+
     rates.push({
+      ...market,
       anchorId: anchor.id,
       anchorName: anchor.name,
       corridorId,
@@ -565,6 +594,7 @@ async function quoteAnchorOnCorridor(
     return;
   } catch (err) {
     reasons.push(`SEP-38: ${err instanceof Error ? err.message : String(err)}`);
+    if (err instanceof Sep38RejectedQuoteError) quoteRejected = err.message;
   }
 
   // Tier 2 — indicative estimate: live reference FX × the anchor's own
@@ -584,6 +614,7 @@ async function quoteAnchorOnCorridor(
     if (isUnverifiedPayout) {
       rate.unverifiedPayout = true;
     }
+    if (quoteRejected) rate.quoteRejected = quoteRejected;
     rates.push(rate);
     return;
   } catch (err) {
@@ -608,6 +639,7 @@ async function quoteAnchorOnCorridor(
       if (isUnverifiedPayout) {
         rate.unverifiedPayout = true;
       }
+      if (quoteRejected) rate.quoteRejected = quoteRejected;
       rates.push(rate);
       return;
     } catch (err) {
@@ -619,5 +651,6 @@ async function quoteAnchorOnCorridor(
     anchorId: anchor.id,
     anchorName: anchor.name,
     reason: reasons.join(' | '),
+    ...(quoteRejected ? { quoteRejected } : {}),
   });
 }

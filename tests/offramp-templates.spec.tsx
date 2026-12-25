@@ -1,3 +1,4 @@
+import '@/tests/fixtures/moneygram-served';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { flags } from '@/lib/flags';

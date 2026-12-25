@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DeliveryRecord, WebhookEvent, WebhookSubscription } from '@/lib/webhooks/types';
+import { InMemoryWebhookStore, _setWebhookStore, getWebhookStore } from '@/lib/webhooks/store';
+import type {
+  DeliveryRecord,
+  WebhookEvent,
+  WebhookEventKind,
+  WebhookSubscription,
+} from '@/lib/webhooks/types';
 
 // Tests for the Postgres-backed webhook store (#1337).
 //
@@ -46,6 +52,17 @@ function makeFakeDb() {
     if (sql.includes('FROM webhook_events WHERE id = $1')) {
       const row = events.get((params as [string])[0]);
       return { rows: row ? [row] : [] };
+    }
+
+    if (sql.includes('FROM webhook_events WHERE kind = ANY')) {
+      const [kinds, limit] = params as [string[], number];
+      const wanted = new Set(kinds);
+      const rows = [...events.values()]
+        .filter((e) => wanted.has(e['kind'] as string))
+        .sort((a, b) => (b['created_at'] as Date).getTime() - (a['created_at'] as Date).getTime())
+        .slice(0, limit)
+        .map((e) => ({ ...e }));
+      return { rows };
     }
 
     if (sql.includes('INSERT INTO webhook_subscriptions')) {
@@ -402,6 +419,104 @@ describe('PostgresWebhookStore (#1337)', () => {
     });
   });
 
+  describe('listRecentEvents', () => {
+    const FAILED_EVENT: WebhookEvent = {
+      id: 'evt-failed-1',
+      kind: 'intent.failed',
+      createdAt: '2026-11-20T12:00:00.000Z',
+      idempotencyKey: 'intent.failed:hash',
+      payload: {
+        intentHash: '0'.repeat(64),
+        anchorId: 'cowrie',
+        corridor: 'usdc-ngn',
+        outcome: 'error',
+      },
+    };
+    const STATUS_EVENT: WebhookEvent = {
+      id: 'evt-status-1',
+      kind: 'anchor.status_changed' as WebhookEventKind,
+      createdAt: '2026-11-20T12:00:00.000Z',
+      idempotencyKey: 'anchor.status_changed:cowrie:active',
+      payload: {
+        anchorId: 'cowrie',
+        from: null,
+        to: 'active',
+        checkedAt: '2026-11-20T12:00:00.000Z',
+        uptimeBps: null,
+      },
+    };
+
+    it('sends parameterized ANY-kind SQL with [kinds, limit] and parses the bodies', async () => {
+      const { store, db } = await loadWithFakeDb();
+      await store.recordEvent(FAILED_EVENT);
+      await store.recordEvent({
+        ...STATUS_EVENT,
+        id: 'evt-old',
+        idempotencyKey: 'k-old',
+        createdAt: '2026-11-20T09:00:00.000Z',
+      });
+      await store.recordEvent({
+        ...STATUS_EVENT,
+        id: 'evt-new',
+        idempotencyKey: 'k-new',
+        createdAt: '2026-11-20T12:00:00.000Z',
+      });
+
+      const results = await store.listRecentEvents(
+        ['anchor.status_changed' as WebhookEventKind],
+        5
+      );
+
+      const call = db.query.mock.calls.find(([sql]) => String(sql).includes('kind = ANY')) as [
+        string,
+        unknown[],
+      ];
+      expect(call).toBeDefined();
+      expect(call[0]).toContain('WHERE kind = ANY($1::text[])');
+      expect(call[0]).toContain('ORDER BY created_at DESC');
+      expect(call[0]).toContain('LIMIT $2');
+      expect(call[1]).toEqual([['anchor.status_changed'], 5]);
+
+      expect(results.map((e) => e.id)).toEqual(['evt-new', 'evt-old']);
+      expect(results[0]!.kind).toBe('anchor.status_changed');
+      expect(results[0]!.payload).toEqual(STATUS_EVENT.payload);
+    });
+
+    it('excludes other kinds, returns newest first, and caps by limit', async () => {
+      const { store } = await loadWithFakeDb();
+      const base = {
+        ...STATUS_EVENT,
+        payload: { anchorId: 'cowrie', from: null, to: 'active', checkedAt: null, uptimeBps: 9500 },
+      };
+      await store.recordEvent({
+        ...base,
+        id: 'a',
+        idempotencyKey: 'k-a',
+        createdAt: '2026-11-20T09:00:00.000Z',
+      });
+      await store.recordEvent({
+        ...base,
+        id: 'b',
+        idempotencyKey: 'k-b',
+        createdAt: '2026-11-20T10:00:00.000Z',
+      });
+      await store.recordEvent({
+        ...base,
+        id: 'c',
+        idempotencyKey: 'k-c',
+        createdAt: '2026-11-20T11:00:00.000Z',
+      });
+      await store.recordEvent({ ...FAILED_EVENT, id: 'd' });
+
+      const results = await store.listRecentEvents(
+        ['anchor.status_changed' as WebhookEventKind],
+        2
+      );
+
+      expect(results.map((e) => e.id)).toEqual(['c', 'b']);
+    });
+  });
+
   describe('getDelivery (WHK007)', () => {
     it('returns one delivery by id with ISO timestamps, and null for an unknown id', async () => {
       const { store } = await loadWithFakeDb();
@@ -465,5 +580,56 @@ describe('getWebhookStore (#1337)', () => {
     const { getWebhookStore, InMemoryWebhookStore } = await import('@/lib/webhooks/store');
 
     expect(getWebhookStore()).toBeInstanceOf(InMemoryWebhookStore);
+  });
+});
+
+describe('InMemoryWebhookStore.listRecentEvents', () => {
+  beforeEach(() => {
+    _setWebhookStore(new InMemoryWebhookStore());
+  });
+
+  afterEach(() => {
+    _setWebhookStore(null);
+  });
+
+  it('returns only the requested kind, newest first, capped by limit', async () => {
+    const store = getWebhookStore();
+    const older: WebhookEvent = {
+      id: '1',
+      kind: 'anchor.status_changed' as WebhookEventKind,
+      createdAt: '2026-11-20T09:00:00.000Z',
+      idempotencyKey: 'k-1',
+      payload: {},
+    };
+    const health: WebhookEvent = {
+      id: '2',
+      kind: 'anchor.health_status_changed',
+      createdAt: '2026-11-20T10:00:00.000Z',
+      idempotencyKey: 'k-2',
+      payload: {},
+    };
+    const newer: WebhookEvent = {
+      id: '3',
+      kind: 'anchor.status_changed' as WebhookEventKind,
+      createdAt: '2026-11-20T11:00:00.000Z',
+      idempotencyKey: 'k-3',
+      payload: {},
+    };
+
+    await store.recordEvent(older);
+    await store.recordEvent(health);
+    await store.recordEvent(newer);
+
+    const byStatus = await store.listRecentEvents(
+      ['anchor.status_changed' as WebhookEventKind],
+      10
+    );
+    expect(byStatus.map((e) => e.id)).toEqual(['3', '1']);
+
+    const capped = await store.listRecentEvents(['anchor.status_changed' as WebhookEventKind], 1);
+    expect(capped.map((e) => e.id)).toEqual(['3']);
+
+    const byHealth = await store.listRecentEvents(['anchor.health_status_changed'], 10);
+    expect(byHealth.map((e) => e.id)).toEqual(['2']);
   });
 });

@@ -47,6 +47,13 @@ vi.mock('@/lib/stellar/horizon', () => ({
   signAndSubmitPayment: vi.fn(),
 }));
 
+// The health and price check runs before the anchor is contacted; this suite is
+// about what happens after it passes. A plain function, so restoreAllMocks keeps it.
+vi.mock('@/lib/payment-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/payment-check')>()),
+  checkBeforePayment: async () => ({ decision: 'allow', reasons: [], alternatives: [] }),
+}));
+
 import * as sep10 from '@/lib/stellar/sep10';
 import * as sep24 from '@/lib/stellar/sep24';
 import * as anchors from '@/lib/stellar/anchors';
@@ -194,7 +201,7 @@ describe('[#108] anchor returns 500 mid-flow', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 
-  it('does not render the KYC iframe when withdraw POST fails with 500', async () => {
+  it('does not offer the anchor page when withdraw POST fails with 500', async () => {
     render(
       createElement(ExecuteDrawer, {
         rate: RATE,
@@ -209,7 +216,7 @@ describe('[#108] anchor returns 500 mid-flow', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy());
 
-    expect(screen.queryByRole('dialog', { name: /kyc/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /page/i })).toBeNull();
     expect(mockInitiateWithdraw).toHaveBeenCalledOnce();
     expect(mockAuthenticate).toHaveBeenCalledOnce();
   });

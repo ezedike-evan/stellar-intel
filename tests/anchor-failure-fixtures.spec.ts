@@ -36,10 +36,8 @@ const FAILURE_TYPE: Record<string, ProbeFailureType> = {
 /** What the nightly validator records for each, with and without a SEP-24 requirement. */
 const NIGHTLY: Record<string, { requiresSep24: boolean; ok: boolean; error: string | null }[]> = {
   'html-toml': [
-    // The nightly validator does not parse TOML: a 2xx body is only searched for
-    // TRANSFER_SERVER_SEP0024. Integrity is the five-minute toml-integrity probe's job.
-    { requiresSep24: true, ok: false, error: 'missing TRANSFER_SERVER_SEP0024 (SEP-24)' },
-    { requiresSep24: false, ok: true, error: null },
+    { requiresSep24: true, ok: false, error: 'stellar.toml is a web page (HTML)' },
+    { requiresSep24: false, ok: false, error: 'stellar.toml is a web page (HTML)' },
   ],
   'expired-cert': [{ requiresSep24: false, ok: false, error: 'TypeError:CERT_HAS_EXPIRED' }],
   timeout: [{ requiresSep24: false, ok: false, error: 'AbortError' }],

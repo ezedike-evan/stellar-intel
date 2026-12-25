@@ -30,12 +30,12 @@ export function isAnchorAssetEnabled(assetCode: string): boolean {
 // - fchain.io: SEP-6 /info only lists crypto assets (BCH, ETH, USDT, WICC, XRP, STM). No fiat settlement available. (Verified 2026-06-28)
 
 export const ANCHORS: Anchor[] = [
-  // stellar.moneygram.com: SWITCHED OFF 2026-12-08, every lane. Since 2026-12-02 its
+  // stellar.moneygram.com: SWITCHED OFF 2026-12-25, every lane. Since 2026-12-02 its
   // /.well-known/stellar.toml answers an HTML page instead of a TOML ("Your wallet app is
   // using an older version of MoneyGram Ramps that is no longer supported. Please contact
   // your wallet provider and ask them to update to the latest version of MoneyGram Ramps."),
   // so there is no SIGNING_KEY, WEB_AUTH_ENDPOINT or TRANSFER_SERVER_SEP0024 to trust and
-  // no rate comes back (ledger: ok 2026-12-01, failed every night 2026-12-03 to 12-07 with
+  // no rate comes back (ledger: ok 2026-12-01, failed every night since 2026-12-03, first with
   // "missing TRANSFER_SERVER_SEP0024"). Health checks are off too (healthChecksOff): the
   // probe cannot succeed against an HTML page. usdc-ngn, usdc-kes, usdc-ghs and usdc-mxn
   // had no other anchor and are in V11_CORRIDOR_IDS below; usdc-brl is still served.
@@ -140,15 +140,6 @@ export const ANCHORS: Anchor[] = [
     assetIssuer: 'GASBV6W7GGED66MXEVC7YZHTWWYMSVYEY35USF2HJZBLABLYIFQGXZY6',
     seps: ['sep10', 'sep24'],
   },
-  // mykobo.co: DELISTED 2026-09-06. Its stellar.toml still advertises both
-  // TRANSFER_SERVER and TRANSFER_SERVER_SEP0024 on stellar.mykobo.co, and that
-  // host has no A or AAAA record — every SEP-6 and SEP-24 call fails to connect.
-  // The TOML itself still serves 200, so a check that stops at the TOML reads
-  // this anchor as healthy; the nightly probe follows the advertised endpoint
-  // and does not. Nothing here is fixable from our side: re-list when MyKobo
-  // publishes a transfer server that resolves. Was: EURC issuer
-  // GAQRF3UGHBT6JYQZ7YSUYCIYWAF4T2SAA5237Q5LIQYJOHHFAWDXZ7NM, usdc-eur,
-  // seps sep6/sep24/sep31.
   // ultracapital.xyz: NOT integrated — crypto yield-token platform, no fiat off-ramp.
   // Verified 2026-06-29. TOML present (SEP-6 + SEP-24). SEP-24 /info withdraw assets: ETH,
   // yUSDC, BTC, yBTC, yXLM, yETH. anchor_asset_type = "crypto" throughout — no fiat corridor.
@@ -243,6 +234,7 @@ export const ANCHORS: Anchor[] = [
   // canonical issuer, so the registered assetIssuer is USDC_ISSUER — no look-alike.
   {
     id: 'perahub',
+    watchOnly: true,
     name: 'PeraHub',
     homeDomain: 'stellar.perahub.com.ph',
     corridors: [],
@@ -295,6 +287,7 @@ export const ANCHORS: Anchor[] = [
   // is status=test, so they are deliberately not registered here.
   {
     id: 'clpx',
+    watchOnly: true,
     name: 'KB Trading (CLPX)',
     homeDomain: 'kbtrading.org',
     corridors: [],
@@ -331,6 +324,24 @@ export const ANCHORS: Anchor[] = [
   // answers 200. Was: USDC (canonical issuer), usdc-usd (unverified), seps
   // sep6/sep10/sep24/sep31, transfer server
   // https://api.finclusive.com/stellar/transfer. See docs/anchors/delisted.md.
+  // mykobo.co: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Verified 2026-12-22:
+  // stellar.toml answers 200 (text/plain), ORG_NAME "MYKOBO".
+  // TRANSFER_SERVER https://stellar.mykobo.co/sep6, TRANSFER_SERVER_SEP0024 .../sep24,
+  // DIRECT_PAYMENT_SERVER .../sep31, WEB_AUTH_ENDPOINT .../auth, KYC_SERVER .../kyc.
+  // One currency: EURC (anchor_asset EUR, fiat, live).
+  // SEP-6, SEP-24 and SEP-31 /info: host does not resolve, so none connects.
+  // SEP-10 /auth: same, no DNS record for stellar.mykobo.co.
+  {
+    id: 'mykobo',
+    name: 'MyKobo',
+    homeDomain: 'mykobo.co',
+    corridors: [],
+    watchOnly: true,
+    assetCode: 'EURC',
+    assetIssuer: 'GAQRF3UGHBT6JYQZ7YSUYCIYWAF4T2SAA5237Q5LIQYJOHHFAWDXZ7NM',
+    seps: ['sep6', 'sep10', 'sep24', 'sep31'],
+  },
 ];
 
 export const KNOWN_ANCHORS = ANCHORS;
@@ -665,7 +676,7 @@ export const V11_CORRIDOR_IDS: ReadonlySet<string> = new Set([
   // Argentina is still served through latamex; Peru has no served corridor.
   'ars-ars',
   'pen-pen',
-  // usdc-ngn, usdc-kes, usdc-ghs and usdc-mxn: switched off 2026-12-08, MoneyGram's TOML is an
+  // usdc-ngn, usdc-kes, usdc-ghs and usdc-mxn: switched off 2026-12-25, MoneyGram's TOML is an
   // HTML "no longer supported" page (see its entry). No other anchor serves them.
   'usdc-ngn',
   'usdc-kes',

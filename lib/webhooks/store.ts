@@ -1,6 +1,12 @@
 import { hasDatabaseUrl } from '@/lib/reputation/pool';
 import { PostgresWebhookStore } from './postgres';
-import type { WebhookEvent, WebhookSubscription, DeliveryRecord, DeliveryStatus } from './types';
+import type {
+  WebhookEvent,
+  WebhookSubscription,
+  DeliveryRecord,
+  DeliveryStatus,
+  WebhookEventKind,
+} from './types';
 
 export interface DeliveryQuery {
   status?: DeliveryStatus | undefined;
@@ -26,6 +32,11 @@ export interface WebhookStore {
   recordEvent(event: WebhookEvent): Promise<boolean>;
   /** The stored envelope for a dispatched event, for replaying a dead-lettered delivery. */
   getEvent(id: string): Promise<WebhookEvent | null>;
+  /**
+   * The most recent stored events whose kind is in `kinds`, newest first, capped at
+   * `limit`. Used to render the anchor feed's dated transition items.
+   */
+  listRecentEvents(kinds: readonly WebhookEventKind[], limit: number): Promise<WebhookEvent[]>;
 }
 
 export class InMemoryWebhookStore implements WebhookStore {
@@ -44,6 +55,19 @@ export class InMemoryWebhookStore implements WebhookStore {
   async getEvent(id: string): Promise<WebhookEvent | null> {
     const event = this.events.get(id);
     return event ? structuredClone(event) : null;
+  }
+
+  async listRecentEvents(
+    kinds: readonly WebhookEventKind[],
+    limit: number
+  ): Promise<WebhookEvent[]> {
+    const wanted = new Set(kinds);
+    const rawLimit = Math.max(1, Math.min(500, limit));
+    const results = [...this.events.values()]
+      .filter((e) => wanted.has(e.kind))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, rawLimit);
+    return results.map((e) => structuredClone(e));
   }
 
   async saveSubscription(sub: WebhookSubscription): Promise<void> {

@@ -7,7 +7,7 @@ exports[`HomePage > matches snapshot 1`] = `
   <script
     type="application/ld+json"
   >
-    {"@context":"https://schema.org","@type":"FinancialProduct","name":"Stellar Intel","description":"A public health and reputation record for Stellar off-ramp anchors. Every registered anchor is probed every five minutes across four signals, with the scoring method published.","url":"https://stellar-intel.vercel.app","applicationCategory":"FinanceApplication"}
+    {"@context":"https://schema.org","@type":"FinancialProduct","name":"Stellar Intel","description":"A public health and reputation record for Stellar off-ramp anchors. Every registered anchor is probed on a recurring schedule across four signals, with the measured cadence and the scoring method published.","url":"https://stellar-intel.vercel.app","applicationCategory":"FinanceApplication"}
   </script>
   <section
     aria-labelledby="hero-heading"
@@ -23,7 +23,8 @@ exports[`HomePage > matches snapshot 1`] = `
           aria-hidden="true"
           class="bg-control-border inline-block h-px w-6"
         />
-        probed every 5 minutes · 4 signals
+        probed on a schedule
+         · 4 signals
       </p>
       <h1
         class="type-display"
@@ -44,8 +45,8 @@ exports[`HomePage > matches snapshot 1`] = `
         class="text-secondary-text measure mt-6 text-base sm:text-lg"
       >
         A directory records what an anchor declares about itself, and stays correct until that anchor's deployment changes without the listing changing with it. This is the other half: 
-        eleven
-         registered off-ramp anchors, probed on a clock, with the scoring method published and small samples labelled as small.
+        twelve
+         registered off-ramp anchors, probed on a recurring schedule, with the scoring method published and small samples labelled as small.
       </p>
       <div
         class="mt-10 flex flex-wrap items-center gap-3"
@@ -72,10 +73,13 @@ exports[`HomePage > matches snapshot 1`] = `
           class="border-border text-fg-muted flex items-center justify-between border-b px-4 py-3 font-mono text-xs tracking-wide"
         >
           <span>
-            usdc → ngn
+            usdc
+             → 
+            brl
           </span>
           <span>
-            100.00 USDC
+            100.00 
+            USDC
           </span>
         </div>
         <div
@@ -92,7 +96,7 @@ exports[`HomePage > matches snapshot 1`] = `
             <p
               class="text-accent mt-2 font-mono text-4xl font-medium tracking-tight tabular-nums"
             >
-              NGN 158,000.00
+              R$158,000.00
             </p>
             <dl
               class="border-border mt-5 space-y-2 border-t pt-4 font-mono text-xs"
@@ -122,7 +126,7 @@ exports[`HomePage > matches snapshot 1`] = `
                 <dd
                   class="text-secondary-text tabular-nums"
                 >
-                  1 USDC = 1,600 NGN
+                  1 USDC = 1,600 BRL
                 </dd>
               </div>
             </dl>
@@ -159,7 +163,7 @@ exports[`HomePage > matches snapshot 1`] = `
           id="registry-heading"
         >
           The 
-          eleven
+          twelve
         </h2>
         <p
           class="text-fg-muted font-mono text-xs tracking-wide"
@@ -564,14 +568,14 @@ exports[`HomePage > matches snapshot 1`] = `
                     Best
                   </span>
                   <span
-                    aria-label="Firm quote expires in 60 seconds"
+                    aria-label="Firm quote expires in 1m 00s"
                     aria-live="polite"
                     class="rounded-full bg-accent-subtle px-2 py-0.5 text-xs font-medium text-status-up"
                     role="timer"
                   >
                     Firm · 
-                    60
-                    s left
+                    1m 00s
+                     left
                   </span>
                 </div>
               </td>
@@ -655,7 +659,7 @@ exports[`HomePage > matches snapshot 1`] = `
           <p
             class="text-secondary-text text-base sm:col-span-7"
           >
-            Every registered anchor, every five minutes, across four signals: did the endpoint answer, does stellar.toml still parse, does the issuer still match the asset on-chain, was a quote available.
+            Every registered anchor, on every probe sweep, across four signals: did the endpoint answer, does stellar.toml still parse, does the issuer still match the asset on-chain, was a quote available. How often sweeps actually run is measured and published on the method page.
           </p>
         </li>
         <li
@@ -916,7 +920,7 @@ exports[`HomePage > matches snapshot 1`] = `
             hidden=""
             id="faq-panel-2"
           >
-            An explorer tells you what settled on-chain. An anchor's own app tells you what that anchor says about itself. Neither answers "did this anchor respond on its endpoints this week, and does its stellar.toml still match what is on-chain" — that is the record we keep, on a five-minute clock, with the scoring method published and small samples labelled as small. The execution path is real and non-custodial, but the record is the half that works without anyone's cooperation.
+            An explorer tells you what settled on-chain. An anchor's own app tells you what that anchor says about itself. Neither answers "did this anchor respond on its endpoints this week, and does its stellar.toml still match what is on-chain" — that is the record we keep, on a recurring probe sweep whose measured cadence is published on the methodology page, with the scoring method published and small samples labelled as small. The execution path is real and non-custodial, but the record is the half that works without anyone's cooperation.
           </dd>
         </div>
         <div>

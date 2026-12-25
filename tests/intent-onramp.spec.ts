@@ -1,3 +1,4 @@
+import '@/tests/fixtures/moneygram-served';
 import { describe, expect, it, vi } from 'vitest';
 import { Account, Keypair, Operation, Networks, TransactionBuilder } from '@stellar/stellar-sdk';
 import { createOnrampIntent, type OnrampIntentDeps } from '@/lib/intent/onramp';

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { formatSettleDuration } from '@/lib/format';
 import { quoteSecondsLeft } from '@/lib/quote-availability';
 import type { AnchorRate } from '@/types';
 
@@ -70,14 +71,15 @@ export function QuotePill({ source, expiresAt, onExpire }: QuotePillProps) {
       );
     }
 
+    const timeLabel = formatSettleDuration(timeLeft * 1000);
     return (
       <span
         className="rounded-full bg-accent-subtle px-2 py-0.5 text-xs font-medium text-status-up"
         role="timer"
         aria-live="polite"
-        aria-label={`Firm quote expires in ${timeLeft} seconds`}
+        aria-label={`Firm quote expires in ${timeLabel}`}
       >
-        Firm &middot; {timeLeft}s left
+        Firm &middot; {timeLabel} left
       </span>
     );
   }

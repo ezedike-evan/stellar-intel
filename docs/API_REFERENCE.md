@@ -36,6 +36,7 @@ the hardening contract (see `lib/api/v1.ts`):
 - **Anchors**
   - [`GET /api/v1/anchor-health/ledger`](#get-apiv1anchor-healthledger)
   - [`GET /api/v1/anchors/census`](#get-apiv1anchorscensus)
+  - [`GET /api/v1/anchors/passing`](#get-apiv1anchorspassing)
   - [`GET /api/v1/anchors/{id}/badge.svg`](#get-apiv1anchorsidbadgesvg)
   - [`GET /api/v1/anchors/{id}/health`](#get-apiv1anchorsidhealth)
   - [`GET /api/v1/anchors/{id}/price-history`](#get-apiv1anchorsidprice-history)
@@ -289,6 +290,7 @@ Serves the committed anchor census (constants/anchor-census-rows.json), covering
 | Name | In | Type | Required | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `tier` | `query` | `"routable" | "health-only" | "listed"` | No | Restrict the response to one tier. Omit for every row. |
+| `fiat` | `query` | `"fiat" | "crypto-only" | "unknown"` | No | Restrict to anchors by what backs their currencies. Omit for every row. |
 | `network` | `query` | `"mainnet" | "testnet"` | No | Network to return. Defaults to mainnet; testnet rows are never returned without it. |
 
 #### Responses
@@ -296,7 +298,31 @@ Serves the committed anchor census (constants/anchor-census-rows.json), covering
 | Status | Description | Content-Type | Schema |
 | :--- | :--- | :--- | :--- |
 | `200` | The anchor census, optionally filtered by tier | `application/json` | `AnchorCensusResponse` |
-| `400` | Invalid `tier` or `network` value | `application/json` | `ApiError` |
+| `400` | Invalid `tier`, `fiat` or `network` value | `application/json` | `ApiError` |
+| `429` | Rate limited | `application/json` | `ApiError` |
+
+---
+
+### `GET /api/v1/anchors/passing`
+
+**Summary:** List the anchors on a corridor that pass the allowance check  
+
+Which anchors on a corridor the cash-out allowance would let an agent pay now, best priced first, and why the others are refused. Required scope: quotes:read.
+
+#### Parameters
+
+| Name | In | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `corridor` | `query` | `string` | **Yes** | Corridor id, e.g. usdc-brl |
+| `maxStalenessSeconds` | `query` | `integer` | No | - |
+| `maxDeviationBps` | `query` | `integer` | No | - |
+
+#### Responses
+
+| Status | Description | Content-Type | Schema |
+| :--- | :--- | :--- | :--- |
+| `200` | Passing and failing anchors with reasons | `application/json` | `CorridorAllowance` |
+| `400` | Missing or unknown corridor, or a threshold out of range | `application/json` | `ApiError` |
 | `429` | Rate limited | `application/json` | `ApiError` |
 
 ---

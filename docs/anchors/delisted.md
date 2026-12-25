@@ -1,6 +1,6 @@
 # Delisted anchors
 
-**Last reviewed:** 2026-12-08
+**Last reviewed:** 2026-12-25
 
 Anchors removed from [`constants/anchors.ts`](../../constants/anchors.ts) because
 they stopped serving the rails they were registered for. Each entry records why,
@@ -30,11 +30,11 @@ the old ledger row until the nightly job rewrites it.
 
 ## Open follow-ups
 
-| Anchor     | Delisted   | Corridor | Follow up                                               |
-| ---------- | ---------- | -------- | ------------------------------------------------------- |
-| Bitnovo    | 2026-10-25 | usdc-eur | Check whether `stellar.bitnovo.com` serves 200 again    |
-| FinClusive | 2026-10-25 | usdc-usd | Check whether the `api.finclusive.com` cert was renewed |
-| MyKobo     | 2026-09-06 | usdc-eur | Check whether a transfer server that resolves is listed |
+| Anchor     | Delisted   | Corridor | Follow up                                                                                   |
+| ---------- | ---------- | -------- | ------------------------------------------------------------------------------------------- |
+| Bitnovo    | 2026-10-25 | usdc-eur | Check whether `stellar.bitnovo.com` serves 200 again                                        |
+| FinClusive | 2026-10-25 | usdc-usd | Check whether the `api.finclusive.com` cert was renewed                                     |
+| MyKobo     | 2026-09-06 | usdc-eur | Watched (watch-only entry); route again only when a transfer server that resolves is listed |
 
 Contacting the operator is the only way any of these come back. None is fixable
 from our side.
@@ -143,7 +143,7 @@ users.
 
 ### MoneyGram (`moneygram`, `stellar.moneygram.com`), corridors `usdc-ngn`, `usdc-kes`, `usdc-ghs`, `usdc-mxn` and `usdc-brl`
 
-- **Switched off:** 2026-12-08
+- **Switched off:** 2026-12-25
 - **Why:** `https://stellar.moneygram.com/.well-known/stellar.toml` no longer
   serves a TOML. On 2026-12-08 it answered HTTP 200 with `content-type: text/html`
   (`last-modified: Wed, 02 Dec 2026 21:23:48 GMT`), a page that says:
@@ -157,7 +157,7 @@ users.
   `GET /api/rates/usdc-ngn`, `usdc-kes`, `usdc-ghs` and `usdc-mxn` returned no
   rate, with MoneyGram as the only error, and the tables were empty. The ledger
   probe recorded MoneyGram `ok` on 2026-12-01 and `fail` on every nightly run
-  from 2026-12-03 to 2026-12-07 (`missing TRANSFER_SERVER_SEP0024 (SEP-24)`).
+  since 2026-12-03, most recently on 2026-12-25 (`stellar.toml is a web page (HTML)`).
   Its old SEP-24 `/info`
   (`https://stellar.moneygram.com/stellaradapterservice/sep24/info`) still
   answered JSON on 2026-12-08, but a transfer server that its own TOML no longer
@@ -173,7 +173,7 @@ users.
   `usdc-ngn`, `usdc-kes`, `usdc-ghs` and `usdc-mxn` have no other anchor, so they
   are in `V11_CORRIDOR_IDS` and out of the selectors.
 - **Health checks:** off (`healthChecksOff`). Its ledger entry keeps the last real
-  observation, the nightly run of 2026-12-07.
+  observation, the nightly run of 2026-12-25.
 - **Was:** corridors `usdc-ngn`, `usdc-kes`, `usdc-ghs`, `usdc-mxn` and
   `usdc-brl`, `seps` `sep10` and `sep24`, `sep10ClientDomain: true`, USDC
   (canonical issuer), SEP-24 at

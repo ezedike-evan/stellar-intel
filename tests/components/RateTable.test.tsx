@@ -189,6 +189,22 @@ describe('RateTable', () => {
     expect(screen.queryByText('Unverified payout')).not.toBeInTheDocument();
   });
 
+  it('shows an "Off market" badge only on a flagged quote', () => {
+    const flagged: RateComparison = {
+      ...mockRates,
+      rates: [
+        { ...makeRate('cowrie', 154840), offMarket: true, marketDeviationBps: -9685 },
+        makeRate('flutterwave', 153260),
+      ],
+    };
+
+    render(
+      <RateTable rates={flagged} isLoading={false} error={undefined} onSelectAnchor={vi.fn()} />
+    );
+
+    expect(screen.getAllByText('Off market')).toHaveLength(1);
+  });
+
   it('the best rate row includes the "Best Rate" badge', () => {
     render(
       <RateTable rates={mockRates} isLoading={false} error={undefined} onSelectAnchor={vi.fn()} />

@@ -887,8 +887,10 @@ export async function getWithdrawTransactionRecord(
 
   return {
     withdrawAnchorAccount: tx['withdraw_anchor_account'] as string,
-    memo: (tx['memo'] as string) ?? '',
-    memoType: (tx['memo_type'] as string) ?? 'text',
+    // SEP-24 names these `withdraw_memo*`. The bare names are kept for anchors that
+    // send them: a payment without its memo cannot be matched to the user.
+    memo: ((tx['withdraw_memo'] ?? tx['memo']) as string) ?? '',
+    memoType: ((tx['withdraw_memo_type'] ?? tx['memo_type']) as string) ?? 'text',
     ...(tx['amount_in'] !== undefined && { amountIn: tx['amount_in'] as string }),
     ...(tx['amount_out'] !== undefined && { amountOut: tx['amount_out'] as string }),
     ...(tx['amount_out_asset'] !== undefined && {

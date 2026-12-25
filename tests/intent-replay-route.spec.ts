@@ -1,3 +1,4 @@
+import '@/tests/fixtures/moneygram-served';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { Keypair } from '@stellar/stellar-sdk';

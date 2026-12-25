@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { walletNetworkError } from '@/lib/stellar/app-network';
 import type { FreighterState } from '@/types';
 
 import {
@@ -62,7 +63,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
 
         const networkName = netResult.network ?? null;
-        const networkError = networkName !== 'PUBLIC' ? 'Please switch Freighter to Mainnet' : null;
+        const networkError = walletNetworkError(networkName);
 
         setState({
           isInstalled: true,
@@ -95,8 +96,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
           if (!mountedRef.current) return;
 
           const networkName = result.network ?? null;
-          const networkError =
-            networkName !== 'PUBLIC' ? 'Please switch Freighter to Mainnet' : null;
+          const networkError = walletNetworkError(networkName);
 
           setState((s: FreighterState) => {
             if (
@@ -142,7 +142,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       if (!mountedRef.current) return;
 
       const networkName = netResult.network ?? null;
-      const networkError = networkName !== 'PUBLIC' ? 'Please switch Freighter to Mainnet' : null;
+      const networkError = walletNetworkError(networkName);
 
       setState({
         isInstalled: true,
@@ -160,7 +160,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       if (message.includes('User rejected')) {
         mappedError = new UserRejectedError();
       } else if (
-        message.includes('switch Freighter to Mainnet') ||
+        message.includes('Please switch Freighter to') ||
         message.includes('Network mismatch')
       ) {
         mappedError = new NetworkError(message);

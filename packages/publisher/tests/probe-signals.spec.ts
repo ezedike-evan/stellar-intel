@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   aggregateProbeSignals,
   buildProbeSignalsPayload,
+  deriveAnchorStatus,
   fetchProbeSamples,
   publishProbeSignals,
   runBatch,
@@ -13,6 +14,14 @@ import {
   type QueryExecutor,
   type ProbeLedgerRow,
 } from '../src/batch';
+
+/** What `toProbeSignalArgs` sends for {@link VERDICT}. */
+const VERDICT = { status: 'ok' as const, priceDeviationBps: null, checkedAtMs: 1_766_000_000_000 };
+const VERDICT_ARGS = {
+  price_deviation_bps: undefined,
+  status: 0,
+  checked_at_ms: 1_766_000_000_000n,
+};
 
 const SAMPLE_OUTCOME: OutcomeRow = {
   intentHash: 'abc123',
@@ -182,7 +191,7 @@ describe('aggregateProbeSignals', () => {
       domainToAnchorId: { 'cowrie.exchange': 'cowrie', 'ngnc.online': 'ngnc' },
     });
 
-    expect(payload.version).toBe(1);
+    expect(payload.version).toBe(2);
     expect(payload.signals).toHaveLength(2);
     const cowrie = payload.signals.find((s) => s.anchorId === 'cowrie')!;
     const ngnc = payload.signals.find((s) => s.anchorId === 'ngnc')!;
@@ -337,7 +346,7 @@ describe('aggregateProbeSignals', () => {
 });
 
 describe('buildProbeSignalsPayload', () => {
-  it('wraps signals with version 1', () => {
+  it('wraps signals with version 2', () => {
     const payload = buildProbeSignalsPayload([
       {
         anchorId: 'cowrie',
@@ -345,20 +354,21 @@ describe('buildProbeSignalsPayload', () => {
         p50LatencyMs: 100,
         p95LatencyMs: 200,
         driftFlagCount: 0,
+        ...VERDICT,
       },
     ]);
-    expect(payload.version).toBe(1);
+    expect(payload.version).toBe(2);
     expect(payload.signals).toHaveLength(1);
     expect(payload.signals[0]!.anchorId).toBe('cowrie');
   });
 
   it('is versioned so consumer crate can distinguish shape', () => {
     const payload = buildProbeSignalsPayload([]);
-    expect(payload.version).toBe(1);
+    expect(payload.version).toBe(2);
     // JSON round-trips the version field, which the Rust consumer matches on.
     const json = JSON.stringify(payload);
     const parsed = JSON.parse(json) as { version: number };
-    expect(parsed.version).toBe(1);
+    expect(parsed.version).toBe(2);
   });
 });
 
@@ -402,6 +412,26 @@ describe('fetchProbeSamples', () => {
     expect(rows[0]!.reachable).toBe(true);
   });
 
+  it('maps value and schema_version, defaulting old rows', async () => {
+    const at = '2026-08-14T10:00:00.000Z';
+    const base = { kind: 'price', reachable: 1, latency_ms: 1, probed_at: at };
+    const executor = vi.fn().mockResolvedValue({
+      rows: [
+        { ...base, domain: 'new.example', value: '-12.5', schema_version: 2 },
+        { ...base, domain: 'old.example' },
+      ],
+    });
+
+    const rows = await fetchProbeSamples(
+      executor as unknown as QueryExecutor,
+      7,
+      new Date('2026-08-15T12:00:00.000Z')
+    );
+
+    expect(rows[0]).toMatchObject({ value: -12.5, schemaVersion: 2 });
+    expect(rows[1]).toMatchObject({ value: null, schemaVersion: 1 });
+  });
+
   it('returns empty array when probe_samples table is missing (fresh DB)', async () => {
     const executor = vi
       .fn()
@@ -418,6 +448,7 @@ describe('toProbeSignalArgs (#1399)', () => {
     p50LatencyMs: 120,
     p95LatencyMs: 450,
     driftFlagCount: 2,
+    ...VERDICT,
     ...over,
   });
 
@@ -428,6 +459,7 @@ describe('toProbeSignalArgs (#1399)', () => {
       p50_latency_ms: 120,
       p95_latency_ms: 450,
       drift_flag_count: 2,
+      ...VERDICT_ARGS,
     });
   });
 
@@ -465,7 +497,7 @@ describe('toProbeSignalArgs (#1399)', () => {
 describe('publishProbeSignals', () => {
   it('publishes versioned payload via contract and returns signal count', async () => {
     const payload = {
-      version: 1 as const,
+      version: 2 as const,
       signals: [
         {
           anchorId: 'cowrie',
@@ -473,6 +505,7 @@ describe('publishProbeSignals', () => {
           p50LatencyMs: 100,
           p95LatencyMs: 200,
           driftFlagCount: 0,
+          ...VERDICT,
         },
         {
           anchorId: 'ngnc',
@@ -480,6 +513,7 @@ describe('publishProbeSignals', () => {
           p50LatencyMs: 150,
           p95LatencyMs: 300,
           driftFlagCount: 1,
+          ...VERDICT,
         },
       ],
     };
@@ -499,6 +533,7 @@ describe('publishProbeSignals', () => {
       p50_latency_ms: 100,
       p95_latency_ms: 200,
       drift_flag_count: 0,
+      ...VERDICT_ARGS,
     });
     expect(sdkMocks.publishProbeSignals).toHaveBeenNthCalledWith(2, {
       publisher: expect.any(String),
@@ -507,13 +542,14 @@ describe('publishProbeSignals', () => {
       p50_latency_ms: 150,
       p95_latency_ms: 300,
       drift_flag_count: 1,
+      ...VERDICT_ARGS,
     });
   });
 
   it('skips an anchor with no uptime samples and counts only the writes made', async () => {
     const n = await publishProbeSignals(
       {
-        version: 1,
+        version: 2,
         signals: [
           {
             anchorId: 'dark',
@@ -521,6 +557,7 @@ describe('publishProbeSignals', () => {
             p50LatencyMs: null,
             p95LatencyMs: null,
             driftFlagCount: 0,
+            ...VERDICT,
           },
           {
             anchorId: 'cowrie',
@@ -528,6 +565,7 @@ describe('publishProbeSignals', () => {
             p50LatencyMs: 10,
             p95LatencyMs: 20,
             driftFlagCount: 0,
+            ...VERDICT,
           },
         ],
       },
@@ -556,10 +594,11 @@ describe('publishProbeSignals', () => {
       p50LatencyMs: 10,
       p95LatencyMs: 20,
       driftFlagCount: 0,
+      ...VERDICT,
     });
 
     const n = await publishProbeSignals(
-      { version: 1, signals: [signal('a'), signal('b'), signal('c')] },
+      { version: 2, signals: [signal('a'), signal('b'), signal('c')] },
       {
         oracleContractId: BASE_CONFIG.oracleContractId,
         networkPassphrase: BASE_CONFIG.networkPassphrase,
@@ -584,7 +623,7 @@ describe('publishProbeSignals', () => {
       // no publish_probe_signals
     });
     const payload = {
-      version: 1 as const,
+      version: 2 as const,
       signals: [
         {
           anchorId: 'cowrie',
@@ -592,6 +631,7 @@ describe('publishProbeSignals', () => {
           p50LatencyMs: 100,
           p95LatencyMs: 200,
           driftFlagCount: 0,
+          ...VERDICT,
         },
       ],
     };
@@ -608,7 +648,7 @@ describe('publishProbeSignals', () => {
 
   it('returns 0 for empty signals without calling contract', async () => {
     const n = await publishProbeSignals(
-      { version: 1, signals: [] },
+      { version: 2, signals: [] },
       {
         oracleContractId: BASE_CONFIG.oracleContractId,
         networkPassphrase: BASE_CONFIG.networkPassphrase,
@@ -681,10 +721,57 @@ describe('runBatch — probe signals (D070)', () => {
 
     expect(result.submitted).toBe(1);
     expect(result.probeSignalsPublished).toBe(1);
-    expect(result.probePayload?.version).toBe(1);
+    expect(result.probePayload?.version).toBe(2);
     expect(result.probePayload?.signals[0]!.anchorId).toBe('cowrie');
     expect(result.probeSignalsSkipped).toBe(false);
     expect(sdkMocks.publishProbeSignals).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes probe signals when no outcomes are queued (#2453)', async () => {
+    const probeRows = ['a.example', 'b.example'].map((domain) => makeProbeRow({ domain }));
+    const { executor, updates } = makeOutcomeExecutor([], probeRows);
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    const result = await runBatch({
+      ...BASE_CONFIG,
+      executor,
+      probeSignals: { loadProbeSamples: async () => probeRows },
+    });
+
+    expect(sdkMocks.publishProbeSignals).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ submitted: 0, txHash: null, probeSignalsPublished: 2 });
+    expect(sdkMocks.submitOutcome).not.toHaveBeenCalled();
+    expect(updates).toHaveLength(0);
+    vi.restoreAllMocks();
+  });
+
+  it('publishes nothing on an empty queue when the gate blocks', async () => {
+    const onAlert = vi.fn();
+    const { executor } = makeOutcomeExecutor([]);
+
+    const result = await runBatch({
+      ...BASE_CONFIG,
+      executor,
+      onAlert,
+      gate: { network: 'mainnet', loadCoverage: async () => null, overrideEnabled: false },
+      probeSignals: { loadProbeSamples: async () => [makeProbeRow({ domain: 'a.example' })] },
+    });
+
+    expect(result.gate?.allowed).toBe(false);
+    expect(onAlert).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'publish_gate_blocked' })
+    );
+    expect(sdkMocks.publishProbeSignals).not.toHaveBeenCalled();
+  });
+
+  it('leaves an empty tick unchanged without probeSignals', async () => {
+    const { executor } = makeOutcomeExecutor([]);
+
+    await expect(runBatch({ ...BASE_CONFIG, executor })).resolves.toEqual({
+      submitted: 0,
+      skipped: 0,
+      txHash: null,
+    });
   });
 
   it('empty-probe-data path: publishes outcomes only and logs that probe signals were skipped', async () => {
@@ -791,5 +878,77 @@ describe('runBatch — probe signals (D070)', () => {
     expect(callLog.some((s) => s.includes('probe_samples'))).toBe(true);
     // uptimeRatio should be 1 (only recent reachable sample counted), not 0.5
     expect(result.probePayload?.signals[0]!.uptimeRatio).toBe(1);
+  });
+});
+
+describe('probe status, price deviation and probe time (#2454)', () => {
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const row = (over: Partial<ProbeLedgerRow>): ProbeLedgerRow =>
+    makeProbeRow({ domain: 'a.example', probedAt: at(0), ...over });
+  /** `failed` unreachable uptime probes, newer than one reachable probe. */
+  const uptime = (failed: number) => [
+    row({ probedAt: at(60) }),
+    ...Array.from({ length: failed }, (_, i) => row({ reachable: false, probedAt: at(i) })),
+  ];
+  const price = (over: Partial<ProbeLedgerRow>) =>
+    row({ kind: 'price', corridor: 'usdc-ngn', ...over });
+  const withdraw = (corridor: string, error: string | null) =>
+    row({ kind: 'withdraw', corridor, error, reachable: error === null });
+
+  it.each([
+    ['every uptime probe failed', [row({ reachable: false })], 'down'],
+    ['six trailing failures', uptime(6), 'down'],
+    ['three trailing failures', uptime(3), 'degraded'],
+    ['one failure', uptime(1), 'ok'],
+    ['an off-market price', [...uptime(0), price({ failureType: 'mismatch' })], 'degraded'],
+    ['a down run beats a bad price', [...uptime(6), price({ failureType: 'mismatch' })], 'down'],
+    [
+      'an old mismatch followed by a fair price',
+      [...uptime(0), price({ failureType: 'mismatch', probedAt: at(30) }), price({})],
+      'ok',
+    ],
+    ['a SEP-10 integrity failure', [row({ kind: 'sep10', failureType: 'integrity' })], 'degraded'],
+    [
+      'withdrawals disabled everywhere',
+      [withdraw('withdraw:USDC', 'withdraw disabled for USDC')],
+      'degraded',
+    ],
+    [
+      'withdrawals disabled on only one corridor',
+      [withdraw('withdraw:USDC', 'withdraw disabled for USDC'), withdraw('withdraw:EURC', null)],
+      'ok',
+    ],
+  ])('%s', (_name, rows, expected) => {
+    expect(deriveAnchorStatus(rows)).toBe(expected);
+  });
+
+  const signalFor = (rows: ProbeLedgerRow[]) => aggregateProbeSignals(rows).signals[0]!;
+
+  it('takes the largest deviation across corridors and the newest uptime time', () => {
+    const newest = at(1);
+    const signal = signalFor([
+      row({ probedAt: at(9) }),
+      row({ probedAt: newest }),
+      price({ value: -120 }),
+      price({ corridor: 'usdc-kes', value: 300 }),
+    ]);
+
+    expect(signal.priceDeviationBps).toBe(300);
+    expect(signal.checkedAtMs).toBe(Date.parse(newest));
+  });
+
+  it('clamps the deviation and leaves it null with no price rows', () => {
+    expect(signalFor([price({ value: -12_000 })]).priceDeviationBps).toBe(-10_000);
+    expect(signalFor([row({})]).priceDeviationBps).toBeNull();
+  });
+
+  it('never sends ok with zero uptime', () => {
+    const args = toProbeSignalArgs({
+      ...signalFor([row({})]),
+      uptimeRatio: 0.00001,
+      status: 'ok',
+    });
+
+    expect(args).toMatchObject({ uptime_bps: 0, status: 2 });
   });
 });

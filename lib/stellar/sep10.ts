@@ -8,6 +8,7 @@ import {
   Transaction,
   TransactionBuilder,
 } from '@stellar/stellar-sdk';
+import { APP_NETWORK_LABEL, APP_PASSPHRASE } from '@/lib/stellar/app-network';
 import { resolveAnchor } from './sep1';
 import { getCachedJwt, setCachedJwt, invalidateCachedJwt } from './jwt-cache';
 import type { ResolvedAnchor, Sep10Auth } from '@/types';
@@ -209,7 +210,7 @@ const MAX_CHALLENGE_WINDOW_SECONDS = 24 * 60 * 60;
  * Strict — these are what stop a real transaction being passed off as a login:
  * mainnet network; sequence number 0 (so the envelope can never be submitted);
  * source account is the toml's SIGNING_KEY; a valid SIGNING_KEY signature over
- * the mainnet hash; every operation is manage_data; the first operation is
+ * the hash for this app's network; every operation is manage_data; the first operation is
  * sourced from the connected wallet and keyed `<d> auth` for one of this
  * anchor's domains; later operations are sourced from SIGNING_KEY (or are
  * `client_domain`); when a client domain was requested, exactly one
@@ -227,9 +228,9 @@ export function validateSep10Challenge(
   expected: Sep10ChallengeExpectations,
   domain: string
 ): Sep10Challenge {
-  if (networkPassphrase !== Networks.PUBLIC) {
+  if (networkPassphrase !== APP_PASSPHRASE) {
     throw new ChallengeError(
-      `Challenge is for wrong network: "${networkPassphrase}". Expected Stellar mainnet.`,
+      `Challenge is for wrong network: "${networkPassphrase}". Expected Stellar ${APP_NETWORK_LABEL.toLowerCase()}.`,
       'WRONG_NETWORK'
     );
   }
@@ -249,7 +250,7 @@ export function validateSep10Challenge(
 
   let tx: Transaction;
   try {
-    const parsed = TransactionBuilder.fromXDR(transaction, Networks.PUBLIC);
+    const parsed = TransactionBuilder.fromXDR(transaction, APP_PASSPHRASE);
     if (!(parsed instanceof Transaction)) {
       return reject('the challenge is a fee-bump transaction');
     }
@@ -360,7 +361,7 @@ export function validateSep10Challenge(
 
   const challenge = Object.freeze({
     transaction,
-    network_passphrase: Networks.PUBLIC,
+    network_passphrase: APP_PASSPHRASE,
     parsed: tx,
     clientAccountID: first.source,
     homeDomain: authDomain as string,
@@ -610,7 +611,7 @@ async function coSignChallenge(
 
   let coSigned: Transaction;
   try {
-    const parsed = TransactionBuilder.fromXDR(transaction, Networks.PUBLIC);
+    const parsed = TransactionBuilder.fromXDR(transaction, APP_PASSPHRASE);
     if (!(parsed instanceof Transaction)) {
       throw new Error('fee-bump transaction');
     }

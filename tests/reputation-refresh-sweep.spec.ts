@@ -23,6 +23,9 @@ const mocks = vi.hoisted(() => ({
   probeAllAnchorIntegrity: vi.fn(),
   probeAllAnchorSep31: vi.fn(),
   probeAllAnchorDeposits: vi.fn(),
+  probeAllAnchorWithdrawals: vi.fn(),
+  probeAllAnchorTls: vi.fn(),
+  probeAllAnchorPrices: vi.fn(),
   probeSep38Prices: vi.fn(),
 }));
 
@@ -43,12 +46,16 @@ vi.mock('@/lib/reputation/probe', async (importOriginal) => {
     probeAllAnchorIntegrity: mocks.probeAllAnchorIntegrity,
     probeAllAnchorSep31: mocks.probeAllAnchorSep31,
     probeAllAnchorDeposits: mocks.probeAllAnchorDeposits,
+    probeAllAnchorWithdrawals: mocks.probeAllAnchorWithdrawals,
+    probeAllAnchorTls: mocks.probeAllAnchorTls,
+    probeAllAnchorPrices: mocks.probeAllAnchorPrices,
     probeSep38Prices: mocks.probeSep38Prices,
   };
 });
 
 import { POST, maxDuration } from '@/app/api/reputation/refresh/route';
 import { DurableProbeStore } from '@/lib/reputation/probe';
+import { TESTNET_ANCHORS } from '@/constants/testnet-anchors';
 import { ANCHORS } from '@/constants/anchors';
 
 function makeRequest(): NextRequest {
@@ -75,6 +82,9 @@ beforeEach(() => {
   mocks.probeAllAnchorIntegrity.mockResolvedValue([{}]);
   mocks.probeAllAnchorSep31.mockResolvedValue([{}, {}, {}, {}]);
   mocks.probeAllAnchorDeposits.mockResolvedValue([{}, {}, {}, {}, {}, {}]);
+  mocks.probeAllAnchorWithdrawals.mockResolvedValue([{}, {}, {}]);
+  mocks.probeAllAnchorTls.mockResolvedValue([{}, {}]);
+  mocks.probeAllAnchorPrices.mockResolvedValue([{}, {}]);
   mocks.probeSep38Prices.mockResolvedValue([{}, {}, {}, {}, {}]);
 });
 
@@ -93,16 +103,29 @@ describe('POST /api/reputation/refresh probe sweep', () => {
     await POST(makeRequest());
 
     const expected: [ReturnType<typeof vi.fn>, string][] = [
-      [mocks.probeAllAnchors, 'uptime'],
       [mocks.probeAllAnchorQuotes, 'quote'],
       [mocks.probeAllAnchorIssuers, 'issuer-mismatch'],
       [mocks.probeAllAnchorIntegrity, 'toml-integrity'],
       [mocks.probeAllAnchorDeposits, 'deposit'],
+      [mocks.probeAllAnchorWithdrawals, 'withdraw'],
+      [mocks.probeAllAnchorTls, 'tls-expiry'],
+      [mocks.probeAllAnchorPrices, 'price'],
     ];
     for (const [probe, kind] of expected) {
       expect(probe).toHaveBeenCalledTimes(1);
       expect(kindOf(probe.mock.calls[0]![0])).toBe(kind);
     }
+  });
+
+  it('probes uptime for the mainnet fleet and again for the testnet anchors', async () => {
+    await POST(makeRequest());
+
+    expect(mocks.probeAllAnchors).toHaveBeenCalledTimes(2);
+    const [mainnet, testnet] = mocks.probeAllAnchors.mock.calls;
+    expect(kindOf(mainnet![0])).toBe('uptime');
+    expect(kindOf(testnet![0])).toBe('uptime');
+    expect(testnet![0]).not.toBe(mainnet![0]);
+    expect(testnet![2]).toBe(TESTNET_ANCHORS);
   });
 
   it('includes sep31Info in the response counts', async () => {
@@ -112,6 +135,7 @@ describe('POST /api/reputation/refresh probe sweep', () => {
     expect(body.ok).toBe(true);
     expect(body.probed).toMatchObject({
       uptime: 1,
+      testnetUptime: 1,
       quote: 2,
       issuerMismatch: 3,
       tomlIntegrity: 1,

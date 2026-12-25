@@ -1,3 +1,4 @@
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -105,7 +106,7 @@ const XLM_ID = 'stellar:native';
 const INTENT_HASH = 'f'.repeat(64);
 
 const COMPARISON: DepositRateComparison = {
-  corridorId: 'usdc-ngn',
+  corridorId: 'usdc-brl',
   direction: 'deposit',
   bestRateId: 'moneygram',
   errors: [],
@@ -113,7 +114,7 @@ const COMPARISON: DepositRateComparison = {
     {
       anchorId: 'moneygram',
       anchorName: 'MoneyGram',
-      corridorId: 'usdc-ngn',
+      corridorId: 'usdc-brl',
       asset: USDC_ID,
       fiatAmount: 100,
       fee: 0.5,
@@ -127,7 +128,7 @@ const COMPARISON: DepositRateComparison = {
     {
       anchorId: 'moneygram',
       anchorName: 'MoneyGram',
-      corridorId: 'usdc-ngn',
+      corridorId: 'usdc-brl',
       asset: XLM_ID,
       fiatAmount: 100,
       fee: null,
@@ -278,7 +279,7 @@ describe('/onramp page (#1479)', () => {
     mockSearch = 'corridor=nope&amount=-5';
     renderPage();
 
-    expect(mockUseDepositRates).toHaveBeenCalledWith('usdc-ngn', '100');
+    expect(mockUseDepositRates).toHaveBeenCalledWith('usdc-brl', '100');
   });
 
   it('opens the drawer for the row that was picked', async () => {
@@ -329,7 +330,7 @@ describe('/onramp page signed outcomes (ONR032)', () => {
     expect(mockSignIntent).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'onramp',
-        sourceAsset: 'NGN',
+        sourceAsset: 'BRL',
         destinationAsset: 'USDC',
         destination: PUBLIC_KEY,
         recipient: 'moneygram',
@@ -350,7 +351,7 @@ describe('/onramp page signed outcomes (ONR032)', () => {
     expect(body).toMatchObject({
       intentHash: INTENT_HASH,
       anchorId: 'moneygram',
-      corridor: 'usdc-ngn',
+      corridor: 'usdc-brl',
       direction: 'deposit',
       quotedAmount: '100',
       outcome: 'completed',
@@ -479,7 +480,7 @@ describe('/onramp page analytics (#1491)', () => {
     expect(views).toHaveLength(1);
     expect(views[0]![1]).toEqual({
       direction: 'onramp',
-      corridor: 'usdc-ngn',
+      corridor: 'usdc-brl',
       amount_bucket: '100-500',
     });
   });
@@ -493,7 +494,7 @@ describe('/onramp page analytics (#1491)', () => {
     await waitFor(() =>
       expect(track).toHaveBeenCalledWith('onramp_deposit_completed', {
         direction: 'onramp',
-        corridor: 'usdc-ngn',
+        corridor: 'usdc-brl',
         amount_bucket: '100-500',
       })
     );
@@ -517,7 +518,7 @@ describe('/onramp page analytics (#1491)', () => {
       await waitFor(() =>
         expect(track).toHaveBeenCalledWith('onramp_deposit_failed', {
           direction: 'onramp',
-          corridor: 'usdc-ngn',
+          corridor: 'usdc-brl',
           amount_bucket: '100-500',
           error_class: status,
         })

@@ -5,7 +5,8 @@
 // canonical export below so the two can never drift.
 export * from '@/constants/anchors';
 
-import { ANCHORS, CORRIDORS, VISIBLE_CORRIDORS } from '@/constants/anchors';
+import { ANCHORS, CORRIDORS } from '@/constants/anchors';
+import { APP_ANCHORS, APP_CORRIDORS } from '@/constants/app-anchors';
 import anchorHealthData from '@/constants/anchor-health.json';
 import type { Anchor, Corridor, ResolvedAnchor, Sep1TomlData } from '@/types';
 
@@ -34,6 +35,15 @@ export interface AnchorHealth {
    * record and no longer refreshed; absent on every anchor that is still probed.
    */
   switchedOff?: boolean;
+  /**
+   * Whether the anchor's own /info takes cash-outs for its registered asset. Absent when
+   * stellar.toml could not be read or no cash-out rail is declared. Separate from the
+   * fields above, which only say that stellar.toml resolves.
+   */
+  cashout?: Pick<
+    AnchorHealth,
+    'consecutiveFailures' | 'lastCheckedAt' | 'lastStatus' | 'lastError'
+  >;
 }
 
 /**
@@ -173,9 +183,11 @@ export function validateCorridorAssetIssuers(
  * Throws a descriptive error if the ID is not found.
  */
 export function getAnchorById(id: string): Anchor {
-  const anchor = ANCHORS.find((a) => a.id === id);
+  const anchor = APP_ANCHORS.find((a) => a.id === id);
   if (!anchor) {
-    throw new Error(`Unknown anchor: "${id}". Valid IDs: ${ANCHORS.map((a) => a.id).join(', ')}`);
+    throw new Error(
+      `Unknown anchor: "${id}". Valid IDs: ${APP_ANCHORS.map((a) => a.id).join(', ')}`
+    );
   }
   return anchor;
 }
@@ -185,7 +197,7 @@ export function getAnchorById(id: string): Anchor {
  * Throws if the anchor is unknown or TOML resolution fails.
  */
 export async function getResolvedAnchorByDomain(homeDomain: string): Promise<ResolvedAnchor> {
-  const anchor = ANCHORS.find((a) => a.homeDomain === homeDomain);
+  const anchor = APP_ANCHORS.find((a) => a.homeDomain === homeDomain);
   if (!anchor) throw new Error(`No anchor found for domain "${homeDomain}"`);
   return getResolvedAnchorById(anchor.id);
 }
@@ -240,9 +252,14 @@ export function getTrackedAnchors(): Anchor[] {
  * Returns an empty array if no anchors support the corridor.
  */
 export function getAnchorsByCorridorId(corridorId: string): Anchor[] {
-  return ANCHORS.filter((a) => a.corridors.includes(corridorId) && !isAnchorDegraded(a.id)).filter(
-    transferCapable
-  );
+  return APP_ANCHORS.filter(
+    (a) => a.corridors.includes(corridorId) && !isWatchOnly(a) && !isAnchorDegraded(a.id)
+  ).filter(transferCapable);
+}
+
+/** True for an anchor we watch but never quote or route. */
+export function isWatchOnly(anchor: Anchor): boolean {
+  return anchor.watchOnly === true;
 }
 
 /**
@@ -253,8 +270,8 @@ export function getAnchorsByCorridorId(corridorId: string): Anchor[] {
  * none has a working anchor.
  */
 export function getLiveCorridors(): Corridor[] {
-  const live = VISIBLE_CORRIDORS.filter((c) => getAnchorsByCorridorId(c.id).length > 0);
-  return live.length > 0 ? live : VISIBLE_CORRIDORS;
+  const live = APP_CORRIDORS.filter((c) => getAnchorsByCorridorId(c.id).length > 0);
+  return live.length > 0 ? live : APP_CORRIDORS;
 }
 
 /**
@@ -272,7 +289,7 @@ export function getDepositCapableAnchors(corridorId: string): Anchor[] {
  */
 export async function discoverAnchorsForCorridor(corridorId: string): Promise<ResolvedAnchor[]> {
   const { resolveToml } = await import('./sep1');
-  const corridorAnchors = ANCHORS.filter(
+  const corridorAnchors = APP_ANCHORS.filter(
     (anchor) => anchor.corridors.includes(corridorId) && !isAnchorDegraded(anchor.id)
   );
 
@@ -409,6 +426,15 @@ export function registryShapeViolations(anchors: Anchor[], corridors: Corridor[]
       }
     }
 
+    if (anchor.watchOnly) {
+      if (anchor.corridors.length > 0) {
+        violations.push(`${anchor.id}: watchOnly anchor must have no corridors`);
+      }
+      if (anchor.unverifiedCorridors && anchor.unverifiedCorridors.length > 0) {
+        violations.push(`${anchor.id}: watchOnly anchor must have no unverifiedCorridors`);
+      }
+    }
+
     if (anchor.retiredCorridors && anchor.retiredCorridors.length > 0) {
       if (!anchor.retiredNotice) violations.push(`${anchor.id}: retired without retiredNotice`);
       if (!anchor.retiredSourceUrl) {
@@ -457,4 +483,18 @@ export function registryShapeViolations(anchors: Anchor[], corridors: Corridor[]
   }
 
   return violations;
+}
+
+export type DirectoryStatus = 'ok' | 'failing' | 'unknown';
+
+/**
+ * Classifies a directory row's nightly health ledger status from its registered anchor id.
+ */
+export function directoryStatus(registeredAnchorId: string | null): DirectoryStatus {
+  if (!registeredAnchorId) return 'unknown';
+  const entry = getAnchorHealth(registeredAnchorId);
+  if (!entry) return 'unknown';
+  if (entry.degraded || entry.lastStatus === 'fail') return 'failing';
+  if (entry.lastStatus === 'ok') return 'ok';
+  return 'unknown';
 }

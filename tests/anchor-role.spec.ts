@@ -44,8 +44,13 @@ describe('anchorRole with known anchors', () => {
     expect(ntokens && anchorRole(ntokens as any)).toBe('watch-only');
   });
 
-  it('moneygram entry returns routable', () => {
+  it('moneygram entry returns watch-only while it is switched off', () => {
     const moneygram = ANCHORS.find((a) => a.id === 'moneygram');
-    expect(moneygram && anchorRole(moneygram as any)).toBe('routable');
+    expect(moneygram && anchorRole(moneygram as any)).toBe('watch-only');
+  });
+
+  it('zeam entry returns routable', () => {
+    const zeam = ANCHORS.find((a) => a.id === 'zeam');
+    expect(zeam && anchorRole(zeam as any)).toBe('routable');
   });
 });

@@ -17,7 +17,7 @@ test.describe('Anchor directory mobile layout (360px)', () => {
     expect(overflow).toBeLessThanOrEqual(0);
 
     const firstBodyRow = table.locator('tbody tr').first();
-    const firstOperatorLink = firstBodyRow.locator('td').first().getByRole('link');
+    const firstOperatorLink = firstBodyRow.locator('th, td').first().getByRole('link');
     await expect(firstOperatorLink).toBeVisible();
     const box = await firstOperatorLink.boundingBox();
     expect(box).not.toBeNull();

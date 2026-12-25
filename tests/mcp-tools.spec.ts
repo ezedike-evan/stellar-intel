@@ -16,6 +16,7 @@
  * each tool is registered, decodes its arguments, and maps a success or a
  * thrown OfframpToolError onto the MCP result shape an agent actually sees.
  */
+import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';

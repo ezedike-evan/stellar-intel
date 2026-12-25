@@ -8,6 +8,7 @@ import { ANCHORS } from '@/constants';
 
 async function load() {
   vi.resetModules();
+  await import('@/tests/fixtures/moneygram-served');
   return import('@/lib/intent/anchor-accounts');
 }
 

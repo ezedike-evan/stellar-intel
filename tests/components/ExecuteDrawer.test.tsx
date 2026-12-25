@@ -56,15 +56,19 @@ vi.mock('@/lib/stellar/horizon', () => ({
   signAndSubmitPayment: vi.fn(),
 }));
 
-vi.mock('@/components/offramp/KycIframe', async () => {
+vi.mock('@/lib/payment-check', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/payment-check')>()),
+  checkBeforePayment: vi.fn(),
+}));
+
+vi.mock('@/components/offramp/AnchorWindow', async () => {
   const React = await import('react');
   return {
-    KycIframe: ({
-      origin,
+    AnchorWindow: ({
+      url,
       onComplete,
       onCancel,
     }: {
-      origin: string;
       onComplete: (transactionId: string) => void;
       onCancel: () => void;
       onError: (error: Error) => void;
@@ -76,7 +80,7 @@ vi.mock('@/components/offramp/KycIframe', async () => {
       // message and times the test out.
       React.useLayoutEffect(() => {
         const handler = (event: MessageEvent) => {
-          if (event.origin !== origin) return;
+          if (event.origin !== new URL(url).origin) return;
           const data = event.data as { type?: string; transaction_id?: string };
           if (data.type === 'stellar_transaction_created' && data.transaction_id) {
             onComplete(data.transaction_id);
@@ -86,9 +90,9 @@ vi.mock('@/components/offramp/KycIframe', async () => {
         };
         window.addEventListener('message', handler);
         return () => window.removeEventListener('message', handler);
-      }, [origin, onCancel, onComplete]);
+      }, [url, onCancel, onComplete]);
 
-      return React.createElement('div', { 'data-testid': 'kyc-iframe-mock' });
+      return React.createElement('div', { 'data-testid': 'anchor-window-mock' });
     },
   };
 });
@@ -100,7 +104,9 @@ import * as sep1 from '@/lib/stellar/sep1';
 import * as anchors from '@/lib/stellar/anchors';
 import * as horizon from '@/lib/stellar/horizon';
 import * as analytics from '@/lib/analytics';
+import { checkBeforePayment, PaymentCheckUnavailableError } from '@/lib/payment-check';
 
+const mockCheck = vi.mocked(checkBeforePayment);
 const mockAuthenticate = vi.mocked(sep10.authenticate);
 const mockInitiateWithdraw = vi.mocked(sep24.initiateWithdraw);
 const mockGetWithdrawTransactionRecord = vi.mocked(sep24.getWithdrawTransactionRecord);
@@ -178,6 +184,8 @@ const AUTH = {
   expiresAt: new Date(Date.now() + 86400_000),
 };
 
+const PASSES = { decision: 'allow' as const, reasons: [], alternatives: [] };
+
 beforeEach(() => {
   vi.clearAllMocks();
   // These tests exercise execution, not consent. Pre-accept the Terms for the
@@ -193,6 +201,8 @@ beforeEach(() => {
       text: async () => '',
     })) as unknown as typeof fetch
   );
+  mockCheck.mockReset();
+  mockCheck.mockResolvedValue(PASSES);
   mockGetAnchorById.mockReturnValue(ANCHOR);
   mockGetResolvedAnchorById.mockResolvedValue(RESOLVED_ANCHOR);
   mockAuthenticate.mockResolvedValue(AUTH);
@@ -265,7 +275,7 @@ describe('ExecuteDrawer', () => {
 
     expect(mockAuthenticate).toHaveBeenCalledWith(RESOLVED_ANCHOR, PUBLIC_KEY);
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
     // In happy path, simulate completion
     act(() => {
@@ -302,7 +312,7 @@ describe('ExecuteDrawer', () => {
     expect(screen.getByText('2 BRL')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Start Off-ramp'));
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
     expect(mockPostSep38Quote).toHaveBeenCalledWith(
       'https://quotes.cowrie.exchange',
       AUTH.jwt,
@@ -514,7 +524,7 @@ describe('ExecuteDrawer', () => {
     // as soon as initiateWithdraw has merely been *called* loses the event on a
     // slow runner, because the drawer has not reached 'kyc' yet and never gets
     // to 'done'. The happy-path test waits the same way.
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
     // Settle KYC to reach done step
     act(() => {
@@ -621,7 +631,7 @@ describe('ExecuteDrawer', () => {
 
       fireEvent.click(screen.getByText('Start Off-ramp'));
 
-      await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
       // Let the quote's expiry timer fire before the (human-driven) KYC step completes.
       await act(async () => {
@@ -670,7 +680,7 @@ describe('ExecuteDrawer', () => {
 
     fireEvent.click(screen.getByText('Start Off-ramp'));
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
     act(() => {
       window.dispatchEvent(
@@ -718,7 +728,7 @@ describe('ExecuteDrawer', () => {
 
     fireEvent.click(screen.getByText('Start Off-ramp'));
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
     act(() => {
       window.dispatchEvent(
@@ -756,7 +766,7 @@ describe('ExecuteDrawer', () => {
 
     fireEvent.click(screen.getByText('Start Off-ramp'));
 
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
 
     act(() => {
       window.dispatchEvent(
@@ -885,7 +895,7 @@ describe('ExecuteDrawer', () => {
       );
 
       fireEvent.click(screen.getByText('Start Off-ramp'));
-      await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
       act(() => {
         window.dispatchEvent(
           new MessageEvent('message', {
@@ -927,7 +937,7 @@ describe('ExecuteDrawer', () => {
     );
 
     fireEvent.click(screen.getByText('Start Off-ramp'));
-    await waitFor(() => expect(screen.getByTestId('kyc-iframe-mock')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('anchor-window-mock')).toBeInTheDocument());
     act(() => {
       window.dispatchEvent(
         new MessageEvent('message', {
@@ -999,5 +1009,91 @@ describe('ExecuteDrawer while closed', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     expect(container.querySelector('[role="dialog"]')).toHaveAttribute('inert');
+  });
+});
+
+describe('ExecuteDrawer — health and price check', () => {
+  const UNPRICED = {
+    decision: 'confirm' as const,
+    reasons: [
+      { code: 'PRICE_UNKNOWN', severity: 'confirm' as const, message: 'Price not verified.' },
+    ],
+    alternatives: [],
+  };
+  const OFF_MARKET = {
+    decision: 'block' as const,
+    reasons: [
+      { code: 'PRICE_OFF_MARKET', severity: 'block' as const, message: 'Price is 97.1% below.' },
+    ],
+    alternatives: ['Other Anchor'],
+  };
+
+  function open() {
+    render(
+      <ExecuteDrawer
+        rate={RATE}
+        amount="100"
+        publicKey={PUBLIC_KEY}
+        onClose={vi.fn()}
+        onExecuteStarted={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByText('Start Off-ramp'));
+  }
+
+  async function completeKyc() {
+    await screen.findByTestId('anchor-window-mock');
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { type: 'stellar_transaction_created', transaction_id: 'txn-123' },
+          origin: 'https://anchor.example',
+        })
+      );
+    });
+  }
+
+  it('blocks a faulty anchor before contacting it, and names one that passes', async () => {
+    mockCheck.mockResolvedValue(OFF_MARKET);
+    open();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Price is 97.1% below. Nothing has been sent.');
+    expect(alert).toHaveTextContent('Other Anchor passes our checks');
+    expect(screen.queryByText('Retry')).not.toBeInTheDocument();
+    expect(mockAuthenticate).not.toHaveBeenCalled();
+  });
+
+  it('asks before using an anchor whose price it cannot verify', async () => {
+    mockCheck.mockResolvedValue(UNPRICED);
+    open();
+
+    const accept = await screen.findByText('I understand, continue');
+    expect(screen.getByText('Price not verified.')).toBeInTheDocument();
+    expect(mockAuthenticate).not.toHaveBeenCalled();
+
+    fireEvent.click(accept);
+    await completeKyc();
+    await waitFor(() => expect(mockSignAndSubmitPayment).toHaveBeenCalled());
+  });
+
+  it('checks again before signing, and does not sign if the anchor has failed since', async () => {
+    mockCheck.mockResolvedValueOnce(PASSES).mockResolvedValueOnce(OFF_MARKET);
+    open();
+    await completeKyc();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing has been sent.');
+    expect(mockCheck).toHaveBeenCalledTimes(2);
+    expect(mockBuildWithdrawPayment).not.toHaveBeenCalled();
+    expect(mockSignAndSubmitPayment).not.toHaveBeenCalled();
+  });
+
+  it('does not continue when the check itself fails, and offers a retry', async () => {
+    mockCheck.mockRejectedValue(new PaymentCheckUnavailableError());
+    open();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not check this anchor');
+    expect(screen.getByText('Retry')).toBeInTheDocument();
+    expect(mockAuthenticate).not.toHaveBeenCalled();
   });
 });

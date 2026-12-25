@@ -25,8 +25,8 @@ describe('Webhooks docs page (#1343)', () => {
 
   it('counts the live kinds in the banner instead of stating them (WHK003)', () => {
     const content = text();
-    // Every kind has a producer now: WHK011 added the last one, settlement.status_changed.
-    expect(WEBHOOK_EVENT_KINDS).toHaveLength(14);
+    // Every kind has a producer.
+    expect(WEBHOOK_EVENT_KINDS).toHaveLength(15);
     expect(content).toContain('Status: Live — every listed event kind is delivered.');
     expect(content).not.toContain('will start arriving as producers ship');
     expect(content).not.toContain('four of the five');

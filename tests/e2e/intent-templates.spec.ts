@@ -9,7 +9,7 @@ import { onrampQuoteResponse } from '../fixtures/onramp/deposit-e2e';
 const FORCE_ONLINE = `Object.defineProperty(navigator, 'onLine', { get: () => true });`;
 
 // Corridors still served: usdc-kes and usdc-ngn lost their only anchor when MoneyGram was
-// switched off (2026-12-08), and a template on an unserved corridor cannot be applied.
+// switched off (2026-12-25), and a template on an unserved corridor cannot be applied.
 const SAMPLE_OFFRAMP_TEMPLATE = {
   schemaVersion: 1,
   id: 'tpl-off-brl',

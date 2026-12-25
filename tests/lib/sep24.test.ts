@@ -213,6 +213,32 @@ describe('getWithdrawTransactionRecord', () => {
     expect(result.memoType).toBe('text');
   });
 
+  // Recorded from testanchor.stellar.org on 2026-12-24. Losing this memo means the
+  // anchor receives money it cannot match to a user.
+  it('reads the memo from the fields SEP-24 names', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          transaction: {
+            status: 'pending_user_transfer_start',
+            withdraw_anchor_account: 'GBN4NNCDGJO4XW4KQU3CBIESUJWFVBUZPOKUZHT7W7WRB7CWOA7BXVQF',
+            withdraw_memo: '4552742767633305153',
+            withdraw_memo_type: 'id',
+            amount_in: '5',
+            amount_out: '4.5',
+            fee_details: { total: '0.5' },
+          },
+        }),
+      }))
+    );
+
+    const result = await getWithdrawTransactionRecord(TRANSFER_SERVER, 'txn-1', 'jwt');
+    expect(result.memo).toBe('4552742767633305153');
+    expect(result.memoType).toBe('id');
+  });
+
   it('returns the anchor amount estimate fields when the record carries them', async () => {
     vi.stubGlobal(
       'fetch',

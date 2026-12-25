@@ -82,6 +82,9 @@ const LEDGER_PATH = new URL('constants/anchor-health.json', ROOT);
  * @property {string | null} lastCheckedAt
  * @property {string} lastStatus
  * @property {string | null} lastError
+ * @property {{ consecutiveFailures: number, lastCheckedAt: string, lastStatus: string,
+ *   lastError: string | null }} [cashout] Whether the anchor's own /info takes cash-outs for
+ *   its registered asset. Never affects the fields above.
  * @property {boolean} [switchedOff] Set on a switched-off anchor: the fields above are its
  *   last real check, kept as a record and no longer refreshed.
  *
@@ -211,6 +214,36 @@ export function withdrawAssetStatus(info, assetCode) {
 }
 
 /**
+ * Folds one night's cash-out answer into the anchor's prior record. `errors` holds one
+ * entry per declared rail, null where cash-out is open; one open rail is enough.
+ *
+ * @param {AnchorHealth['cashout'] | undefined} prev
+ * @param {(string | null)[]} errors
+ * @param {string} now ISO timestamp
+ * @returns {NonNullable<AnchorHealth['cashout']>}
+ */
+export function nextCashout(prev, errors, now) {
+  const ok = errors.includes(null);
+  return {
+    consecutiveFailures: ok ? 0 : (prev?.consecutiveFailures ?? 0) + 1,
+    lastCheckedAt: now,
+    lastStatus: ok ? 'ok' : 'fail',
+    lastError: ok ? null : errors[0],
+  };
+}
+
+/**
+ * True when a stellar.toml response is really a web page: some sites answer every
+ * address, this one included, with a page and a 200.
+ *
+ * @param {string} body
+ * @returns {boolean}
+ */
+export function isWebPage(body) {
+  return /^\s*<(!doctype\s+html|html)\b/i.test(body);
+}
+
+/**
  * Parse the `[[CURRENCIES]]` tables out of a raw stellar.toml. Returns each
  * currency's `code` and `issuer` (null when the entry omits an issuer). A
  * line-anchored, table-scoped scan keeps it dependency-free while ignoring
@@ -234,6 +267,34 @@ export function parseCurrencies(toml) {
     currencies.push({ code, issuer });
   }
   return currencies;
+}
+
+/**
+ * Like {@link parseCurrencies}, plus the fields that say what backs each asset.
+ * Omitted fields are null; `anchorAssetType` is lower-cased.
+ *
+ * @param {string} toml
+ * @returns {Array<{ code: string, issuer: string | null, status: string | null,
+ *   anchorAssetType: string | null, anchorAsset: string | null }>}
+ */
+export function parseCurrencyDetails(toml) {
+  const sections = toml.split(/^[ \t]*\[\[[ \t]*CURRENCIES[ \t]*\]\][ \t]*$/im).slice(1);
+  const details = [];
+  for (const section of sections) {
+    const body = section.split(/^[ \t]*\[/m)[0];
+    const read = (key) =>
+      body.match(new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*["']([^"']+)["']`, 'im'))?.[1] ?? null;
+    const code = read('code');
+    if (!code) continue;
+    details.push({
+      code,
+      issuer: read('issuer'),
+      status: read('status'),
+      anchorAssetType: read('anchor_asset_type')?.toLowerCase() ?? null,
+      anchorAsset: read('anchor_asset'),
+    });
+  }
+  return details;
 }
 
 /**
@@ -377,6 +438,9 @@ export async function probeDomain(domain, requiresSep24) {
     });
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}`, currencies: [] };
     const toml = await res.text();
+    if (isWebPage(toml)) {
+      return { ok: false, error: 'stellar.toml is a web page (HTML)', currencies: [] };
+    }
     const currencies = parseCurrencies(toml);
     if (requiresSep24 && !/^\s*TRANSFER_SERVER_SEP0024\s*=/im.test(toml)) {
       return { ok: false, error: 'missing TRANSFER_SERVER_SEP0024 (SEP-24)', currencies, toml };
@@ -411,6 +475,7 @@ async function fetchInfo(serverUrl) {
     const info = await res.json();
     return { ok: true, info };
   } catch (err) {
+    if (err instanceof SyntaxError) return { ok: false, error: '/info is not valid JSON' };
     const code = err?.cause?.code ? `:${err.cause.code}` : '';
     return { ok: false, error: `${err?.name ?? 'Error'}${code}` };
   } finally {
@@ -566,11 +631,17 @@ async function main() {
     if (!probe?.ok || !probe.toml) continue;
 
     const servers = parseTransferServers(probe.toml);
-    const declaredRails = (anchor.seps ?? []).filter((sep) => sep === 'sep6' || sep === 'sep24');
+    // SEP-24 first: it is the rail the app prefers, so its answer is the one recorded.
+    const declaredRails = ['sep24', 'sep6'].filter((sep) => (anchor.seps ?? []).includes(sep));
+    /** @type {(string | null)[]} */
+    const cashoutErrors = [];
 
     for (const rail of declaredRails) {
       const serverUrl = rail === 'sep6' ? servers.sep6 : servers.sep24;
       if (!serverUrl) {
+        cashoutErrors.push(
+          `missing ${rail === 'sep6' ? 'TRANSFER_SERVER' : 'TRANSFER_SERVER_SEP0024'}`
+        );
         const warn = `::warning::${anchor.id}: ${anchor.assetCode} is absent on ${rail} /info (missing ${rail === 'sep6' ? 'TRANSFER_SERVER' : 'TRANSFER_SERVER_SEP0024'})`;
         driftWarnings.push(warn);
         console.log(
@@ -580,6 +651,7 @@ async function main() {
       }
       const infoRes = await fetchInfo(serverUrl);
       if (!infoRes.ok) {
+        cashoutErrors.push(infoRes.error);
         const warn = `::warning::${anchor.id}: failed to fetch ${rail} /info (${infoRes.error})`;
         driftWarnings.push(warn);
         console.log(
@@ -588,6 +660,15 @@ async function main() {
         continue;
       }
       const status = withdrawAssetStatus(infoRes.info, anchor.assetCode);
+      const viaExchange = withdrawAssetStatus(
+        { withdraw: infoRes.info?.['withdraw-exchange'] },
+        anchor.assetCode
+      );
+      cashoutErrors.push(
+        status === 'enabled' || viaExchange === 'enabled'
+          ? null
+          : `${anchor.assetCode} withdraw is ${status} on ${rail} /info`
+      );
       console.log(
         `  ${anchor.id.padEnd(12)} ${anchor.assetCode.padEnd(6)} ${rail.padEnd(6)} ${status.toUpperCase()}`
       );
@@ -596,6 +677,13 @@ async function main() {
           `::warning::${anchor.id}: ${anchor.assetCode} is ${status} on ${rail} /info`
         );
       }
+    }
+    if (cashoutErrors.length > 0) {
+      ledger.anchors[anchor.id].cashout = nextCashout(
+        prevLedger.anchors?.[anchor.id]?.cashout,
+        cashoutErrors,
+        now
+      );
     }
   }
   for (const warn of driftWarnings) {
