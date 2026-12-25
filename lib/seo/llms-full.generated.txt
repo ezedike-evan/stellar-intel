@@ -5912,7 +5912,7 @@ Integrators and anchors can subscribe to webhook notifications for refund events
 
 # Reputation Oracle — Soroban Contract Spec
 
-**Last reviewed:** 2026-12-22
+**Last reviewed:** 2026-12-25
 
 The reputation oracle is a Soroban smart contract that stores anchor outcomes
 on-chain so any consumer can read an anchor's track record without Stellar Intel's
@@ -5923,7 +5923,7 @@ Source of truth: [`contracts/reputation/`](../contracts/reputation/)
 
 > **Status.** The contract is implemented and unit-tested
 > (`contracts/reputation/tests/`) and deployed to testnet at
-> `CCZ54NTEOVL2DKWCGJA5XHTHOGRDS7JHFKYWEC6QH2IMZLYNM3FBFKDG` (see
+> `CADWP7R2B7YRDDXPHZUKTETSH3YP2BOMNR5KOWES75JAW3ISKEYINVGP` (see
 > `.deployments/testnet.json`), with `submitToOracle`
 > (`packages/publisher/src/batch.ts`) wired against it. Mainnet deployment,
 > multi-signer admin, and the public read SDK are roadmap gates — see
@@ -6045,15 +6045,15 @@ It prints the admin, the upgrade admin, the pending admin and the contract
 version, and warns when the two authorities are the same account — one
 compromised key that can both forge data and replace the code.
 
-> **Current testnet state (checked 2026-08-28, #1149, closed; redeploy pending).**
-> `contract_version` is `0` and the upgrade admin is unset: the deployed
-> bytecode is seven weeks old and predates both the constructor-based
-> `__constructor(admin, upgrade_admin)` binding (see "Fresh deploy" below) and
-> the authorization fixes in #907, so **the live testnet contract still has the
-> unauthenticated `set_corridor_metrics` write path**. Re-deploy before
-> treating testnet reads as trustworthy. The anchor registry is also empty, so
-> every score read returns "no data". `scripts/deploy-oracle-testnet.ts` and
-> `scripts/init-oracle-registry.ts` are ready to do this — see "Fresh deploy".
+> **Current testnet state (checked 2026-12-25).** Redeployed on 2026-12-25 from
+> the WASM that CI built (sha256
+> `2b27361e0937a49498d90911a792ead5cfda2e9d139e1160f7b87299425f065f`).
+> `contract_version` is `1`. The admin, the upgrade admin and the publisher are
+> three different accounts. 14 anchors and 22 corridors are registered, and each
+> anchor has a health record. No outcomes are published yet, so every score read
+> returns "no data". The contract it replaces,
+> `CCZ54NTEOVL2DKWCGJA5XHTHOGRDS7JHFKYWEC6QH2IMZLYNM3FBFKDG`, had the unauthenticated
+> `set_corridor_metrics` write path fixed in #907: do not read it.
 
 ### Who can write what
 
@@ -6150,12 +6150,26 @@ If `.deployments/testnet.json` already names a contract, the script refuses to
 overwrite it unless `FORCE_REDEPLOY=true` is also set — the abandonment above
 is deliberate and not the default.
 
+To deploy the exact file CI tested, download the `reputation-wasm` artifact from
+the CI run and point `WASM_PATH` at it.
+
 Then, in order:
 
 ```bash
-# Seed the anchor registry (constants/anchors.ts) on the new contract.
+# The seed script loads the app's config, which needs these.
+export NEXT_PUBLIC_STELLAR_NETWORK=testnet
+export NEXT_PUBLIC_HORIZON_URL=https://horizon-testnet.stellar.org
+export NEXT_PUBLIC_USDC_ISSUER=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
+export NEXT_PUBLIC_APP_NAME="Stellar Intel"
+
+# Register the anchors and corridors (constants/anchors.ts) on the new contract.
 ORACLE_CONTRACT_ID=<new contract ID> ADMIN_SECRET_KEY=... \
   npx tsx --tsconfig tsconfig.scripts.json scripts/init-oracle-registry.ts
+
+# Authorize the publisher, a third account. The contract refuses its records
+# until this is done. PUBLISHER_SECRET must be this account's key.
+stellar contract invoke --id <new contract ID> --source-account <admin identity> \
+  --network testnet -- add_publisher --caller <admin G...> --publisher <publisher G...>
 
 # Confirm no ::warning:: lines remain.
 npx tsx scripts/verify-oracle-read.mts

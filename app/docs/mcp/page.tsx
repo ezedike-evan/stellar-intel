@@ -568,7 +568,7 @@ npx tsx scripts/mcp/server.ts`}
                 language="json"
                 code={`{
   "network": "testnet",
-  "contractId": "CCZ54NTEOVL2DKWCGJA5XHTHOGRDS7JHFKYWEC6QH2IMZLYNM3FBFKDG"
+  "contractId": "CADWP7R2B7YRDDXPHZUKTETSH3YP2BOMNR5KOWES75JAW3ISKEYINVGP"
 }`}
               />
             </div>
