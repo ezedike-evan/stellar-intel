@@ -16,7 +16,7 @@ The oracle address is a caller-supplied parameter, so this contract works
 against any deployment — including the real one already live on testnet:
 
 ```
-CCZ54NTEOVL2DKWCGJA5XHTHOGRDS7JHFKYWEC6QH2IMZLYNM3FBFKDG
+CADWP7R2B7YRDDXPHZUKTETSH3YP2BOMNR5KOWES75JAW3ISKEYINVGP
 ```
 
 (recorded in [`.deployments/testnet.json`](../../.deployments/testnet.json);
@@ -61,7 +61,7 @@ stellar contract invoke \
   --source-account <your-funded-testnet-identity> \
   --network testnet \
   -- read_reputation_score \
-  --oracle CCZ54NTEOVL2DKWCGJA5XHTHOGRDS7JHFKYWEC6QH2IMZLYNM3FBFKDG \
+  --oracle CADWP7R2B7YRDDXPHZUKTETSH3YP2BOMNR5KOWES75JAW3ISKEYINVGP \
   --anchor_id cowrie
 ```
 

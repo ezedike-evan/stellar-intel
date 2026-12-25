@@ -21,7 +21,7 @@ the work, which may not match the application form field-for-field.
 | Contract path | [`contracts/reputation`](../../contracts/reputation)                                           |
 | License       | MIT                                                                                            |
 | Language      | Rust, `soroban-sdk` 22.0.0, edition 2021                                                       |
-| Deployment    | Testnet only — `CCZ54NTEOVL2DKWCGJA5XHTHOGRDS7JHFKYWEC6QH2IMZLYNM3FBFKDG`, deployed 2026-07-09 |
+| Deployment    | Testnet only — `CADWP7R2B7YRDDXPHZUKTETSH3YP2BOMNR5KOWES75JAW3ISKEYINVGP`, deployed 2026-12-25 |
 | Mainnet       | Not deployed. A mainnet publish is gated in code on 90 days of probe coverage.                 |
 | Value at risk | **None held.** See §6.                                                                         |
 
@@ -77,7 +77,7 @@ via `env.deployer().update_current_contract_wasm`, preserving storage. Gated on 
 **separate** `upgrade_admin`, distinct from the operational `admin`, so a
 compromised operational key cannot replace the code.
 
-**Two known weaknesses we would like assessed, not defended:**
+**Two points we would like assessed, not defended:**
 
 - **Upgrade-admin rotation is new and deserves adversarial eyes.** The
   original one-shot binding — a lost key could never be replaced — was
@@ -89,14 +89,12 @@ compromised operational key cannot replace the code.
   would like the auditor to assess that flow — proposal/acceptance
   authorization, the cancellation window, and whether a stale proposal can
   ever be accepted — rather than the absence it replaced.
-- **The currently deployed testnet contract predates the constructor-based
-  binding.** The former one-shot initialization entrypoints were replaced by
-  `__constructor(admin, upgrade_admin)` (see the doc comment above
-  `__constructor` in `contracts/reputation/src/lib.rs`), but the deployed
-  bytecode (`.deployments/testnet.json`, deployed 2026-07-09) is older than
-  that change, so its upgrade admin is unset and the only remedy is a fresh
-  deploy passing both authorities as constructor arguments. The deployment
-  will be refreshed before any audit engagement begins.
+- **Both authorities are first bound at deploy, and only there.**
+  `__constructor` takes the admin and the upgrade admin (see its doc comment in
+  `contracts/reputation/src/lib.rs`). A contract deployed without them could
+  never gain them; after that, each changes only through its two-step handoff.
+  The testnet contract was redeployed this way on 2026-12-25
+  (`.deployments/testnet.json`).
 
 ### 3.2 Two-step admin transfer
 
@@ -112,10 +110,10 @@ enforcement to the host. The migration runbook is in
 [`GOVERNANCE.md`](../GOVERNANCE.md); it is an operational task
 ([#964](https://github.com/ezedike-evan/stellar-intel/issues/964)), not code.
 
-**Currently the operational admin and the upgrade admin are not two distinct
-accounts on the deployed contract.** One key can both forge data and replace the
-code. This is flagged by `scripts/verify-oracle-read.mts` on every nightly run
-and will be resolved before mainnet.
+On the deployed testnet contract the operational admin, the upgrade admin and
+the publisher are three distinct accounts, each a single key.
+`scripts/verify-oracle-read.mts` checks on every nightly run that the two admins
+differ.
 
 ### 3.3 Publisher authorization
 
@@ -261,10 +259,10 @@ defines the path to additional reviewers, and
 ## 8. Pre-submission checklist
 
 - [ ] Confirm the Audit Bank's current intake channel and required format
-- [ ] Redeploy `contracts/reputation` to testnet from current `main` with
+- [x] Redeploy `contracts/reputation` to testnet from current `main` with
       `__constructor(admin, upgrade_admin)` so both authorities are bound at
       deploy (the deployed bytecode predates the source — §3.1)
-- [ ] Run `scripts/init-oracle-registry.ts` so the contract is not empty
-- [ ] Separate the operational admin from the upgrade admin (§3.2)
-- [ ] Update `.deployments/testnet.json`
+- [x] Run `scripts/init-oracle-registry.ts` so the contract is not empty
+- [x] Separate the operational admin from the upgrade admin (§3.2)
+- [x] Update `.deployments/testnet.json`
 - [ ] Submit, and record the confirmation reference here (#717)
