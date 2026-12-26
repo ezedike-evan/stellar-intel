@@ -3,7 +3,7 @@ import {
   TESTNET_ORACLE_CONTRACT_ID,
   MAINNET_ORACLE_CONTRACT_ID,
   TESTNET_ORACLE_DEPLOYED_AT,
-  currentNetwork,
+  recordNetwork,
   resolveOracleContractId,
   type OracleNetwork,
 } from '@/lib/oracle/deployment';
@@ -55,12 +55,13 @@ const recordedDeployedAt = (network: OracleNetwork): string =>
 
 /**
  * The contract id, network and public RPC for the record, and a command that
- * reads a value from it. The RPC is the public default for the network, never
+ * reads a value from it. The network is the record's, not the site's: a mainnet
+ * site reads a testnet record until a mainnet contract is deployed. The RPC is the public default for the network, never
  * `SOROBAN_RPC_URL`: that override may be a private endpoint with a key in it,
  * and this is returned to any caller.
  */
 export function getRecordContractInfo(
-  network: OracleNetwork = currentNetwork()
+  network: OracleNetwork = recordNetwork()
 ): RecordContractInfo {
   let contractId: string | null;
   try {
@@ -79,7 +80,7 @@ export function getRecordContractInfo(
     ? `https://stellar.expert/explorer/${network === 'mainnet' ? 'public' : 'testnet'}/contract/${contractId}`
     : null;
   const cli = contractId
-    ? `stellar contract invoke --id ${contractId} --rpc-url ${rpcUrl} --network-passphrase "${networkPassphrase}" --source-account <your identity> -- get_probe_signals --anchor_id moneygram`
+    ? `stellar contract invoke --id ${contractId} --rpc-url ${rpcUrl} --network-passphrase "${networkPassphrase}" --source-account <your identity> -- get_probe_signals --anchor_id zeam`
     : null;
 
   return {

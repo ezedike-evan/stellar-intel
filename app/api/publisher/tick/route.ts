@@ -332,6 +332,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           skipped: result.skipped,
           shortfall: result.gate.shortfall,
         });
+      } else if (result.probeSignalsError) {
+        // Nothing reached the record although there was something to write. The cron
+        // only fails on a non-2xx, so a 200 here would hide a wrong key.
+        const error = `No health record was written: ${result.probeSignalsError}`;
+        recordPublisherError(error);
+        logger.error({ event: 'publisher_probe_signals_failed', error });
+        return NextResponse.json(
+          { ...result, ok: false, error, tickedAt: new Date().toISOString() },
+          { status: 502 }
+        );
       } else {
         logger.info({ event: 'publisher_tick_complete', ...result });
       }

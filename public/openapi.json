@@ -5893,6 +5893,16 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "There were health records to write and none was accepted; `error` says why",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }

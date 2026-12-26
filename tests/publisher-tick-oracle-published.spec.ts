@@ -121,6 +121,24 @@ describe('publisher tick: oracle.published webhook (#2191)', () => {
     expect(mocks.emitWebhookEvent).not.toHaveBeenCalled();
   });
 
+  it('answers 502 with the reason when no health record could be written', async () => {
+    mocks.runBatch.mockResolvedValue({
+      submitted: 0,
+      skipped: 0,
+      txHash: null,
+      probeSignalsPublished: 0,
+      probeSignalsError: 'HostError: Error(Contract, #7)',
+    });
+
+    const res = await GET(request());
+    const body = await res.json();
+
+    expect(res.status).toBe(502);
+    expect(body.ok).toBe(false);
+    expect(body.error).toContain('Error(Contract, #7)');
+    expect(mocks.emitWebhookEvent).not.toHaveBeenCalled();
+  });
+
   it('returns 200 tick even when emitWebhookEvent throws', async () => {
     mocks.runBatch.mockResolvedValue({
       submitted: 1,

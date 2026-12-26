@@ -2452,6 +2452,7 @@ Triggers a batch of reputation outcome submissions to the Soroban oracle contrac
 | `200` | Tick completed, or withheld by the publish gate | `application/json` | `object` |
 | `401` | Unauthorized | `application/json` | `ApiError` |
 | `409` | Tick already in progress | `application/json` | `ApiError` |
+| `502` | There were health records to write and none was accepted; `error` says why | `application/json` | `ApiError` |
 
 ---
 

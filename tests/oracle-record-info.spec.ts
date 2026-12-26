@@ -37,15 +37,22 @@ describe('getRecordContractInfo: testnet', () => {
     expect(info.verify.cli).toContain(`--id ${TESTNET_ORACLE_CONTRACT_ID}`);
     expect(info.verify.cli).toContain(`--rpc-url ${info.rpcUrl}`);
     expect(info.verify.cli).toContain('--network-passphrase "Test SDF Network ; September 2015"');
-    expect(info.verify.cli).toContain('-- get_probe_signals --anchor_id moneygram');
+    expect(info.verify.cli).toContain('-- get_probe_signals --anchor_id zeam');
     expect(info.verify.steps).toHaveLength(3);
   });
 
-  it('follows NEXT_PUBLIC_STELLAR_NETWORK when no network is given', () => {
+  it("follows the record's network, not the site's, when none is given", () => {
     vi.stubEnv('ORACLE_CONTRACT_ID', '');
-    vi.stubEnv('NEXT_PUBLIC_STELLAR_NETWORK', 'testnet');
+    vi.stubEnv('NEXT_PUBLIC_STELLAR_NETWORK', 'mainnet');
+    vi.stubEnv('NEXT_PUBLIC_ORACLE_RECORD_NETWORK', '');
 
-    expect(getRecordContractInfo().network).toBe('testnet');
+    const info = getRecordContractInfo();
+
+    expect(info.network).toBe('testnet');
+    expect(info.contractId).toBe(TESTNET_ORACLE_CONTRACT_ID);
+
+    vi.stubEnv('NEXT_PUBLIC_ORACLE_RECORD_NETWORK', 'mainnet');
+    expect(getRecordContractInfo().network).toBe('mainnet');
   });
 
   it('never returns a private RPC override', () => {

@@ -11,6 +11,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- The publisher tick answers 502, with the reason, when it had health records to write and none landed. It used to answer 200, so a wrong `PUBLISHER_SECRET` looked like a healthy run.
+- `intel.record.contract` returns the contract the site reads its health record from. On the mainnet site it looked for a mainnet contract and said none was recorded.
 - Cash-outs and deposits now work with anchors that follow SEP-24. The anchor's page opens in a small window, because anchors refuse to be embedded, and the app reads the transaction status to know when the user has finished. It used to show a blank frame and wait for a message SEP-24 does not define.
 - The payment to the anchor carries the memo the anchor asked for (`withdraw_memo`). It was read from a field SEP-24 does not use, so the payment would have been sent without one. Hash memos are decoded from base64.
 - The transaction status panel no longer shows "signal is aborted without reason" when tracking starts, and a quote's time left reads as hours and minutes instead of thousands of seconds.

@@ -225,6 +225,11 @@ export interface BatchResult {
   probeSignalsPublished?: number;
   /** Whether probe signals were skipped due to empty probe data (#D070). */
   probeSignalsSkipped?: boolean;
+  /**
+   * Why no probe signal was written, when there were some to write. Absent when at
+   * least one landed: an anchor the contract does not list is refused on every tick.
+   */
+  probeSignalsError?: string;
   /** Versioned probe payload that was published, when any (#D070). */
   probePayload?: ProbeSignalsPayload | null;
 }
@@ -1104,6 +1109,15 @@ export function toProbeSignalArgs(s: ProbeSignals): ProbeSignalArgs | null {
   };
 }
 
+/** The first line of an error, with anything shaped like a secret key removed. */
+function failureReason(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  return message
+    .split('\n')[0]!
+    .replace(/S[A-Z2-7]{55}/g, '[redacted]')
+    .slice(0, 300);
+}
+
 /**
  * Publishes probe-derived signals (#D070 / #785, per-anchor since #1399).
  *
@@ -1115,13 +1129,15 @@ export function toProbeSignalArgs(s: ProbeSignals): ProbeSignalArgs | null {
  * samples is skipped, and one failing anchor does not stop the rest.
  *
  * Returns the number of anchors written (0 when skipped or unsupported).
+ * `onFailure` hears why each write, or all of them, did not happen.
  */
 export async function publishProbeSignals(
   payload: ProbeSignalsPayload,
   config: Pick<
     BatchConfig,
     'oracleContractId' | 'networkPassphrase' | 'publisherSecret' | 'rpcUrl' | 'retry' | 'onAlert'
-  >
+  >,
+  onFailure?: (reason: string) => void
 ): Promise<number> {
   if (payload.signals.length === 0) return 0;
 
@@ -1142,9 +1158,9 @@ export async function publishProbeSignals(
       publicKey: publisherPublicKey,
       signTransaction,
     })) as unknown as OracleSubmitClient;
-  } catch {
-    // If the SDK cannot be loaded (test mocks without the method), treat as
-    // non-fatal — outcomes already landed.
+  } catch (err) {
+    // A bad key or an unreachable contract. Not fatal: outcomes already landed.
+    onFailure?.(failureReason(err));
     return 0;
   }
 
@@ -1155,6 +1171,7 @@ export async function publishProbeSignals(
     console.log(
       '[publisher] probe signals skipped — contract has no publish_probe_signals entrypoint'
     );
+    onFailure?.('the contract has no publish_probe_signals entrypoint');
     return 0;
   }
 
@@ -1172,7 +1189,8 @@ export async function publishProbeSignals(
         { onAlert: config.onAlert, options: config.retry }
       );
       if (assembled.sendTransactionResponse?.hash) written += 1;
-    } catch {
+    } catch (err) {
+      onFailure?.(failureReason(err));
       // withRetry has already alerted. Probe signals are overwritten next tick,
       // and one unwritable anchor must not stop the others or fail the batch
       // that already published outcomes.
@@ -1227,7 +1245,12 @@ async function checkPublishGate(
  */
 async function runProbeSignalsPhase(
   config: BatchConfig
-): Promise<Pick<BatchResult, 'probeSignalsPublished' | 'probeSignalsSkipped' | 'probePayload'>> {
+): Promise<
+  Pick<
+    BatchResult,
+    'probeSignalsPublished' | 'probeSignalsSkipped' | 'probeSignalsError' | 'probePayload'
+  >
+> {
   if (config.probeSignals === undefined) return {};
 
   const windowDays = config.probeSignals.windowDays ?? DEFAULT_PROBE_WINDOW_DAYS;
@@ -1262,9 +1285,17 @@ async function runProbeSignalsPhase(
     return { probeSignalsSkipped: true, probeSignalsPublished: 0, probePayload: payload };
   }
 
+  const failures = new Map<string, number>();
+  const published = await publishProbeSignals(payload, config, (reason) =>
+    failures.set(reason, (failures.get(reason) ?? 0) + 1)
+  );
+  // The commonest reason: a wrong key fails every anchor, an unlisted anchor only itself.
+  const [mainReason] = [...failures].sort((a, b) => b[1] - a[1]);
+
   return {
-    probeSignalsPublished: await publishProbeSignals(payload, config),
+    probeSignalsPublished: published,
     probeSignalsSkipped: false,
+    ...(published === 0 && mainReason ? { probeSignalsError: mainReason[0] } : {}),
     probePayload: payload,
   };
 }
