@@ -340,6 +340,8 @@ export interface Sep1TomlData {
   domain: string;
   TRANSFER_SERVER_SEP0024: string | null;
   TRANSFER_SERVER?: string | null;
+  /** SEP-12 customer server. When absent, SEP-12 is served from TRANSFER_SERVER. */
+  KYC_SERVER?: string | null;
   DIRECT_PAYMENT_SERVER?: string | null;
   ANCHOR_QUOTE_SERVER: string | null;
   WEB_AUTH_ENDPOINT: string | null;
@@ -957,6 +959,8 @@ export type CustomerStatus = 'ACCEPTED' | 'NEEDS_INFO' | 'PROCESSING' | 'REJECTE
 export interface Sep12CustomerField {
   description?: string;
   type?: string;
+  choices?: string[];
+  optional?: boolean;
   error?: string;
   status?: string;
 }

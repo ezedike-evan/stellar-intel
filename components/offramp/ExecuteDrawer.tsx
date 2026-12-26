@@ -1,7 +1,11 @@
 'use client';
 import { useEffect, useRef, useState, type TouchEvent as ReactTouchEvent } from 'react';
 import { authenticate, NetworkMismatchError } from '@/lib/stellar/sep10';
-import { initiateWithdraw, getWithdrawTransactionRecord } from '@/lib/stellar/sep24';
+import {
+  initiateWithdraw,
+  getWithdrawTransactionRecord,
+  type WithdrawTransactionRecord,
+} from '@/lib/stellar/sep24';
 import { getCorridorAsset, getResolvedAnchorById, sep38AssetId } from '@/lib/stellar/anchors';
 import { buildWithdrawPayment, signAndSubmitPayment } from '@/lib/stellar/horizon';
 import {
@@ -19,9 +23,14 @@ import type { AnchorRate, ExecuteDrawerStep, Sep38Quote } from '@/types';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { QuotePill } from '@/components/ui/QuotePill';
 import { AnchorWindow } from './AnchorWindow';
+import { Sep6KycForm } from './Sep6KycForm';
 import { ConsentModal } from './ConsentModal';
 import { acceptTerms, hasAcceptedTerms } from '@/lib/consent';
-import { FLAGS } from '@/lib/flags';
+import { FLAGS, flags } from '@/lib/flags';
+import { APP_ANCHORS } from '@/constants/app-anchors';
+import { runSep6Withdraw, Sep6CashOutError, type Sep6Question } from '@/lib/stellar/sep6-withdraw';
+import { buildKycForm } from '@/lib/stellar/sep6-form';
+import type { KycAnswers } from '@/lib/stellar/sep12';
 import { blockedMessage, checkBeforePayment, type PaymentCheckReason } from '@/lib/payment-check';
 import { PaymentCheckNotice } from './PaymentCheckNotice';
 
@@ -34,7 +43,7 @@ const STEP_LABELS: Record<ExecuteDrawerStep, string> = {
   quoting: 'Locking in a firm quote…',
   initiating: 'Initiating withdrawal…',
   kyc: 'Finish on the anchor’s page…',
-  form: 'Complete KYC form…',
+  form: 'Give the anchor your details…',
   building: 'Building payment transaction…',
   signing: 'Sign transaction in Freighter…',
   done: 'Transaction submitted',
@@ -121,6 +130,12 @@ function ExecuteDrawerContent({
     transactionId: string;
     jwt: string;
   } | null>(null);
+  // The in-app cash-out (SEP-6): the form on screen, or what we are waiting for.
+  const [question, setQuestion] = useState<Sep6Question | null>(null);
+  const [waitingFor, setWaitingFor] = useState('');
+  const answerRef = useRef<((answers: KycAnswers) => void) | null>(null);
+  // True once the user has chosen the anchor's own page over the in-app form.
+  const [preferAnchorPage, setPreferAnchorPage] = useState(false);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [showConsent, setShowConsent] = useState(false);
   // What we could not verify about this anchor. The user has to accept it before
@@ -168,7 +183,12 @@ function ExecuteDrawerContent({
   useEffect(() => {
     setWarnings([]);
     acceptedWarningsRef.current = new Set();
+    setPreferAnchorPage(false);
   }, [checkKey]);
+
+  const registeredSeps = APP_ANCHORS.find((a) => a.id === rate?.anchorId)?.seps ?? [];
+  const offersInApp = flags.sep6CashOut && registeredSeps.includes('sep6');
+  const canUseAnchorPage = offersInApp && registeredSeps.includes('sep24');
 
   // Fire when the drawer opens for a specific anchor + amount (once per open).
   useEffect(() => {
@@ -282,8 +302,22 @@ function ExecuteDrawerContent({
     };
   }, [isOpen]);
 
-  async function handleExecute() {
+  /** Shows a form and waits for the user to send it. Cancelling rejects. */
+  const askUser = (next: Sep6Question): Promise<KycAnswers> => {
+    setQuestion(next);
+    return new Promise<KycAnswers>((resolve, reject) => {
+      answerRef.current = resolve;
+      kycRejectRef.current = reject;
+    }).finally(() => {
+      answerRef.current = null;
+      kycRejectRef.current = null;
+      setQuestion(null);
+    });
+  };
+
+  async function handleExecute(options: { onAnchorPage?: boolean } = {}) {
     if (!rate) return;
+    const onAnchorPage = options.onAnchorPage ?? preferAnchorPage;
 
     // First execution for this wallet requires acknowledging the Terms (#741).
     // Placed here rather than on the button so any other caller of
@@ -364,20 +398,25 @@ function ExecuteDrawerContent({
       const anchor = await getResolvedAnchorById(rate.anchorId);
       const anchorName = anchor.name ?? rate.anchorName ?? 'Anchor';
 
+      // In the app (SEP-6) when the anchor offers it, or on the anchor's page (SEP-24).
+      const hasPage = anchor.capabilities.sep24;
+      const inApp =
+        flags.sep6CashOut && Boolean(anchor.TRANSFER_SERVER) && !(onAnchorPage && hasPage);
+      // Before the wallet is asked to sign anything.
+      if (!inApp && !hasPage) {
+        throw new Sep6CashOutError(
+          `${anchorName} has no page to cash out on, and cash-outs inside the app are not switched on for it yet. Nothing has been sent. Choose another anchor.`
+        );
+      }
+
       // Step 1 — SEP-10 auth
       const auth = await authenticate(anchor, publicKey);
-
-      // Branch on anchor capabilities: SEP-24 → hosted iframe; SEP-6 → programmatic form
-      if (!anchor.capabilities.sep24 && anchor.capabilities.sep12) {
-        // SEP-6 path — show programmatic form placeholder (full form flow is a future PR)
-        setStep('form');
-        return;
-      }
 
       // Step 1.5 — Lock in a firm SEP-38 quote, when the anchor advertises
       // one, so the withdrawal executes at a binding price instead of the
       // indicative rate shown in the table. Anchors without SEP-38 support
       // fall through to the indicative flow unchanged.
+      const payoutAsset = `iso4217:${rate.corridorId.split('-')[1]?.toUpperCase()}`;
       let quoteId: string | undefined;
       let quoteServer: string | null = null;
       try {
@@ -388,12 +427,11 @@ function ExecuteDrawerContent({
 
       if (quoteServer) {
         setStep('quoting');
-        const buyAssetCode = rate.corridorId.split('-')[1]?.toUpperCase();
         const quote = await postSep38Quote(quoteServer, auth.jwt, {
           sell_asset: sep38AssetId(asset!),
-          buy_asset: `iso4217:${buyAssetCode}`,
+          buy_asset: payoutAsset,
           sell_amount: amount,
-          context: 'sep24',
+          context: inApp ? 'sep6' : 'sep24',
         });
         // Binding only means the anchor will honour its own number, which need
         // not be the one in the table. Hold it to the same floor.
@@ -409,55 +447,83 @@ function ExecuteDrawerContent({
         });
       }
 
-      // Step 2 — Initiate SEP-24 withdraw
-      setStep('initiating');
-      if (quoteExpiredRef.current) throw new QuoteExpiredError();
-      const withdrawResp = await initiateWithdraw(
-        anchor,
-        {
-          assetCode: asset!.code,
-          assetIssuer: asset!.issuer ?? '',
-          amount,
-          account: publicKey,
+      let transferServer: string;
+      let transactionId: string;
+      let record: WithdrawTransactionRecord;
+
+      if (inApp) {
+        // Steps 2 to 4 — the anchor's questions, answered in the app
+        setStep('form');
+        transferServer = anchor.TRANSFER_SERVER!;
+        const payment = await runSep6Withdraw(
+          {
+            anchorName,
+            transferServer,
+            // SEP-12 is served from TRANSFER_SERVER when the anchor names no other.
+            kycServer: anchor.KYC_SERVER ?? transferServer,
+            jwt: auth.jwt,
+            account: publicKey,
+            assetCode: asset!.code,
+            amount,
+            ...(quoteId ? { quote: { id: quoteId, destinationAsset: payoutAsset } } : {}),
+          },
+          { ask: askUser, onWait: setWaitingFor, signal }
+        );
+        transactionId = payment.transactionId;
+        record = payment;
+        if (quoteExpiredRef.current) throw new QuoteExpiredError();
+        setStep('building');
+      } else {
+        // Step 2 — Initiate SEP-24 withdraw
+        setStep('initiating');
+        if (quoteExpiredRef.current) throw new QuoteExpiredError();
+        const withdrawResp = await initiateWithdraw(
+          anchor,
+          {
+            assetCode: asset!.code,
+            assetIssuer: asset!.issuer ?? '',
+            amount,
+            account: publicKey,
+            jwt: auth.jwt,
+            ...(quoteId ? { quoteId } : {}),
+          },
+          signal
+        );
+
+        // Step 3 — the anchor's own page, where the user gives their details
+        transferServer = anchor.TRANSFER_SERVER_SEP0024!;
+        setAnchorSession({
+          url: withdrawResp.url,
+          transferServer,
+          transactionId: withdrawResp.id,
           jwt: auth.jwt,
-          ...(quoteId ? { quoteId } : {}),
-        },
-        signal
-      );
+        });
+        setStep('kyc');
 
-      // Step 3 — the anchor's own page, where the user gives their details
-      const transferServer = anchor.TRANSFER_SERVER_SEP0024!;
-      setAnchorSession({
-        url: withdrawResp.url,
-        transferServer,
-        transactionId: withdrawResp.id,
-        jwt: auth.jwt,
-      });
-      setStep('kyc');
+        // Settled by AnchorWindow once the anchor is ready to be paid.
+        transactionId = await new Promise<string>((resolve, reject) => {
+          kycResolveRef.current = resolve;
+          kycRejectRef.current = reject;
+        });
 
-      // Settled by AnchorWindow once the anchor is ready to be paid.
-      const transactionId = await new Promise<string>((resolve, reject) => {
-        kycResolveRef.current = resolve;
-        kycRejectRef.current = reject;
-      });
+        // Clear refs once the Promise has settled.
+        kycResolveRef.current = null;
+        kycRejectRef.current = null;
 
-      // Clear refs once the Promise has settled.
-      kycResolveRef.current = null;
-      kycRejectRef.current = null;
+        // KYC can take anywhere from seconds to minutes — re-check the firm
+        // quote here rather than silently building a payment against a price
+        // the anchor may no longer honor.
+        if (quoteExpiredRef.current) throw new QuoteExpiredError();
 
-      // KYC can take anywhere from seconds to minutes — re-check the firm
-      // quote here rather than silently building a payment against a price
-      // the anchor may no longer honor.
-      if (quoteExpiredRef.current) throw new QuoteExpiredError();
-
-      // Step 4 — Fetch transaction record
-      setStep('building');
-      const record = await getWithdrawTransactionRecord(
-        transferServer,
-        transactionId,
-        auth.jwt,
-        signal
-      );
+        // Step 4 — Fetch transaction record
+        setStep('building');
+        record = await getWithdrawTransactionRecord(
+          transferServer,
+          transactionId,
+          auth.jwt,
+          signal
+        );
+      }
 
       // Min-receive guard (#1503): compare the anchor's own amount_out estimate
       // with the floor before the user signs, firm quote or not. With a firm
@@ -545,7 +611,7 @@ function ExecuteDrawerContent({
     }
   }
 
-  const isRunning = !['idle', 'done', 'error', 'form'].includes(step);
+  const isRunning = !['idle', 'done', 'error'].includes(step);
 
   // ─── Bottom-sheet swipe-to-dismiss (mobile only) ────────────────────────────
   // CSS-first: these handlers only feed a translateY offset; app/globals.css
@@ -606,8 +672,16 @@ function ExecuteDrawerContent({
     void handleExecute();
   };
 
+  // Ends the in-app flow wherever it is: with a form open, or waiting for the anchor.
+  const handleSep6Cancel = () => {
+    kycRejectRef.current?.(new Error('User cancelled the transaction'));
+    abortRef.current?.abort();
+    setStep('idle');
+  };
+
   const handleConfirmClose = () => {
     setShowConfirmDialog(false);
+    if (step === 'form') handleSep6Cancel();
     kycRejectRef.current?.(new Error('User cancelled the transaction'));
     onClose();
   };
@@ -664,7 +738,7 @@ function ExecuteDrawerContent({
           />
         </div>
 
-        <div className="px-6 pb-6 pt-4 sm:p-6">
+        <div className="max-h-[calc(90dvh-2rem)] overflow-y-auto px-6 pb-6 pt-4 sm:p-6">
           {/* Header */}
           <div className="mb-5 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-primary-text">
@@ -748,10 +822,39 @@ function ExecuteDrawerContent({
             </div>
           )}
 
-          {/* SEP-6 form placeholder — shown when anchor uses programmatic KYC */}
-          {step === 'form' && (
-            <div className="mb-5 rounded-xl border border-border p-4 text-center">
-              <p className="text-sm text-secondary-text">SEP-6 form flow — coming soon</p>
+          {/* The anchor's questions, asked in the app (SEP-6 and SEP-12) */}
+          {step === 'form' && question && (
+            <Sep6KycForm
+              // A new question is a new form; a refused one keeps what was typed.
+              key={`${Object.keys(question.fields).join()}:${question.error ?? ''}`}
+              schema={buildKycForm(question.fields)}
+              title={
+                question.kind === 'method'
+                  ? 'Choose how to be paid'
+                  : `${rate?.anchorName} needs these details`
+              }
+              {...(question.kind === 'details' && {
+                intro: `They go straight to ${rate?.anchorName}. Stellar Intel does not receive or keep them.`,
+              })}
+              submitLabel={question.kind === 'method' ? 'Continue' : 'Send details'}
+              {...(question.answers ? { initialValues: question.answers } : {})}
+              {...(question.error ? { initialError: question.error } : {})}
+              onSubmit={async (answers) => answerRef.current?.(answers)}
+              onCancel={handleSep6Cancel}
+            />
+          )}
+          {step === 'form' && !question && (
+            <div className="py-6 text-center">
+              <p role="status" className="text-sm text-secondary-text text-pretty">
+                {waitingFor}
+              </p>
+              <button
+                type="button"
+                onClick={handleSep6Cancel}
+                className="mt-4 text-sm text-secondary-text underline hover:text-primary-text"
+              >
+                Cancel
+              </button>
             </div>
           )}
 
@@ -765,7 +868,12 @@ function ExecuteDrawerContent({
           {step === 'idle' && <PaymentCheckNotice reasons={warnings} />}
 
           {/* Step indicator — hidden during KYC iframe and SEP-6 form */}
-          {step !== 'kyc' && step !== 'form' && <StepIndicator step={step} />}
+          {step !== 'kyc' && step !== 'form' && (
+            <StepIndicator
+              step={step}
+              inApp={offersInApp && !(canUseAnchorPage && preferAnchorPage)}
+            />
+          )}
 
           {/* Error message */}
           {step === 'error' && errorMsg && (
@@ -785,20 +893,12 @@ function ExecuteDrawerContent({
           )}
 
           {/* CTA — hidden during KYC iframe */}
-          {step !== 'kyc' && (
+          {step !== 'kyc' && step !== 'form' && (
             <div className="mt-5">
-              {step === 'form' && (
-                <button
-                  onClick={onClose}
-                  className="w-full rounded-xl bg-bg-sunken py-3 text-sm font-semibold text-primary-text transition-colors hover:bg-bg-sunken dark:hover:bg-bg-sunken"
-                >
-                  Continue
-                </button>
-              )}
               {step === 'idle' && (
                 <div className="flex flex-col items-center">
                   <button
-                    onClick={warnings.length > 0 ? handleAcceptWarnings : handleExecute}
+                    onClick={warnings.length > 0 ? handleAcceptWarnings : () => handleExecute()}
                     className="w-full rounded-xl bg-accent py-3 text-sm font-semibold text-background transition-colors hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2"
                   >
                     {warnings.length > 0
@@ -811,6 +911,18 @@ function ExecuteDrawerContent({
                     <p className="mt-2 text-center text-xs text-fg-muted">
                       One signature, any outcome.
                     </p>
+                  )}
+                  {canUseAnchorPage && warnings.length === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreferAnchorPage(true);
+                        void handleExecute({ onAnchorPage: true });
+                      }}
+                      className="mt-3 text-sm text-secondary-text underline hover:text-primary-text"
+                    >
+                      Use {rate?.anchorName}&apos;s own page instead
+                    </button>
                   )}
                 </div>
               )}
@@ -833,7 +945,7 @@ function ExecuteDrawerContent({
                   </button>
                 ) : (
                   <button
-                    onClick={errorIsRetryable ? handleExecute : handleStartOver}
+                    onClick={errorIsRetryable ? () => handleExecute() : handleStartOver}
                     className="w-full rounded-xl bg-accent py-3 text-sm font-semibold text-background transition-colors hover:opacity-90"
                   >
                     {errorIsRetryable ? 'Retry' : 'Start Over'}
@@ -966,15 +1078,18 @@ const ORDERED_STEPS: ExecuteDrawerStep[] = [
   'done',
 ];
 
-function StepIndicator({ step }: { step: ExecuteDrawerStep }) {
+function StepIndicator({ step, inApp }: { step: ExecuteDrawerStep; inApp: boolean }) {
   if (step === 'idle') return null;
+  // Details are given in the app or on the anchor's page, never both.
+  const hidden: ExecuteDrawerStep[] = inApp ? ['initiating', 'kyc'] : ['form'];
+  const steps = ORDERED_STEPS.filter((s) => !hidden.includes(s));
 
   return (
     <ol className="space-y-1">
-      {ORDERED_STEPS.map((s) => {
-        const currentIdx = ORDERED_STEPS.indexOf(step === 'error' ? 'checking' : step);
-        const thisIdx = ORDERED_STEPS.indexOf(s);
-        const isComplete = step !== 'error' && thisIdx < ORDERED_STEPS.indexOf(step);
+      {steps.map((s) => {
+        const currentIdx = steps.indexOf(step === 'error' ? 'checking' : step);
+        const thisIdx = steps.indexOf(s);
+        const isComplete = step !== 'error' && thisIdx < steps.indexOf(step);
         const isActive = s === step && step !== 'error' && step !== 'done';
         const isPending = thisIdx > currentIdx && step !== 'done';
 

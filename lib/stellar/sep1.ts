@@ -107,6 +107,7 @@ function toSep1TomlData(domain: string, raw: Record<string, unknown>): Sep1TomlD
     domain,
     TRANSFER_SERVER_SEP0024: transferServer,
     TRANSFER_SERVER: sep6TransferServer,
+    KYC_SERVER: safeServerUrl(domain, raw, 'KYC_SERVER'),
     DIRECT_PAYMENT_SERVER: directPaymentServer,
     ANCHOR_QUOTE_SERVER: quoteServer,
     WEB_AUTH_ENDPOINT: webAuthEndpoint,

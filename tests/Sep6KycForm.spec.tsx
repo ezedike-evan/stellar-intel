@@ -28,8 +28,9 @@ describe('Sep6KycForm', () => {
     render(<Sep6KycForm schema={schema} onSubmit={vi.fn()} onCancel={vi.fn()} />);
     const select = screen.getByRole('combobox', { name: /account type/i });
     expect(select).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'checking' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'savings' })).toBeInTheDocument();
+    // Shown as words; the anchor still gets its own value.
+    expect(screen.getByRole('option', { name: 'Checking' })).toHaveValue('checking');
+    expect(screen.getByRole('option', { name: 'Savings' })).toHaveValue('savings');
   });
 
   it('shows validation errors and blocks submit when required fields are empty', async () => {

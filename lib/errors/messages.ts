@@ -7,6 +7,7 @@ import {
 } from '@/lib/stellar/errors';
 import { NetworkMismatchError } from '@/lib/stellar/sep10';
 import { Sep24WithdrawError } from '@/lib/stellar/sep24';
+import { Sep6CashOutError } from '@/lib/stellar/sep6-withdraw';
 import { QuoteExpiredError, Sep38RejectedQuoteError } from '@/lib/stellar/sep38';
 
 /**
@@ -24,6 +25,7 @@ export function classifyExecuteError(err: unknown): string {
   // "challenge expired" hint below — an expired challenge is only one of the
   // reasons a challenge is refused.
   if (err instanceof Sep10ChallengeRejectedError) return message;
+  if (err instanceof Sep6CashOutError) return message;
   if (err instanceof UserRejectedError) return 'Freighter rejected the signature request.';
   if (err instanceof Sep38RejectedQuoteError) {
     return `${message}. Nothing has been sent. Choose another anchor.`;
@@ -62,6 +64,7 @@ export function isRetryableExecuteError(err: unknown): boolean {
   if (err instanceof Sep10ChallengeRejectedError) return false;
   // A quote server that gave an untrustworthy answer will do so again.
   if (err instanceof Sep38RejectedQuoteError) return false;
+  if (err instanceof Sep6CashOutError) return err.retryable;
   if (err instanceof QuoteExpiredError) return true;
   if (err instanceof TimeoutError) return true;
   if (err instanceof NetworkError) return true;

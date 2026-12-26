@@ -406,10 +406,11 @@ SEP-6 anchors are acceptable for onboarding when they advertise a valid
 - We accept SEP-6 anchors for quote/rate comparison now (Tier 3 in
   [`lib/stellar/server-rates.ts`](../lib/stellar/server-rates.ts): live FX × the
   SEP-6 `/info` fee), and they carry an **Indicative** badge in the comparison UI.
-- Programmatic execution still depends on the broader SEP-6 + SEP-12 flow being
-  available in the app; SEP-6 execution in the UI is currently a placeholder
-  ([`components/offramp/ExecuteDrawer.tsx`](../components/offramp/ExecuteDrawer.tsx),
-  "SEP-6 form flow — coming soon").
+- Cash-outs inside the app use SEP-6 and SEP-12
+  ([`lib/stellar/sep6-withdraw.ts`](../lib/stellar/sep6-withdraw.ts)). They are on
+  for testnet builds and off for mainnet until one has been completed with a
+  mainnet anchor. Your SEP-6 and SEP-12 servers must allow cross-origin requests,
+  as both standards require: the browser talks to them directly.
 - The nightly probe requires `TRANSFER_SERVER_SEP0024` only when the registry
   entry's `seps` includes `sep24`, so a SEP-6-only anchor passes it without
   advertising SEP-24 — see [What the probes require](#1-nightly-toml-validator--decides-whether-you-stay-visible).
