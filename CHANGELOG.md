@@ -19,6 +19,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- A cash-out can now be completed without leaving the app (SEP-6 and SEP-12), where the anchor offers it. The app asks for what the anchor still needs, sends it from the browser straight to the anchor, and shows the anchor's reason when it refuses something. The anchor's own page is still one click away. It is on for testnet builds and off for mainnet until one has been completed with a mainnet anchor (`NEXT_PUBLIC_SEP6_CASH_OUT=on`).
 - A testnet build (`NEXT_PUBLIC_STELLAR_NETWORK=testnet`) can complete a cash-out with the Stellar test anchor. It signs only for testnet, never lists a mainnet anchor, and reads the anchor's health from the on-chain record. An off-market price asks for confirmation there, since test prices are not real; on mainnet it still blocks.
 - Each anchor page now says what is failing, since when, whose side it is on and how the anchor can fix it, with the evidence. `lib/reputation/diagnosis.ts` compares the nightly check with our production server's own checks, so a fault only we can see is not blamed on the anchor. The refresh sweep now records whether each anchor takes cash-outs (`withdraw`), and the nightly ledger gains a `cashout` entry per anchor.
 - The nightly check reports a web page served in place of `stellar.toml` as that. It used to record MoneyGram's as a missing `TRANSFER_SERVER_SEP0024`.

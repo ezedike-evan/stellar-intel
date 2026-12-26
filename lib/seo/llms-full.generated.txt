@@ -448,7 +448,7 @@ Implemented in `lib/stellar/sep10.ts`. Key invariants:
 | `quoting`        | SEP-38              | Lock in a firm quote with the anchor when advertised.                                                  | Retry quote or fall back to standard flow.                              |
 | `initiating`     | SEP-24              | `POST /transactions/withdraw/interactive` with JWT.                                                    | Surface anchor error; retry with fresh JWT.                             |
 | `kyc`            | Anchor-hosted popup | Open interactive anchor URL in popup for user KYC.                                                     | On popup close without success, poll `/transaction` for `pending_user`. |
-| `form`           | Direct UI Form      | Render embedded KYC / transfer info form for SEP-6 endpoints.                                          | Form input validation; re-submission.                                   |
+| `form`           | SEP-6, SEP-12       | Instead of `initiating` and `kyc`: ask in the app for what the anchor needs, until it can be paid.     | The anchor's reason is shown and the answers kept, to be corrected.     |
 | `building`       | Horizon             | `buildWithdrawPayment` — construct the payment to the anchor's receiving address at the quoted amount. | Fee estimation retries; network reselect.                               |
 | `signing`        | Freighter           | User signs the payment XDR in Freighter.                                                               | User-reject returns to idle; signature-required errors surface.         |
 | `done`           | —                   | Drawer closes; `onExecuteStarted` hoists tracking data to the page; `StatusTracker` mounts.            | Terminal success state.                                                 |
@@ -804,7 +804,8 @@ stellar-intel/
 │       ├── sep10.ts               # ✅ challenge → sign → JWT
 │       ├── sep24.ts               # ✅ /fee, /interactive, /transaction
 │       ├── sep38.ts               # ✅ firm-quote RFQ (SEP-38)
-│       ├── sep6.ts                # ✅ quotes; execution form pending (ExecuteDrawer "coming soon")
+│       ├── sep6.ts                # ✅ quotes, /transaction
+│       ├── sep6-withdraw.ts       # ✅ in-app cash-out (SEP-6 + SEP-12), browser to anchor
 │       └── horizon.ts             # ✅ build + submit payment
 ├── lib/intent/                    # ✅ schema, hash/canonicalize, sign, replay
 ├── lib/router/                    # ✅ solver (solve.ts)
@@ -860,6 +861,7 @@ cross-reference for reviewers and contributors.
 | `NEXT_PUBLIC_V11_CORRIDORS`       | No                     | off                                                     | `lib/flags.ts`                                    | Enables v1.1 corridors (ZAR, XOF). Must be `'on'`; a corridor still stays hidden until at least one anchor serves it.                                                                       |
 | `NEXT_PUBLIC_RECURRING_INTENTS`   | No                     | off                                                     | `lib/flags.ts`                                    | Enables the recurring-intent engine (`/api/recurring/*` and the due-payment banner on `/offramp`). Must be `'on'`; effective only when `NEXT_PUBLIC_INTENT_FLOW` is also enabled.           |
 | `NEXT_PUBLIC_FIRM_QUOTE_BONUS`    | No                     | off                                                     | `lib/flags.ts`                                    | Ranks a firm SEP-38 quote above an estimate that is up to 0.5% better (`FIRM_QUOTE_BONUS_PCT`). Must be `'on'`. Changes ordering only, never a displayed amount.                            |
+| `NEXT_PUBLIC_SEP6_CASH_OUT`       | No                     | on for testnet, off for mainnet                         | `lib/flags.ts`                                    | Cash-outs inside the app (SEP-6 and SEP-12) with anchors that offer them. `on` or `off`.                                                                                                    |
 | `NEXT_PUBLIC_MIN_OUTCOMES`        | No                     | `30`                                                    | `lib/reputation/thresholds.ts`                    | Minimum recorded outcomes before a reputation score is considered statistically meaningful.                                                                                                 |
 | `ADMIN_SECRET_KEY`                | Yes (admin routes)     | —                                                       | `lib/auth/admin.ts`                               | Bearer secret for `/admin/*` API routes and the dispute management surface.                                                                                                                 |
 | `CRON_SECRET`                     | Yes (cron routes)      | —                                                       | `lib/api/cron-auth.ts`                            | Bearer secret for cron-triggered routes (publisher tick, reconcile, refresh).                                                                                                               |
@@ -6309,9 +6311,9 @@ Rate sourcing tiers (in [`lib/stellar/server-rates.ts`](../lib/stellar/server-ra
 The off-ramp execution flow was historically SEP-24-only (anchor-hosted KYC in an iframe). SEP-6-only anchors advertise `TRANSFER_SERVER` but no `TRANSFER_SERVER_SEP0024`, so they were silently dropped from the comparison and could not be executed. SEP-6 support was added in two phases:
 
 - **Phase 1 — quotes.** Parse SEP-6 `/info` fees and surface an indicative rate so SEP-6 anchors appear in the comparison (Tier 3 above).
-- **Phase 2 — execution.** Programmatic withdraw: SEP-6 `/withdraw` + SEP-12 (`/customer`) KYC collected via a dynamic in-app form (replacing the hosted iframe for SEP-6 anchors), with status polling through the unified status map.
+- **Phase 2 — execution.** SEP-6 `/withdraw` (or `/withdraw-exchange` with a firm quote) and SEP-12 `/customer`, driven by [`lib/stellar/sep6-withdraw.ts`](../lib/stellar/sep6-withdraw.ts). The form is built from the fields the anchor asks for. Every request goes from the user's browser to the anchor, so identity and bank details never reach a Stellar Intel server. It is on for testnet builds and off for mainnet (`NEXT_PUBLIC_SEP6_CASH_OUT=on`) until a cash-out has been completed with a mainnet anchor.
 
-The difference: **SEP-24** = the anchor hosts the KYC/checkout page (we embed a URL); **SEP-6** = we collect every field ourselves and submit programmatically (we build the form, do SEP-12 KYC). They are not mutually exclusive — many anchors support both.
+The difference: **SEP-24** = the anchor hosts the KYC/checkout page (we open it in a window); **SEP-6** = we show the form and the browser sends the answers to the anchor (SEP-12 KYC). They are not mutually exclusive — many anchors support both.
 
 Tracking: batch-2 issues `#B001–#B025` (see [CONTRIBUTING.md](../CONTRIBUTING.md#issue-numbering)).
 
@@ -6830,10 +6832,11 @@ SEP-6 anchors are acceptable for onboarding when they advertise a valid
 - We accept SEP-6 anchors for quote/rate comparison now (Tier 3 in
   [`lib/stellar/server-rates.ts`](../lib/stellar/server-rates.ts): live FX × the
   SEP-6 `/info` fee), and they carry an **Indicative** badge in the comparison UI.
-- Programmatic execution still depends on the broader SEP-6 + SEP-12 flow being
-  available in the app; SEP-6 execution in the UI is currently a placeholder
-  ([`components/offramp/ExecuteDrawer.tsx`](../components/offramp/ExecuteDrawer.tsx),
-  "SEP-6 form flow — coming soon").
+- Cash-outs inside the app use SEP-6 and SEP-12
+  ([`lib/stellar/sep6-withdraw.ts`](../lib/stellar/sep6-withdraw.ts)). They are on
+  for testnet builds and off for mainnet until one has been completed with a
+  mainnet anchor. Your SEP-6 and SEP-12 servers must allow cross-origin requests,
+  as both standards require: the browser talks to them directly.
 - The nightly probe requires `TRANSFER_SERVER_SEP0024` only when the registry
   entry's `seps` includes `sep24`, so a SEP-6-only anchor passes it without
   advertising SEP-24 — see [What the probes require](#1-nightly-toml-validator--decides-whether-you-stay-visible).

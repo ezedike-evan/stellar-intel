@@ -1,6 +1,9 @@
 import { parseSepErrorBody } from './errors';
 import type { CustomerStatus, Sep12CustomerField, Sep12CustomerResponse } from '@/types';
 
+/** What the user gave for each field. A file is an image or a document of theirs. */
+export type KycAnswers = Record<string, string | File>;
+
 export type KycFieldType = 'string' | 'binary' | 'date';
 
 export interface KycFieldDescriptor {
@@ -31,18 +34,33 @@ function parseCustomerBody(data: Record<string, unknown>): Sep12CustomerResponse
   };
 }
 
+/** Sends details to the anchor: as JSON, or as a form when there is a file among them. */
 export async function putCustomer(
   kycServer: string,
   jwt: string,
-  fields: Record<string, string>
+  fields: KycAnswers
 ): Promise<Sep12CustomerResponse> {
+  const answered = Object.entries(fields).filter(([, value]) => value !== '');
+  const hasFile = answered.some(([, value]) => typeof value !== 'string');
+  let body: BodyInit = JSON.stringify(Object.fromEntries(answered));
+  if (hasFile) {
+    const form = new FormData();
+    // SEP-12 wants files last, so the anchor knows whose they are when it reads them.
+    const filesLast = answered.sort(
+      ([, a], [, b]) => Number(typeof a !== 'string') - Number(typeof b !== 'string')
+    );
+    for (const [key, value] of filesLast) form.append(key, value);
+    body = form;
+  }
+
   const res = await fetch(`${kycServer}/customer`, {
     method: 'PUT',
     headers: {
-      'Content-Type': 'application/json',
+      // The browser sets the form's own content type, with its boundary.
+      ...(hasFile ? {} : { 'Content-Type': 'application/json' }),
       Authorization: `Bearer ${jwt}`,
     },
-    body: JSON.stringify(fields),
+    body,
   });
 
   if (!res.ok) {
@@ -57,13 +75,17 @@ export async function putCustomer(
 export async function getCustomer(
   kycServer: string,
   jwt: string,
-  id?: string
+  query?: string | { id?: string; transaction_id?: string; signal?: AbortSignal }
 ): Promise<Sep12CustomerResponse> {
+  const { signal, ...params } = typeof query === 'string' ? { id: query } : (query ?? {});
   const url = new URL(`${kycServer}/customer`);
-  if (id) url.searchParams.set('id', id);
+  for (const [key, value] of Object.entries(params)) {
+    if (value) url.searchParams.set(key, value);
+  }
 
   const res = await fetch(url.toString(), {
     headers: { Authorization: `Bearer ${jwt}` },
+    ...(signal ? { signal } : {}),
   });
 
   if (!res.ok) {

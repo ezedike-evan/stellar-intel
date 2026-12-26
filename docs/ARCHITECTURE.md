@@ -247,7 +247,7 @@ Implemented in `lib/stellar/sep10.ts`. Key invariants:
 | `quoting`        | SEP-38              | Lock in a firm quote with the anchor when advertised.                                                  | Retry quote or fall back to standard flow.                              |
 | `initiating`     | SEP-24              | `POST /transactions/withdraw/interactive` with JWT.                                                    | Surface anchor error; retry with fresh JWT.                             |
 | `kyc`            | Anchor-hosted popup | Open interactive anchor URL in popup for user KYC.                                                     | On popup close without success, poll `/transaction` for `pending_user`. |
-| `form`           | Direct UI Form      | Render embedded KYC / transfer info form for SEP-6 endpoints.                                          | Form input validation; re-submission.                                   |
+| `form`           | SEP-6, SEP-12       | Instead of `initiating` and `kyc`: ask in the app for what the anchor needs, until it can be paid.     | The anchor's reason is shown and the answers kept, to be corrected.     |
 | `building`       | Horizon             | `buildWithdrawPayment` — construct the payment to the anchor's receiving address at the quoted amount. | Fee estimation retries; network reselect.                               |
 | `signing`        | Freighter           | User signs the payment XDR in Freighter.                                                               | User-reject returns to idle; signature-required errors surface.         |
 | `done`           | —                   | Drawer closes; `onExecuteStarted` hoists tracking data to the page; `StatusTracker` mounts.            | Terminal success state.                                                 |
@@ -603,7 +603,8 @@ stellar-intel/
 │       ├── sep10.ts               # ✅ challenge → sign → JWT
 │       ├── sep24.ts               # ✅ /fee, /interactive, /transaction
 │       ├── sep38.ts               # ✅ firm-quote RFQ (SEP-38)
-│       ├── sep6.ts                # ✅ quotes; execution form pending (ExecuteDrawer "coming soon")
+│       ├── sep6.ts                # ✅ quotes, /transaction
+│       ├── sep6-withdraw.ts       # ✅ in-app cash-out (SEP-6 + SEP-12), browser to anchor
 │       └── horizon.ts             # ✅ build + submit payment
 ├── lib/intent/                    # ✅ schema, hash/canonicalize, sign, replay
 ├── lib/router/                    # ✅ solver (solve.ts)
@@ -659,6 +660,7 @@ cross-reference for reviewers and contributors.
 | `NEXT_PUBLIC_V11_CORRIDORS`       | No                     | off                                                     | `lib/flags.ts`                                    | Enables v1.1 corridors (ZAR, XOF). Must be `'on'`; a corridor still stays hidden until at least one anchor serves it.                                                                       |
 | `NEXT_PUBLIC_RECURRING_INTENTS`   | No                     | off                                                     | `lib/flags.ts`                                    | Enables the recurring-intent engine (`/api/recurring/*` and the due-payment banner on `/offramp`). Must be `'on'`; effective only when `NEXT_PUBLIC_INTENT_FLOW` is also enabled.           |
 | `NEXT_PUBLIC_FIRM_QUOTE_BONUS`    | No                     | off                                                     | `lib/flags.ts`                                    | Ranks a firm SEP-38 quote above an estimate that is up to 0.5% better (`FIRM_QUOTE_BONUS_PCT`). Must be `'on'`. Changes ordering only, never a displayed amount.                            |
+| `NEXT_PUBLIC_SEP6_CASH_OUT`       | No                     | on for testnet, off for mainnet                         | `lib/flags.ts`                                    | Cash-outs inside the app (SEP-6 and SEP-12) with anchors that offer them. `on` or `off`.                                                                                                    |
 | `NEXT_PUBLIC_MIN_OUTCOMES`        | No                     | `30`                                                    | `lib/reputation/thresholds.ts`                    | Minimum recorded outcomes before a reputation score is considered statistically meaningful.                                                                                                 |
 | `ADMIN_SECRET_KEY`                | Yes (admin routes)     | —                                                       | `lib/auth/admin.ts`                               | Bearer secret for `/admin/*` API routes and the dispute management surface.                                                                                                                 |
 | `CRON_SECRET`                     | Yes (cron routes)      | —                                                       | `lib/api/cron-auth.ts`                            | Bearer secret for cron-triggered routes (publisher tick, reconcile, refresh).                                                                                                               |

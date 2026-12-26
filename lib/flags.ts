@@ -1,3 +1,5 @@
+import { IS_TESTNET_APP } from '@/lib/stellar/app-network';
+
 export type FlagName =
   | 'intentFlow'
   | 'reputationWrites'
@@ -10,7 +12,8 @@ export type FlagName =
   | 'disputeLadder'
   | 'refundGuarantees'
   | 'executionSla'
-  | 'slippageBreaches';
+  | 'slippageBreaches'
+  | 'sep6CashOut';
 
 export const flags: Record<FlagName, boolean> = {
   // Default to enabled unless explicitly set to 'off'
@@ -45,6 +48,10 @@ export const flags: Record<FlagName, boolean> = {
   // settles under the signed minReceive floor. Default OFF; opt in with
   // NEXT_PUBLIC_SLIPPAGE_BREACHES=on.
   slippageBreaches: (process.env.NEXT_PUBLIC_SLIPPAGE_BREACHES || 'off') === 'on',
+  // Cash-outs without leaving the app (SEP-6 and SEP-12), where the anchor offers them.
+  // On for testnet. Off for mainnet until one has been completed with a mainnet anchor;
+  // opt in with NEXT_PUBLIC_SEP6_CASH_OUT=on.
+  sep6CashOut: (process.env.NEXT_PUBLIC_SEP6_CASH_OUT || (IS_TESTNET_APP ? 'on' : 'off')) === 'on',
 };
 
 export function isFlag(name: FlagName) {

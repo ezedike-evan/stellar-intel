@@ -27,9 +27,9 @@ Rate sourcing tiers (in [`lib/stellar/server-rates.ts`](../lib/stellar/server-ra
 The off-ramp execution flow was historically SEP-24-only (anchor-hosted KYC in an iframe). SEP-6-only anchors advertise `TRANSFER_SERVER` but no `TRANSFER_SERVER_SEP0024`, so they were silently dropped from the comparison and could not be executed. SEP-6 support was added in two phases:
 
 - **Phase 1 — quotes.** Parse SEP-6 `/info` fees and surface an indicative rate so SEP-6 anchors appear in the comparison (Tier 3 above).
-- **Phase 2 — execution.** Programmatic withdraw: SEP-6 `/withdraw` + SEP-12 (`/customer`) KYC collected via a dynamic in-app form (replacing the hosted iframe for SEP-6 anchors), with status polling through the unified status map.
+- **Phase 2 — execution.** SEP-6 `/withdraw` (or `/withdraw-exchange` with a firm quote) and SEP-12 `/customer`, driven by [`lib/stellar/sep6-withdraw.ts`](../lib/stellar/sep6-withdraw.ts). The form is built from the fields the anchor asks for. Every request goes from the user's browser to the anchor, so identity and bank details never reach a Stellar Intel server. It is on for testnet builds and off for mainnet (`NEXT_PUBLIC_SEP6_CASH_OUT=on`) until a cash-out has been completed with a mainnet anchor.
 
-The difference: **SEP-24** = the anchor hosts the KYC/checkout page (we embed a URL); **SEP-6** = we collect every field ourselves and submit programmatically (we build the form, do SEP-12 KYC). They are not mutually exclusive — many anchors support both.
+The difference: **SEP-24** = the anchor hosts the KYC/checkout page (we open it in a window); **SEP-6** = we show the form and the browser sends the answers to the anchor (SEP-12 KYC). They are not mutually exclusive — many anchors support both.
 
 Tracking: batch-2 issues `#B001–#B025` (see [CONTRIBUTING.md](../CONTRIBUTING.md#issue-numbering)).
 
