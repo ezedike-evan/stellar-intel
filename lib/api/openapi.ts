@@ -1613,6 +1613,10 @@ registry.registerPath({
       description: 'Tick already in progress',
       content: { 'application/json': { schema: ApiErrorSchema } },
     },
+    502: {
+      description: 'There were health records to write and none was accepted; `error` says why',
+      content: { 'application/json': { schema: ApiErrorSchema } },
+    },
   },
 });
 
