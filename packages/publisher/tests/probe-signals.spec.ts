@@ -745,6 +745,36 @@ describe('runBatch — probe signals (D070)', () => {
     vi.restoreAllMocks();
   });
 
+  it('says why when there were signals to write and none landed', async () => {
+    const probeRows = ['a.example', 'b.example'].map((domain) => makeProbeRow({ domain }));
+    const { executor } = makeOutcomeExecutor([], probeRows);
+    const secret = `S${'A'.repeat(55)}`;
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    sdkMocks.publishProbeSignals.mockRejectedValue(
+      new Error(`HostError: Error(Contract, #7) ${secret}\nstack`)
+    );
+    const config = {
+      ...BASE_CONFIG,
+      executor,
+      retry: { maxAttempts: 1 },
+      probeSignals: { loadProbeSamples: async () => probeRows },
+    };
+
+    const failed = await runBatch(config);
+    expect(failed.probeSignalsPublished).toBe(0);
+    expect(failed.probeSignalsError).toBe('HostError: Error(Contract, #7) [redacted]');
+
+    // One anchor the contract does not list is normal, so it is not an error.
+    sdkMocks.publishProbeSignals
+      .mockReset()
+      .mockRejectedValueOnce(new Error('HostError: Error(Contract, #12)'))
+      .mockResolvedValue({ signAndSend: sdkMocks.signAndSend });
+    const partial = await runBatch(config);
+    expect(partial.probeSignalsPublished).toBe(1);
+    expect(partial).not.toHaveProperty('probeSignalsError');
+    vi.restoreAllMocks();
+  });
+
   it('publishes nothing on an empty queue when the gate blocks', async () => {
     const onAlert = vi.fn();
     const { executor } = makeOutcomeExecutor([]);
