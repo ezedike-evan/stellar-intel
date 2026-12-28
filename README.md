@@ -29,6 +29,7 @@ anchor and would rather not do it on faith.
 
 ## Table of contents
 
+- [Live on testnet](#live-on-testnet)
 - [Why this exists](#why-this-exists)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
@@ -37,6 +38,24 @@ anchor and would rather not do it on faith.
 - [Contributing](#contributing)
 - [Contributors](#contributors)
 - [License](#license)
+
+---
+
+## Live on testnet
+
+The health record is a Soroban contract on Stellar testnet. There is no mainnet contract yet; see
+[docs/MAINNET_LAUNCH.md](docs/MAINNET_LAUNCH.md).
+
+**Contract:** [`CADWP7R2B7YRDDXPHZUKTETSH3YP2BOMNR5KOWES75JAW3ISKEYINVGP`](https://stellar.expert/explorer/testnet/contract/CADWP7R2B7YRDDXPHZUKTETSH3YP2BOMNR5KOWES75JAW3ISKEYINVGP)
+
+Three cash-outs of 5 testnet USDC were paid through the app to the Stellar test anchor. A test script
+signed them in place of the Freighter extension.
+
+| Date (UTC)        | Payment                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-24, 20:07 | [`b9d0a8cd…`](https://stellar.expert/explorer/testnet/tx/b9d0a8cded4e76e87fccd697f710bcbe29bdf2cdc3329b636bd0d8f5acb2a2e2)                                   |
+| 2026-12-24, 21:41 | [`197a5995…`](https://stellar.expert/explorer/testnet/tx/197a5995dd1068b8ae7d0cabef0d135b9bbd15566ecd37f9c491958d5d1010b7)                                   |
+| 2026-12-25, 13:06 | [`62067f07…`](https://stellar.expert/explorer/testnet/tx/62067f074b37bd188a411804173de4f13da98b1109f0968396cf204304fc35e6), after reading the contract above |
 
 ---
 
@@ -96,7 +115,8 @@ flow and the Soroban oracle wiring live in
 
 ## Getting Started
 
-**Prerequisites:** Node.js 22+, npm
+**Prerequisites:** Node.js 22 or 24 (the versions CI tests), npm. On other versions `npm install` may have to
+compile `better-sqlite3`, which needs C++ build tools.
 
 ```bash
 # Clone the repository
