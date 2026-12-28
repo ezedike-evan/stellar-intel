@@ -1,6 +1,6 @@
 {
   "thresholdNights": 3,
-  "updatedAt": "2026-12-27T11:10:44.072Z",
+  "updatedAt": "2026-12-28T13:07:20.105Z",
   "anchors": {
     "moneygram": {
       "consecutiveFailures": 22,
@@ -11,9 +11,9 @@
       "switchedOff": true
     },
     "cowrie": {
-      "consecutiveFailures": 15,
+      "consecutiveFailures": 16,
       "degraded": true,
-      "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+      "lastCheckedAt": "2026-12-28T13:07:20.105Z",
       "lastStatus": "fail",
       "lastError": "TypeError:ECONNRESET"
     },
@@ -28,12 +28,12 @@
     "latamex": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+      "lastCheckedAt": "2026-12-28T13:07:20.105Z",
       "lastStatus": "ok",
       "lastError": null,
       "cashout": {
-        "consecutiveFailures": 3,
-        "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+        "consecutiveFailures": 4,
+        "lastCheckedAt": "2026-12-28T13:07:20.105Z",
         "lastStatus": "fail",
         "lastError": "HTTP 403"
       }
@@ -41,12 +41,12 @@
     "ngnc": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+      "lastCheckedAt": "2026-12-28T13:07:20.105Z",
       "lastStatus": "ok",
       "lastError": null,
       "cashout": {
-        "consecutiveFailures": 3,
-        "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+        "consecutiveFailures": 4,
+        "lastCheckedAt": "2026-12-28T13:07:20.105Z",
         "lastStatus": "fail",
         "lastError": "HTTP 403"
       }
@@ -54,12 +54,12 @@
     "ntokens": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+      "lastCheckedAt": "2026-12-28T13:07:20.105Z",
       "lastStatus": "ok",
       "lastError": null,
       "cashout": {
         "consecutiveFailures": 0,
-        "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+        "lastCheckedAt": "2026-12-28T13:07:20.105Z",
         "lastStatus": "ok",
         "lastError": null
       }
@@ -67,28 +67,22 @@
     "zeam": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+      "lastCheckedAt": "2026-12-28T13:07:20.105Z",
       "lastStatus": "ok",
       "lastError": null,
       "cashout": {
         "consecutiveFailures": 0,
-        "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+        "lastCheckedAt": "2026-12-28T13:07:20.105Z",
         "lastStatus": "ok",
         "lastError": null
       }
     },
     "aps": {
-      "consecutiveFailures": 0,
+      "consecutiveFailures": 1,
       "degraded": false,
-      "lastCheckedAt": "2026-12-27T11:10:44.072Z",
-      "lastStatus": "ok",
-      "lastError": null,
-      "cashout": {
-        "consecutiveFailures": 3,
-        "lastCheckedAt": "2026-12-27T11:10:44.072Z",
-        "lastStatus": "fail",
-        "lastError": "USDC withdraw is disabled on sep24 /info"
-      }
+      "lastCheckedAt": "2026-12-28T13:07:20.105Z",
+      "lastStatus": "fail",
+      "lastError": "HTTP 502"
     },
     "perahub": {
       "consecutiveFailures": 47,
@@ -101,12 +95,12 @@
     "clpx": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+      "lastCheckedAt": "2026-12-28T13:07:20.105Z",
       "lastStatus": "ok",
       "lastError": null,
       "cashout": {
-        "consecutiveFailures": 3,
-        "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+        "consecutiveFailures": 4,
+        "lastCheckedAt": "2026-12-28T13:07:20.105Z",
         "lastStatus": "fail",
         "lastError": "CLPX withdraw is disabled on sep24 /info"
       }
@@ -114,12 +108,12 @@
     "sofizpay": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+      "lastCheckedAt": "2026-12-28T13:07:20.105Z",
       "lastStatus": "ok",
       "lastError": null,
       "cashout": {
         "consecutiveFailures": 0,
-        "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+        "lastCheckedAt": "2026-12-28T13:07:20.105Z",
         "lastStatus": "ok",
         "lastError": null
       }
@@ -127,12 +121,12 @@
     "mykobo": {
       "consecutiveFailures": 0,
       "degraded": false,
-      "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+      "lastCheckedAt": "2026-12-28T13:07:20.105Z",
       "lastStatus": "ok",
       "lastError": null,
       "cashout": {
-        "consecutiveFailures": 3,
-        "lastCheckedAt": "2026-12-27T11:10:44.072Z",
+        "consecutiveFailures": 4,
+        "lastCheckedAt": "2026-12-28T13:07:20.105Z",
         "lastStatus": "fail",
         "lastError": "TypeError:ENOTFOUND"
       }
