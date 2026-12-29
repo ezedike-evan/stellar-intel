@@ -69,7 +69,7 @@ of the data.
 
 ### What is actually true today
 
-- Thirteen registered anchors, probed every five minutes across four signals:
+- Twelve registered anchors, probed several times a day across four signals:
   uptime, quote availability, issuer mismatch, TOML integrity.
 - A published methodology for turning those samples into a score, with small
   samples labelled as small.
@@ -138,7 +138,7 @@ outcome.
 
 ### What this project adds
 
-A clock. Every five minutes, four sinks record what each registered anchor did:
+A clock. Several times a day, four sinks record what each registered anchor did:
 uptime, quote availability, issuer-mismatch, and TOML integrity. Those samples
 accumulate into the reputation surface described in
 [`ANCHOR_REPUTATION.md`](ANCHOR_REPUTATION.md).
@@ -149,7 +149,7 @@ The distinction in one line:
 | -------------- | --------------------- | ---------------------------- |
 | Question       | who exists            | who is working               |
 | Source of data | anchor self-report    | direct observation           |
-| Refresh        | manual, contact-based | every 5 minutes              |
+| Refresh        | manual, contact-based | several times a day          |
 | Unit           | a listing             | a time series                |
 | Fails when     | an anchor changes     | an anchor's endpoint changes |
 
