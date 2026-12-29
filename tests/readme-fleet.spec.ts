@@ -20,7 +20,7 @@ describe('renderFleetBlock', () => {
     expect(block).toContain('**11 registered anchors**');
     expect(block).toContain('9 corridors');
     expect(block).toContain('8 countries');
-    expect(block).toContain('probed every five minutes across four signals');
+    expect(block).toContain('probed several times a day across four signals');
     expect(block).not.toMatch(/\b(six|seven|eleven)\b/i);
   });
 

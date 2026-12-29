@@ -38,7 +38,7 @@ export function renderFleetBlock(
   censusCounts: AnchorCensus['counts'] | null = null
 ): string {
   const lines = [
-    `**${stats.anchors} registered anchors** across ${stats.corridors} corridors in ${stats.countries} countries, probed every five minutes across four signals — uptime, quote availability, issuer mismatch, TOML integrity.`,
+    `**${stats.anchors} registered anchors** across ${stats.corridors} corridors in ${stats.countries} countries, probed several times a day across four signals — uptime, quote availability, issuer mismatch, TOML integrity.`,
   ];
   if (censusCounts && censusCounts.routable + censusCounts.healthOnly + censusCounts.listed > 0) {
     lines.push(
