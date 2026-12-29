@@ -161,7 +161,7 @@ Three things this section deliberately does not say:
    for it. Judging it by a monitor's refresh rate would be judging it against a
    purpose it never claimed.
 2. **Not "we are more complete."** This project tracks a **small registered
-   set** — currently thirteen anchors, one of which is never routed on its
+   set** — currently twelve anchors, one of which is never routed on its
    SEP-31-only lane (KB Trading's CLPX→CLP lane) and four of which are switched
    off (MoneyGram, Anclap, PeraHub, nTokens) — against a
    directory that lists many more.
