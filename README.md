@@ -9,7 +9,7 @@
 **A public health and reputation record for Stellar off-ramp anchors — with a
 non-custodial execution path built on it.**
 
-Stellar Intel probes every registered anchor on a five-minute clock and writes
+Stellar Intel probes every registered anchor several times a day and writes
 down what it finds: whether the endpoint answered, whether its `stellar.toml`
 still parses, whether the issuer still matches the asset on-chain, and whether
 a quote was available. Those observations accumulate into a published,
@@ -30,9 +30,10 @@ anchor and would rather not do it on faith.
 ## Table of contents
 
 - [Live on testnet](#live-on-testnet)
+- [What is new for Full Orbit](#what-is-new-for-full-orbit)
 - [Why this exists](#why-this-exists)
 - [Tech stack](#tech-stack)
-- [Getting started](#getting-started)
+- [How to run](#how-to-run)
 - [Environment variables](#environment-variables)
 - [Documentation](#documentation)
 - [Contributing](#contributing)
@@ -59,6 +60,38 @@ signed them in place of the Freighter extension.
 
 ---
 
+## What is new for Full Orbit
+
+Stellar Intel existed before the hackathon. The work below was merged from 15 December 2026 on;
+[everything since the last earlier commit](https://github.com/Ezedike-Evan/stellar-intel/compare/103a151e689a82e8ca94ed150e01294e9d6187f8...dev)
+is one comparison.
+
+- **A check before you pay.** The app checks an anchor's health and price before a cash-out and again before
+  signing. A confirmed fault stops the payment; anything it cannot verify needs your consent
+  ([#2629](https://github.com/Ezedike-Evan/stellar-intel/pull/2629)).
+- **A health record on-chain.** Each anchor's record now holds a status and the time it was checked, plus its
+  price against the market when the anchor gives a firm quote, on a new testnet contract
+  ([#2619](https://github.com/Ezedike-Evan/stellar-intel/pull/2619),
+  [#2637](https://github.com/Ezedike-Evan/stellar-intel/pull/2637)).
+- **A complete testnet cash-out,** on the anchor's page or inside the app
+  ([#2634](https://github.com/Ezedike-Evan/stellar-intel/pull/2634),
+  [#2639](https://github.com/Ezedike-Evan/stellar-intel/pull/2639)).
+- **Bad prices never rank best.** Quotes far from the market rate are flagged
+  ([#2582](https://github.com/Ezedike-Evan/stellar-intel/pull/2582)).
+- **The same check for agents,** as an MCP tool that lists the anchors passing right now
+  ([#2589](https://github.com/Ezedike-Evan/stellar-intel/pull/2589)).
+
+**Unfinished, or a stand-in:**
+
+- The contract is on testnet only and has not had an outside audit.
+- No cash-out outcomes are published on-chain yet, so reputation scores read "no data". The health records are
+  real.
+- The testnet cash-outs went to the Stellar test anchor, which pays out no real money.
+- `testnet-broken-anchor` is broken on purpose, to show a refusal.
+- Cash-out inside the app is on for testnet builds and off for mainnet, including the live site.
+
+---
+
 ## Why this exists
 
 Moving a dollar from a wallet in San Francisco to a bank account in Lagos, Buenos
@@ -72,7 +105,7 @@ Nobody publishes the answers. An anchor's `stellar.toml` says what it supports;
 it does not say whether that was true this morning. Stellar Intel answers the
 third question directly and the first two as the data allows.
 
-1. **The record.** <!-- fleet:start -->**12 registered anchors** across 10 corridors in 7 countries, probed every five minutes across four signals — uptime, quote availability, issuer mismatch, TOML integrity. The directory lists 19 routable and 9 health-only operators.<!-- fleet:end --> Samples accumulate; the scoring method is published in
+1. **The record.** <!-- fleet:start -->**12 registered anchors** across 10 corridors in 7 countries, probed several times a day across four signals — uptime, quote availability, issuer mismatch, TOML integrity. The directory lists 19 routable and 9 health-only operators.<!-- fleet:end --> Samples accumulate; the scoring method is published in
    [`docs/ANCHOR_REPUTATION.md`](docs/ANCHOR_REPUTATION.md), and small samples
    are labelled as small rather than averaged into confidence they have not
    earned.
@@ -113,7 +146,7 @@ flow and the Soroban oracle wiring live in
 
 ---
 
-## Getting Started
+## How to run
 
 **Prerequisites:** Node.js 22 or 24 (the versions CI tests), npm. On other versions `npm install` may have to
 compile `better-sqlite3`, which needs C++ build tools.
@@ -126,7 +159,7 @@ cd stellar-intel
 # Install dependencies
 npm install
 
-# Copy the example environment file and fill in your values
+# Copy the example environment file. It runs on testnet as it is.
 cp .env.example .env.local
 
 # Start the development server
@@ -163,14 +196,13 @@ malformed required value.
 | `NEXT_PUBLIC_APP_NAME`           | Yes      | —                                            | Display name used in the UI. Validated; no default (boot fails if unset). |
 | `ADMIN_SECRET_KEY`               | Yes\*    | —                                            | \*Required only to access `/admin/disputes` and admin API routes.         |
 
-`NEXT_PUBLIC_USDC_ISSUER` has no default — set it (Circle's canonical USDC issuer
-for mainnet). To point at the Stellar testnet, set:
+`.env.example` points at the Stellar testnet. To run on mainnet instead, set:
 
 ```bash
-NEXT_PUBLIC_STELLAR_NETWORK=testnet
-NEXT_PUBLIC_HORIZON_URL=https://horizon-testnet.stellar.org
-NEXT_PUBLIC_USDC_ISSUER=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
-NEXT_PUBLIC_STELLAR_EXPERT_URL=https://stellar.expert/explorer/testnet
+NEXT_PUBLIC_STELLAR_NETWORK=mainnet
+NEXT_PUBLIC_HORIZON_URL=https://horizon.stellar.org
+NEXT_PUBLIC_USDC_ISSUER=GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN
+NEXT_PUBLIC_STELLAR_EXPERT_URL=https://api.stellar.expert/explorer/public
 ```
 
 A testnet build offers only the Stellar test anchor (USDC to USD, 1 to 10 USDC) and signs
