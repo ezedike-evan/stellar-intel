@@ -74,6 +74,7 @@
       "tomlHttp": 200,
       "anchorQuoteServer": null
     },
-    "lumenshub": { "homeDomain": "lumenshub.com", "tomlHttp": 200, "anchorQuoteServer": null }
+    "lumenshub": { "homeDomain": "lumenshub.com", "tomlHttp": 200, "anchorQuoteServer": null },
+    "montelibero": { "homeDomain": "mtlf.me", "tomlHttp": 200, "anchorQuoteServer": null }
   }
 }

@@ -30,6 +30,7 @@ import naobtc from './naobtc.json';
 import stellarport from './stellarport.json';
 import ultracapital from './ultracapital.json';
 import lumenshub from './lumenshub.json';
+import montelibero from './montelibero.json';
 
 export interface OnrampDepositCapture {
   _comment: string;
@@ -73,6 +74,7 @@ export const ONRAMP_DEPOSIT_CAPTURES: Record<string, OnrampDepositCapture> = {
   stellarport,
   ultracapital,
   lumenshub,
+  montelibero,
 };
 
 /** Anchors whose registered asset can actually be deposited today, per the capture above. */
