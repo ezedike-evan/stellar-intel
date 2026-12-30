@@ -1,0 +1,34 @@
+{
+  "_comment": "Hand-captured 2026-12-30 against Sl8 (Cassator Corp.)'s own advertised endpoints for the watch-only entry (FO023). The SLX deposit block from SEP-24 /info, copied as served.",
+  "capturedAt": "2026-12-30T12:35:27.000Z",
+  "anchorId": "sl8",
+  "homeDomain": "sl8.online",
+  "registeredAssetCode": "SLX",
+  "transferServer": "https://stellar.sl8.online/sep6",
+  "transferServerSep0024": "https://stellar.sl8.online/sep24",
+  "reachable": true,
+  "supportsDeposit": true,
+  "info": {
+    "deposit": {
+      "SLX": {
+        "enabled": true,
+        "authentication_required": true,
+        "min_amount": 0.1,
+        "max_amount": 1000,
+        "fields": {
+          "email_address": {
+            "description": "your email address for transaction status updates",
+            "optional": true
+          },
+          "amount": {
+            "description": "amount in USD that you plan to deposit"
+          },
+          "type": {
+            "description": "type of deposit to make",
+            "choices": ["cash"]
+          }
+        }
+      }
+    }
+  }
+}

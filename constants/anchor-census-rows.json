@@ -420,9 +420,9 @@
         "top-assets:rating",
         "top-assets:volume7d"
       ],
-      "registeredAnchorId": null,
-      "listedAnchorId": "sl8",
-      "listedKind": "crypto-rails",
+      "registeredAnchorId": "sl8",
+      "listedAnchorId": null,
+      "listedKind": null,
       "checkedAt": "2026-12-23T15:41:13.997Z"
     },
     {
@@ -451,8 +451,8 @@
       "receiveAssets": [],
       "sources": ["listed", "listed:sl8", "stellar.expert-assets", "top-assets:rating"],
       "registeredAnchorId": null,
-      "listedAnchorId": "sl8",
-      "listedKind": "crypto-rails",
+      "listedAnchorId": null,
+      "listedKind": null,
       "checkedAt": "2026-12-23T15:41:13.997Z"
     },
     {
@@ -523,8 +523,8 @@
         "top-assets:trustlines"
       ],
       "registeredAnchorId": null,
-      "listedAnchorId": "sl8",
-      "listedKind": "crypto-rails",
+      "listedAnchorId": null,
+      "listedKind": null,
       "checkedAt": "2026-12-23T15:41:13.997Z"
     },
     {
@@ -559,8 +559,8 @@
         "top-assets:volume7d"
       ],
       "registeredAnchorId": null,
-      "listedAnchorId": "sl8",
-      "listedKind": "crypto-rails",
+      "listedAnchorId": null,
+      "listedKind": null,
       "checkedAt": "2026-12-23T15:41:13.997Z"
     },
     {

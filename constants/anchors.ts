@@ -443,6 +443,25 @@ export const ANCHORS: Anchor[] = [
     assetIssuer: 'GDHDC4GBNPMENZAOBB4NCQ25TGZPDRK6ZGWUGSI22TVFATOLRPSUUSDM',
     seps: ['sep10', 'sep24'],
   },
+  // sl8.online: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Verified 2026-12-30:
+  // stellar.toml answers 200 (application/toml), ORG_NAME "Cassator Corp.".
+  // TRANSFER_SERVER https://stellar.sl8.online/sep6, TRANSFER_SERVER_SEP0024 .../sep24,
+  // WEB_AUTH_ENDPOINT .../auth. No SEP-31 or SEP-38 keys.
+  // 51 currencies, all crypto with anchor_asset USDC. SLX is live.
+  // SEP-6 and SEP-24 /info: both 200. Deposit and withdraw on for SLX and SSLX, min 0.1,
+  // max 1000; withdraw types are bank_account and cash.
+  // SEP-10 /auth: answers 200.
+  {
+    id: 'sl8',
+    name: 'Sl8 (Cassator Corp.)',
+    homeDomain: 'sl8.online',
+    corridors: [],
+    watchOnly: true,
+    assetCode: 'SLX',
+    assetIssuer: 'GBCI6LM7XXEM44OLMEV53WZXKEUQCACURK4NZIHRJN7PAOIYKV7VVXPV',
+    seps: ['sep6', 'sep10', 'sep24'],
+  },
 ];
 
 export const KNOWN_ANCHORS = ANCHORS;

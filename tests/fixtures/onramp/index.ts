@@ -31,6 +31,7 @@ import stellarport from './stellarport.json';
 import ultracapital from './ultracapital.json';
 import lumenshub from './lumenshub.json';
 import montelibero from './montelibero.json';
+import sl8 from './sl8.json';
 
 export interface OnrampDepositCapture {
   _comment: string;
@@ -75,6 +76,7 @@ export const ONRAMP_DEPOSIT_CAPTURES: Record<string, OnrampDepositCapture> = {
   ultracapital,
   lumenshub,
   montelibero,
+  sl8,
 };
 
 /** Anchors whose registered asset can actually be deposited today, per the capture above. */
