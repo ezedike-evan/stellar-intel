@@ -3,6 +3,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Anchor, Corridor, Sep1TomlData } from '@/types';
 import { USDC_ASSET } from '@/constants/anchors';
 
+// A real anchor failing tonight must not change what these fixtures return.
+vi.mock('@/constants/anchor-health.json', async (importOriginal) => ({
+  default: (await import('@/tests/fixtures/healthy-anchor-ledger')).healthyLedger(
+    ((await importOriginal()) as { default: unknown }).default
+  ),
+}));
 vi.mock('@/lib/stellar/anchors', async (importActual) => {
   const actual = await importActual<typeof import('@/lib/stellar/anchors')>();
   return {

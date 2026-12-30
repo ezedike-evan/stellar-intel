@@ -27,13 +27,15 @@ const live = {
   ],
 };
 let rates: unknown = live;
+let anchorErrors: unknown[] = [];
 
 vi.mock('@/hooks/useAnchorRates', () => ({
-  useAnchorRates: () => ({ rates, isLoading: false }),
+  useAnchorRates: () => ({ rates, anchorErrors, isLoading: false }),
 }));
 
 afterEach(() => {
   rates = live;
+  anchorErrors = [];
 });
 
 import { Hero } from '@/components/landing/Hero';
@@ -59,9 +61,21 @@ describe('Hero', () => {
         },
       ],
     };
-    const { container } = render(<Hero />);
+    anchorErrors = [
+      {
+        anchorId: 'aps',
+        anchorName: 'APS Money',
+        reason: 'Failed to resolve stellar.toml for "ramp.aps.money": status code 502',
+      },
+    ];
+    const { container, getByRole } = render(<Hero />);
     expect(container.textContent).not.toContain('556');
     expect(container.textContent).toContain('No anchor gives a price we can stand behind');
+    // It names who, and why, and links to the evidence.
+    expect(container.textContent).toContain('The price quote does not add up.');
+    expect(container.textContent).toContain('The server answers with an error.');
+    expect(getByRole('link', { name: 'Zeam Money' }).getAttribute('href')).toBe('/anchors/zeam');
+    expect(getByRole('link', { name: 'APS Money' }).getAttribute('href')).toBe('/anchors/aps');
   });
 });
 

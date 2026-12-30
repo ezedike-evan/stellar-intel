@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { RefreshCw } from 'lucide-react';
 import useSWR from 'swr';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -63,16 +64,6 @@ export function RatePreview() {
     );
   }
 
-  const corridorsWithBest = data.corridors.filter((c) => c.best !== null);
-
-  if (corridorsWithBest.length === 0) {
-    return (
-      <div className="rounded-xl border border-border bg-bg-sunken p-6 text-center /60">
-        <p className="text-sm text-fg-muted">No anchors are returning rates at the moment.</p>
-      </div>
-    );
-  }
-
   return (
     <div className="overflow-hidden rounded-xl border border-border">
       <table className="w-full text-sm">
@@ -93,7 +84,16 @@ export function RatePreview() {
                 </span>
               </td>
               <td className="px-4 py-3 text-secondary-text">
-                {corridor.best ? corridor.best.anchorName : '—'}
+                {corridor.best ? (
+                  corridor.best.anchorName
+                ) : (
+                  <Link
+                    href={`/anchors?corridor=${corridor.corridorId}`}
+                    className="underline underline-offset-4 hover:text-primary-text"
+                  >
+                    No price. See why
+                  </Link>
+                )}
               </td>
               <td className="px-4 py-3 text-right text-secondary-text">
                 {corridor.best

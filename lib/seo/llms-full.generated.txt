@@ -6510,10 +6510,12 @@ with `npm run validate:anchors`. For each registered anchor it fetches
 > `missing TRANSFER_SERVER_SEP0024 (SEP-24)` and latched `degraded`. That no
 > longer applies.
 
-A `degraded` anchor is **hidden from corridor selectors and the rate engine**
-(`getAnchorsByCorridorId` in [`lib/stellar/anchors.ts`](../lib/stellar/anchors.ts))
-but is **never removed from the registry** — the flag clears automatically on the
-first successful resolution.
+A `degraded` anchor is **not quoted or routed**, but it stays visible: the rate
+tables name it with the reason it is failing, and a corridor with no other working
+anchor stays in the menus, marked "down". It returns to quotes on its own once the
+nightly check passes again. See
+`getAnchorsByCorridorId` and `getFailingAnchorsByCorridorId` in
+[`lib/stellar/anchors.ts`](../lib/stellar/anchors.ts).
 
 The job opens a pull request against `main` with the refreshed ledger rather than
 pushing directly, so a status change is reviewable.
@@ -6577,7 +6579,7 @@ confuse and are not interchangeable.
 | Shape                  | `{ thresholdNights, updatedAt, anchors: { [anchorId]: { consecutiveFailures, degraded, lastCheckedAt, lastStatus, lastError, switchedOff? } } }` | `ProbeLedgerRow` — `{ domain, kind, corridor, reachable, latencyMs, failureType, error, probedAt }` |
 | Keyed by               | Anchor **id**                                                                                                                                    | Anchor **domain** (plus corridor, on `quote` rows)                                                  |
 | Read by                | `getAnchorHealth`, `isAnchorDegraded`, `getDegradedAnchorIds` in [`lib/stellar/anchors.ts`](../lib/stellar/anchors.ts)                           | `queryProbeSamples`, `computeLatencyPercentiles`, `quoteLatencyPercentiles`                         |
-| Effect on your listing | `degraded: true` hides you from selectors                                                                                                        | None directly — it bootstraps reputation signals                                                    |
+| Effect on your listing | `degraded: true` stops quotes; you stay listed                                                                                                   | None directly — it bootstraps reputation signals                                                    |
 | Retention              | Rewritten in full each run; anchors no longer in the registry are pruned; a switched-off anchor keeps its last entry, marked `switchedOff`       | `PROBE_RETENTION_DAYS` = 90, compacted by `compactProbes`                                           |
 
 Both feed the SDF Anchor Directory export

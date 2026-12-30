@@ -31,6 +31,7 @@ const RATES = [
 vi.mock('@/hooks/useAnchorRates', () => ({
   useAnchorRates: () => ({
     rates: { rates: RATES, bestRateId: 'a' },
+    anchorErrors: [],
     isLoading: false,
     error: undefined,
   }),
@@ -84,6 +85,7 @@ describe('Leaderboard indicative-rate labeling', () => {
           ],
           bestRateId: 'cowrie',
         },
+        anchorErrors: [],
         isLoading: false,
         error: undefined,
       }),

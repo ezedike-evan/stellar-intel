@@ -10,7 +10,13 @@ import {
   type Sep24AssetInfo,
   type Sep24InfoResponse,
 } from './sep24';
-import { serverRatesConfig, switchedOffErrors, withTimeoutRetry } from './server-rates';
+import {
+  failingAnchorErrors,
+  missingSep24Reason,
+  serverRatesConfig,
+  switchedOffErrors,
+  withTimeoutRetry,
+} from './server-rates';
 import { referenceMidPrice as fetchReferenceMidPrice } from '@/lib/fx/reference-mid';
 
 /**
@@ -268,7 +274,10 @@ export async function fetchDepositRates(
 
   const rates: DepositRate[] = [];
   // A switched-off lane is never quoted, but an empty corridor must say why.
-  const errors: AnchorRateError[] = switchedOffErrors(corridorId);
+  const errors: AnchorRateError[] = [
+    ...switchedOffErrors(corridorId),
+    ...failingAnchorErrors(corridorId),
+  ];
 
   await Promise.all(
     anchors.map(async (anchor) => {
@@ -276,7 +285,7 @@ export async function fetchDepositRates(
         const toml = await resolveToml(anchor.serviceDomain ?? anchor.homeDomain);
         const transferServer = toml.TRANSFER_SERVER_SEP0024;
         if (!transferServer) {
-          throw new Error('anchor advertises no SEP-24 transfer server');
+          throw new Error(missingSep24Reason(toml, 'transfer'));
         }
         const info = await withTimeoutRetry(
           () => getInfo(transferServer),

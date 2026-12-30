@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { VISIBLE_CORRIDORS } from '@/constants/anchors';
 
 // These specs pin registry behaviour, not tonight's outages: the nightly ledger
-// can flag any anchor degraded, which hides it from its corridors.
+// can flag any anchor degraded, which marks its corridors as not working.
 vi.mock('@/constants/anchor-health.json', () => ({
   default: { thresholdNights: 3, updatedAt: '2026-01-01T00:00:00.000Z', anchors: {} },
 }));

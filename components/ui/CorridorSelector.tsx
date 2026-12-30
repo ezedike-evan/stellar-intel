@@ -1,6 +1,5 @@
 'use client';
-import { APP_CORRIDORS } from '@/constants/app-anchors';
-import { getAnchorsByCorridorId } from '@/lib/stellar/anchors';
+import { getOfferedCorridors, isCorridorFailing } from '@/lib/stellar/anchors';
 
 const COUNTRY_FLAGS: Record<string, string> = {
   NG: '🇳🇬',
@@ -16,9 +15,8 @@ const COUNTRY_FLAGS: Record<string, string> = {
   US: '🇺🇸',
 };
 
-// Only show corridors that are visible to the app and still served by at least
-// one healthy, transfer-capable anchor.
-const SELECTABLE_CORRIDORS = APP_CORRIDORS.filter((c) => getAnchorsByCorridorId(c.id).length > 0);
+// A corridor whose anchors are all failing stays in the list and says so.
+const SELECTABLE_CORRIDORS = getOfferedCorridors();
 
 interface CorridorSelectorProps {
   value: string;
@@ -57,6 +55,7 @@ export function CorridorSelector({ value, onChange, assetCode }: CorridorSelecto
         {corridors.map((c) => (
           <option key={c.id} value={c.id}>
             {COUNTRY_FLAGS[c.countryCode] ?? ''} {c.countryName} ({c.from} → {c.to})
+            {isCorridorFailing(c.id) ? ' · down' : ''}
           </option>
         ))}
       </select>

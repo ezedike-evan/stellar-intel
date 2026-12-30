@@ -71,16 +71,20 @@ test.describe('Anchors page', () => {
     const filter = page.getByRole('group', { name: 'Filter leaderboard by corridor' });
     const corridorButtons = filter.getByRole('button');
     await expect(corridorButtons.first()).toBeVisible();
-    await expect(corridorButtons.first()).toHaveAttribute('aria-pressed', 'true');
+    // Every offered corridor is listed, working or not, so the one the page opens on is
+    // not always the first button.
+    const isPressed = (i: number) => corridorButtons.nth(i).getAttribute('aria-pressed');
+    const opened = (await isPressed(0)) === 'true' ? 0 : 1;
+    const other = 1 - opened;
+    await expect(corridorButtons.nth(opened)).toHaveAttribute('aria-pressed', 'true');
 
-    await corridorButtons.nth(1).click();
+    await corridorButtons.nth(other).click();
     // Assert the selected state, not the class that paints it: the filter is
     // styled from theme tokens now, and asserting `bg-blue-600` kept this test
     // red for every restyle without ever checking that selection worked.
-    await expect(corridorButtons.nth(1)).toHaveAttribute('aria-pressed', 'true');
-    await expect(corridorButtons.first()).toHaveAttribute('aria-pressed', 'false');
-    // Which corridors are listed follows the nightly health ledger, so read the
-    // selected id from the URL rather than hard-coding one.
+    await expect(corridorButtons.nth(other)).toHaveAttribute('aria-pressed', 'true');
+    await expect(corridorButtons.nth(opened)).toHaveAttribute('aria-pressed', 'false');
+    // Read the selected id from the URL rather than hard-coding one.
     await expect(page).toHaveURL(/[?&]corridor=[a-z]+-[a-z]+(&|$)/);
     const selected = new URL(page.url()).searchParams.get('corridor') ?? '';
     expect(selected).not.toBe(requested[0]);
@@ -95,7 +99,9 @@ test.describe('Anchors page', () => {
 
     await page.goto('/anchors');
     await expect(page.getByRole('heading', { name: 'Corridor leaderboard' })).toBeVisible();
-    await expect(page.getByText('No anchors available for this corridor.')).toBeVisible();
+    await expect(
+      page.getByText('No anchor is giving a price on this corridor right now.')
+    ).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Anchor' })).toHaveCount(0);
   });
 });

@@ -23,6 +23,7 @@ vi.mock('@/hooks/useAnchorRates', () => ({
       ],
       bestRateId: 'a',
     },
+    anchorErrors: [],
     isLoading: false,
     error: undefined,
   }),

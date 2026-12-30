@@ -29,6 +29,7 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { Sparkline } from '@/components/ui/Sparkline';
 import { useRateHistory, describeRateTrend } from '@/hooks/useRateHistory';
 import { SortToggle } from './SortToggle';
+import { describeRateFailure } from '@/lib/stellar/rate-failure';
 import { RateRowDetail } from './RateRowDetail';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://stellar-intel.vercel.app';
@@ -44,6 +45,15 @@ interface RateTableProps {
   anchorErrors?: AnchorRateError[];
   /** Re-fetches rates for the current corridor; shown as a CTA on the empty state. */
   onRefresh?: () => void;
+}
+
+function RateFailureReason({ reason }: { reason: string }) {
+  const { title, ours } = describeRateFailure(reason);
+  return (
+    <p className="mt-1 max-w-sm text-xs text-pretty text-secondary-text">
+      {title}.{ours && ' This one is on our side.'}
+    </p>
+  );
 }
 
 export function RateTable({
@@ -513,7 +523,7 @@ export function RateTable({
             anchorErrors.map((anchorError) => (
               <tr
                 key={`error-${anchorError.anchorId}`}
-                className="border-t border-border opacity-50"
+                className="border-t border-border"
                 title={anchorError.reason}
                 aria-label={`${anchorError.anchorName} unavailable: ${anchorError.reason}`}
               >
@@ -523,11 +533,15 @@ export function RateTable({
                       anchorId={anchorError.anchorId}
                       anchorName={anchorError.anchorName}
                     />
-                    <span className="font-medium text-secondary-text">
+                    <Link
+                      href={`/anchors/${anchorError.anchorId}`}
+                      className="font-medium text-primary-text hover:underline"
+                    >
                       {anchorError.anchorName}
-                    </span>
+                    </Link>
                     <QuotePill source="unavailable" />
                   </div>
+                  <RateFailureReason reason={anchorError.reason} />
                 </td>
                 <td className="px-4 py-3 text-right text-secondary-text">—</td>
                 <td className="px-4 py-3 text-right text-secondary-text">—</td>

@@ -1,6 +1,8 @@
 'use client';
 import Link from 'next/link';
 import type { AnchorRateError, DepositRate, DepositRateComparison } from '@/types';
+import { AnchorFailureList } from '@/components/anchors/AnchorFailureList';
+import { rateFailures } from '@/lib/stellar/rate-failure';
 import { AnchorLogo } from '@/components/ui/AnchorLogo';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -192,18 +194,16 @@ export function DepositRateTable({
       </div>
 
       {anchorErrors.length > 0 && !showSkeleton && (
-        <details className="border-border rounded-xl border px-4 py-3 text-sm">
+        <details
+          className="border-border rounded-xl border px-4 py-3 text-sm"
+          open={rows.length === 0}
+        >
           <summary className="text-secondary-text focus-visible:ring-accent cursor-pointer font-medium focus-visible:ring-2 focus-visible:outline-none">
             Unavailable anchors ({anchorErrors.length})
           </summary>
-          <ul className="mt-3 space-y-2">
-            {anchorErrors.map((anchorError) => (
-              <li key={anchorError.anchorId} className="flex flex-wrap gap-x-2 text-xs">
-                <span className="text-primary-text font-medium">{anchorError.anchorName}</span>
-                <span className="text-fg-muted">{anchorError.reason}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-3">
+            <AnchorFailureList failures={rateFailures(undefined, anchorErrors)} />
+          </div>
         </details>
       )}
     </div>

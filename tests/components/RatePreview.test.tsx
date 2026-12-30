@@ -119,7 +119,7 @@ describe('RatePreview', () => {
     expect(screen.queryByRole('button', { name: /refresh/i })).not.toBeInTheDocument();
   });
 
-  it('renders the empty state when no corridor has a best anchor', () => {
+  it('keeps every corridor listed, with a link to the reason, when none has a price', () => {
     const mockMutate = vi.fn();
     vi.mocked(swr.default).mockReturnValue({
       data: emptySnapshot,
@@ -130,7 +130,12 @@ describe('RatePreview', () => {
     } as ReturnType<typeof swr.default>);
 
     render(<RatePreview />);
-    expect(screen.getByText(/No anchors are returning rates at the moment/i)).toBeInTheDocument();
+    const links = screen.getAllByRole('link', { name: 'No price. See why' });
+    expect(links).toHaveLength(emptySnapshot.corridors.length);
+    expect(links[0]).toHaveAttribute(
+      'href',
+      `/anchors?corridor=${emptySnapshot.corridors[0]!.corridorId}`
+    );
     expect(screen.queryByRole('button', { name: /refresh/i })).not.toBeInTheDocument();
   });
 

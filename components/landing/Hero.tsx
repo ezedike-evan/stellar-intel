@@ -6,6 +6,8 @@ import { ANCHOR_COUNT_WORD, CORRIDORS } from '@/constants/anchors';
 import { DEFAULT_CORRIDOR_ID } from '@/constants/app-anchors';
 import { formatCurrency, formatRate } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { AnchorFailureList } from '@/components/anchors/AnchorFailureList';
+import { rateFailures, type RateFailure } from '@/lib/stellar/rate-failure';
 
 const HERO_CORRIDOR = CORRIDORS.find((c) => c.id === DEFAULT_CORRIDOR_ID) ?? CORRIDORS[0]!;
 const HERO_AMOUNT = '100';
@@ -26,7 +28,7 @@ const HERO_AMOUNT = '100';
  * `LeaderboardTeaser` section rendered further down the same page.
  */
 export function Hero({ cadenceLabel = null }: { cadenceLabel?: string | null } = {}) {
-  const { rates, isLoading } = useAnchorRates(HERO_CORRIDOR.id, HERO_AMOUNT);
+  const { rates, anchorErrors, isLoading } = useAnchorRates(HERO_CORRIDOR.id, HERO_AMOUNT);
   // Only the ranked best. A refused or off-market quote is never ranked, so it is never shown here.
   const bestRate = rates?.rates.find((rate) => rate.anchorId === rates.bestRateId) ?? null;
   const loading = isLoading && !rates;
@@ -81,7 +83,11 @@ export function Hero({ cadenceLabel = null }: { cadenceLabel?: string | null } =
             <span>100.00 {HERO_CORRIDOR.from}</span>
           </div>
           <div className="p-4">
-            {loading ? <RatePreviewSkeleton /> : <RatePreview best={bestRate} />}
+            {loading ? (
+              <RatePreviewSkeleton />
+            ) : (
+              <RatePreview best={bestRate} failures={rateFailures(rates, anchorErrors)} />
+            )}
           </div>
         </div>
       </div>
@@ -91,7 +97,9 @@ export function Hero({ cadenceLabel = null }: { cadenceLabel?: string | null } =
 
 function RatePreview({
   best,
+  failures,
 }: {
+  failures: readonly RateFailure[];
   best: {
     anchorName: string;
     exchangeRate: number | null;
@@ -101,14 +109,14 @@ function RatePreview({
   if (!best || best.totalReceived === null) {
     return (
       <div className="min-h-[168px]">
-        <p className="text-fg-muted font-mono text-xs tracking-wide">best landed value</p>
-        <p className="text-secondary-text mt-3 text-sm">
+        <p className="text-primary-text font-medium text-pretty">
           No anchor gives a price we can stand behind on this corridor right now.
         </p>
-        <p className="text-fg-muted mt-2 text-sm">
-          That is an observation, not a fault on our side — it is exactly the kind of thing this
-          record exists to write down.
-        </p>
+        {failures.length > 0 && (
+          <div className="border-border mt-4 border-t pt-4">
+            <AnchorFailureList failures={failures} />
+          </div>
+        )}
         <Link
           href={`/anchors?corridor=${HERO_CORRIDOR.id}`}
           className="text-secondary-text hover:text-primary-text mt-6 inline-block font-mono text-xs tracking-wide underline underline-offset-4"
