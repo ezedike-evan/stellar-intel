@@ -5,6 +5,12 @@ on:
     # 06:00 UTC on the 1st of each month.
     - cron: '0 6 1 * *'
   workflow_dispatch:
+    inputs:
+      sources:
+        description: 'Comma-separated survey sources; empty runs all'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -29,7 +35,22 @@ jobs:
       - run: npm ci
 
       - name: Re-run the full anchor fleet survey
-        run: node scripts/anchor-survey.mjs --json --concurrency 12 --census constants/anchor-census.json --census-out constants/anchor-census-rows.json > /tmp/anchor-survey.fresh.json
+        shell: bash
+        env:
+          # Empty on a scheduled run, which reads every source.
+          SOURCES: ${{ inputs.sources }}
+        run: |
+          set -euo pipefail
+          ARGS=(--json --concurrency 12 --census constants/anchor-census.json --census-out constants/anchor-census-rows.json)
+          if [ -n "${SOURCES:-}" ]; then
+            ARGS+=(--sources "$SOURCES")
+          fi
+          node scripts/anchor-survey.mjs "${ARGS[@]}" > /tmp/anchor-survey.fresh.json
+
+      # The survey writes plain JSON.stringify output, which fails format:check in
+      # ci.yml, so the refresh PR could never go green.
+      - name: Format survey output
+        run: npx prettier --write scripts/anchor-survey.snapshot.json constants/anchor-census.json constants/anchor-census-rows.json /tmp/anchor-survey.fresh.json
 
       - name: Diff against the committed snapshot
         id: diff
@@ -42,6 +63,16 @@ jobs:
           set -e
           echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
 
+      - name: Upload survey output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: anchor-survey-${{ github.run_id }}
+          path: |
+            /tmp/anchor-survey.fresh.json
+            /tmp/anchor-diff.md
+          retention-days: 30
+
       - name: Open tracking issue on fleet change
         if: steps.diff.outputs.changed == '2'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -52,10 +83,13 @@ jobs:
             const fs = require('fs');
             const today = new Date().toISOString().slice(0, 10);
             const summary = fs.readFileSync(process.env.DIFF_PATH, 'utf8').trim();
+            const { sources } = JSON.parse(fs.readFileSync('/tmp/anchor-survey.fresh.json', 'utf8'));
             const body = [
               `Monthly anchor fleet re-crawl (${today}) found changes since the last committed snapshot.`,
               '',
               summary,
+              '',
+              `Sources: ${sources.join(', ')}`,
               '',
               `- Workflow run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
               '',
@@ -97,6 +131,7 @@ jobs:
         run: |
           set -euo pipefail
           cp /tmp/anchor-survey.fresh.json scripts/anchor-survey.snapshot.json
+          npx prettier --write scripts/anchor-survey.snapshot.json
 
           # The survey rewrites constants/anchor-census.json in place with the
           # accumulated domain roster. A census-only change (a new domain added to
