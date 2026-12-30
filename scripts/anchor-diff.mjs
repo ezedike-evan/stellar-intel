@@ -94,11 +94,22 @@ export function hasChanges(diff) {
   return Object.values(diff).some((d) => d.added.length > 0 || d.removed.length > 0);
 }
 
+// GitHub rejects an issue body over 65,536 characters, and the re-crawl posts this
+// report as one. Six sections of two lists each stay well under that at this length.
+const MAX_LISTED = 50;
+
+function bullets(domains) {
+  const lines = domains.slice(0, MAX_LISTED).map((d) => `- \`${d}\``);
+  const rest = domains.length - lines.length;
+  if (rest > 0) lines.push(`- and ${rest} more (see the full survey output)`);
+  return lines;
+}
+
 function section(title, { added, removed }) {
   if (added.length === 0 && removed.length === 0) return '';
   const lines = [`### ${title}`];
-  if (added.length > 0) lines.push('', '**New:**', ...added.map((d) => `- \`${d}\``));
-  if (removed.length > 0) lines.push('', '**Lost:**', ...removed.map((d) => `- \`${d}\``));
+  if (added.length > 0) lines.push('', '**New:**', ...bullets(added));
+  if (removed.length > 0) lines.push('', '**Lost:**', ...bullets(removed));
   return lines.join('\n');
 }
 

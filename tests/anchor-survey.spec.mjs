@@ -19,7 +19,7 @@ import {
   checkSep10Liveness,
   classify,
   collectCandidates,
-  dropHorizonOnlyIssuers,
+  dropPlainIssuers,
   failureKindOf,
   parseTomlEndpoints,
   fiatClassOf,
@@ -1091,27 +1091,44 @@ describe('anchor-survey: look-alike exclusion', () => {
   });
 });
 
-describe('dropHorizonOnlyIssuers', () => {
+describe('dropPlainIssuers', () => {
   const issuer = { reachable: true, rails: {} };
   const anchor = { reachable: true, sep24: true, rails: {} };
 
-  it('drops a plain issuer or dead site that only Horizon knows', () => {
+  it.each([
+    'horizon-assets',
+    'stellar.expert-directory',
+    'stellar.expert-assets',
+    'top-assets:trustlines',
+  ])('drops a plain issuer or dead site that only %s knows', (source) => {
     const rows = [
-      { ...issuer, domain: 'token.example', sources: ['horizon-assets'] },
-      { domain: 'dead.example', reachable: false, sources: ['horizon-assets'] },
+      { ...issuer, domain: 'token.example', sources: [source] },
+      { domain: 'dead.example', reachable: false, sources: [source] },
     ];
 
-    expect(dropHorizonOnlyIssuers(rows)).toEqual([]);
+    expect(dropPlainIssuers(rows)).toEqual([]);
   });
 
-  it('keeps an anchor, a look-alike, and any domain another source knows', () => {
+  it('keeps an anchor, a look-alike, and any domain a curated source knows', () => {
     const rows = [
       { ...anchor, domain: 'anchor.example', sources: ['horizon-assets'] },
-      { domain: 'fake.example', excluded: 'lookalike', sources: ['horizon-assets'] },
+      { domain: 'fake.example', excluded: 'lookalike', sources: ['stellar.expert-directory'] },
       { ...issuer, domain: 'both.example', sources: ['registry', 'horizon-assets'] },
-      { ...issuer, domain: 'roster.example', sources: ['census'] },
+      { ...issuer, domain: 'sdf.example', sources: ['sdf-anchor-directory'] },
+      { ...issuer, domain: 'census.example', sources: ['census'] },
     ];
 
-    expect(dropHorizonOnlyIssuers(rows)).toEqual(rows);
+    expect(dropPlainIssuers(rows)).toEqual(rows);
+  });
+
+  it('keeps a dead site that is already on the roster', () => {
+    const rows = [
+      { domain: 'quiet.example', reachable: false, sources: ['stellar.expert-directory'] },
+      { domain: 'dead.example', reachable: false, sources: ['stellar.expert-directory'] },
+    ];
+
+    expect(dropPlainIssuers(rows, ['quiet.example']).map((r) => r.domain)).toEqual([
+      'quiet.example',
+    ]);
   });
 });
