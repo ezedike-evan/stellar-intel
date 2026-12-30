@@ -1,40 +1,54 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { ANCHORS, CORRIDORS } from '@/constants/anchors';
+import { getAnchorsByCorridorId, isWatchOnly } from '@/lib/stellar/anchors';
+import { tomlCurrencies } from '@/lib/stellar/listed-anchors';
 
-describe('Anclap anchor', () => {
-  const anclap = ANCHORS.find((a) => a.id === 'anclap');
+const toml = readFileSync(join(__dirname, 'fixtures/watch/anclap.toml'), 'utf-8');
+const TOML_KEYS: Record<string, string> = {
+  sep6: 'TRANSFER_SERVER',
+  sep10: 'WEB_AUTH_ENDPOINT',
+  sep24: 'TRANSFER_SERVER_SEP0024',
+};
 
-  it('is present in ANCHORS list', () => {
-    expect(anclap).toBeDefined();
+describe('Anclap anchor: watch-only', () => {
+  const entries = ANCHORS.filter((a) => a.id === 'anclap');
+  const anclap = entries[0]!;
+
+  it('is registered once, at the home domain its issuer accounts name', () => {
+    expect(entries).toHaveLength(1);
+    expect(anclap.homeDomain).toBe('api.anclap.com');
   });
 
-  it('anchors ARS with the correct issuer', () => {
-    expect(anclap?.assetCode).toBe('ARS');
-    expect(anclap?.assetIssuer).toBe('GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS');
-  });
-
-  // Switched off 2026-12-01: anclap.com's certificate expired 2026-11-23. See
+  // Lanes off since 2026-12-01, probed again since 2026-12-30. See
   // tests/anclap-perahub-switched-off.spec.tsx for what that refuses and still reads.
-  it('serves no corridor: ars-ars and pen-pen are retired', () => {
-    expect(anclap?.corridors).toEqual([]);
-    expect(anclap?.retiredCorridors).toEqual(['ars-ars', 'pen-pen']);
-    expect(anclap?.retiredCorridors).not.toContain('usdc-ars');
-    expect(anclap?.retiredCorridors).not.toContain('usdc-pen');
+  it('is watched and probed, and serves no corridor: ars-ars and pen-pen are retired', () => {
+    expect(isWatchOnly(anclap)).toBe(true);
+    expect(anclap.healthChecksOff).toBeUndefined();
+    expect(anclap.corridors).toEqual([]);
+    expect(anclap.retiredCorridors).toEqual(['ars-ars', 'pen-pen']);
   });
 
-  it('declares sep6 capability', () => {
-    expect(anclap?.seps).toContain('sep6');
+  it('is never routed', () => {
+    for (const corridor of CORRIDORS) {
+      expect(getAnchorsByCorridorId(corridor.id).map((a) => a.id)).not.toContain('anclap');
+    }
   });
 
-  it('declares sep24 capability', () => {
-    expect(anclap?.seps).toContain('sep24');
+  it('matches its captured toml', () => {
+    expect(anclap.assetCode).toBe('ARS');
+    expect(anclap.assetIssuer).toBe('GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS');
+    expect(tomlCurrencies(toml)).toContainEqual(
+      expect.objectContaining({ code: 'ARS', issuer: anclap.assetIssuer })
+    );
+    expect(anclap.seps).toEqual(['sep6', 'sep10', 'sep24']);
+    for (const sep of anclap.seps ?? []) {
+      expect(toml).toMatch(new RegExp(`^\\s*${TOML_KEYS[sep]}\\s*=`, 'm'));
+    }
   });
 
-  it('ars-ars corridor exists in CORRIDORS list', () => {
-    expect(CORRIDORS.some((c) => c.id === 'ars-ars')).toBe(true);
-  });
-
-  it('pen-pen corridor exists in CORRIDORS list', () => {
-    expect(CORRIDORS.some((c) => c.id === 'pen-pen')).toBe(true);
+  it.each(['ars-ars', 'pen-pen'])('%s still exists in the CORRIDORS list', (id) => {
+    expect(CORRIDORS.some((c) => c.id === id)).toBe(true);
   });
 });

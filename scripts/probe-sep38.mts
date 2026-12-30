@@ -17,7 +17,7 @@ import { writeFileSync } from 'node:fs';
 const ANCHORS = [
   { id: 'moneygram', homeDomain: 'stellar.moneygram.com' },
   { id: 'cowrie', homeDomain: 'cowrie.exchange' },
-  { id: 'anclap', homeDomain: 'anclap.com' },
+  { id: 'anclap', homeDomain: 'api.anclap.com' },
   { id: 'ngnc', homeDomain: 'ngnc.online' },
   { id: 'mykobo', homeDomain: 'mykobo.co' },
   { id: 'ntokens', homeDomain: 'ntokens.com' },

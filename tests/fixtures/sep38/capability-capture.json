@@ -15,7 +15,7 @@
       "anchorQuoteServer": null
     },
     "anclap": {
-      "homeDomain": "anclap.com",
+      "homeDomain": "api.anclap.com",
       "tomlHttp": 200,
       "anchorQuoteServer": null
     },

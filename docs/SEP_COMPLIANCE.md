@@ -41,7 +41,7 @@ Registered anchors ([`constants/anchors.ts`](../constants/anchors.ts)). Capabili
 | ----------------------------------- | :---: | :---: | :----: | :----: | :----: | :----: | :----: | ------------------- |
 | MoneyGram (`stellar.moneygram.com`) |  ❌   |  ❌   |   ✅   |   ❌   |   ✅   |   ❌   |   ❌   | none (all five off) |
 | Cowrie Exchange (`cowrie.exchange`) |  ✅   |  ✅   |   ✅   |   ❌   |   ❌   |   ❌   |   ❌   | NGN                 |
-| Anclap (`anclap.com`)               |  ✅   |  ✅   |   ✅   |   ❌   |   ✅   |   ❌   |   ❌   | none (ARS, PEN off) |
+| Anclap (`api.anclap.com`)           |  ✅   |  ✅   |   ✅   |   ✅   |   ✅   |   ❌   |   ❌   | none (ARS, PEN off) |
 | NGNC (`ngnc.online`)                |  ✅   |  ❌   |   ✅   |   ❌   |   ✅   |   ❌   |   ❌   | NGN                 |
 | nTokens (`ntokens.com`)             |  ✅   |  ✅   |   ✅   |   ❌   |   ✅   |   ✅   |   ❌   | none (BRL off)      |
 | **Zeam Money** (`zeam.money`)       |  ✅   |  ❌   |   ✅   |   ❌   |   ✅   |   ✅   | **✅** | ZAR (see note)      |
@@ -124,7 +124,7 @@ independently, so that is flagged in `constants/anchors.ts` rather than resolved
 ## Notes
 
 - **Cowrie Exchange** (`cowrie.exchange`) implements SEP-6 programmatic withdraw for the NGN corridor. It does not advertise `TRANSFER_SERVER_SEP0024`, so it appears in the rate comparison as an **Indicative** source only (Tier 3).
-- **Anclap** (`anclap.com`) is registered but its ARS and PEN corridors are switched off since 2026-12-01: its TLS certificate expired on 2026-11-23, so the host cannot be verified. It advertised SEP-6 and SEP-24 (the matrix shows what its TOML last advertised), and its health checks are off too. See [delisted anchors](anchors/delisted.md#anclap-anclap-anclapcom-corridors-ars-ars-and-pen-pen).
+- **Anclap** (`api.anclap.com`) is watch-only: its health is checked, and its ARS and PEN corridors stay switched off. They went off on 2026-12-01 because the TLS certificate of `anclap.com`, the domain it was registered under, expired on 2026-11-23. Both issuer accounts name `api.anclap.com` as their home domain, so that is what we check since 2026-12-30. See [delisted anchors](anchors/delisted.md#anclap-anclap-apianclapcom-corridors-ars-ars-and-pen-pen).
 - **PeraHub** (`stellar.perahub.com.ph`) is registered but its SEP-31 `usdc-php` lane is switched off since 2026-12-01: it answers HTTP 403 to every check. It never had SEP-6 or SEP-24. See [delisted anchors](anchors/delisted.md#perahub-perahub-stellarperahubcomph-corridor-usdc-php).
 - **nTokens** (`ntokens.com`) is registered but its BRL corridor is switched off: [nTokens' own site](https://ntokens.com/) says BRL is discontinued. Its TOML still advertises `TRANSFER_SERVER_SEP0024`, a `DIRECT_PAYMENT_SERVER` (SEP-31), and `TRANSFER_SERVER` (SEP-6) on `ntokens-box.bpventures.us`. SEP-38 and SEP-12 are not advertised. See [delisted anchors](anchors/delisted.md#switched-off-still-registered).
 - **MoneyGram** (`stellar.moneygram.com`) is registered but all five of its corridors (NGN, KES, GHS, MXN, BRL) are switched off since 2026-12-25: its `stellar.toml` URL answers an HTML page saying this version of MoneyGram Ramps is no longer supported, so SEP-1 is marked ❌ and the SEP-10 and SEP-24 columns show what its TOML last advertised. It never published a SEP-6 transfer server or an anchor quote server, and its health checks are off too. See [delisted anchors](anchors/delisted.md#moneygram-moneygram-stellarmoneygramcom-corridors-usdc-ngn-usdc-kes-usdc-ghs-usdc-mxn-and-usdc-brl).

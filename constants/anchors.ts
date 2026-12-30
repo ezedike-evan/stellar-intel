@@ -74,35 +74,38 @@ export const ANCHORS: Anchor[] = [
     assetCode: 'NGNT',
     assetIssuer: 'GAWODAROMJ33V5YDFY3NPYTHVYQG7MJXVJ2ND3AOGIHYRWINES6ACCPD',
   },
-  // anclap.com: issuer of ARS and PEN tokens. Its ars-ars and pen-pen lanes were SWITCHED
-  // OFF 2026-12-01. Its TLS certificate expired on 2026-11-23 (notAfter Nov 23 23:59:59 2026
-  // GMT, still the case on 2026-12-01), so no client can verify the host, and the nightly
-  // probe could not reach it (ledger: 4 failed nights, TypeError:CERT_HAS_EXPIRED). We cannot
-  // say a withdrawal would reach anyone, so nothing quotes or routes it. Health checks are off
-  // too (healthChecksOff): the probe cannot succeed until the operator renews.
-  // Turn back on when https://anclap.com/.well-known/stellar.toml verifies again and its
-  // /info lists ARS and PEN withdraw enabled: delete retiredCorridors, retiredNotice,
-  // retiredSourceUrl, retiredSourceLabel and healthChecksOff, and restore
-  // corridors: ['ars-ars', 'pen-pen'].
-  // Was (verified 2026-09-23): TOML CURRENCIES ARS issuer
-  // GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS, PEN issuer
-  // GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN; /info: deposit [ARS, PEN],
-  // withdraw [ARS, PEN]. No USDC on either rail. See docs/anchors/delisted.md.
+  // api.anclap.com: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Issuer of ARS and PEN tokens. Its ars-ars and pen-pen lanes were switched off 2026-12-01,
+  // when it was registered as anclap.com, whose TLS certificate expired on 2026-11-23 and is
+  // still expired. Both issuer accounts name api.anclap.com as their home domain on Horizon,
+  // and its SEP-10 challenge is for api.anclap.com, so that is the domain to check.
+  // Verified 2026-12-30:
+  // stellar.toml answers 200 on a certificate valid to 2027-06-12, ORG_NAME "Grupo Anchor S.A.".
+  // TRANSFER_SERVER https://api.anclap.com/transfer6, TRANSFER_SERVER_SEP0024 .../transfer24,
+  // WEB_AUTH_ENDPOINT .../auth, KYC_SERVER .../kycserver12. DIRECT_PAYMENT_SERVER is commented
+  // out, and there is no SEP-38 key.
+  // CURRENCIES: ARS and PEN (issuer GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN),
+  // both fiat and live. No USDC on either rail.
+  // SEP-24 /info: 200. Deposit and withdraw on for ARS (min 11, max 500000) and PEN (min 2,
+  // max 3000). SEP-10 /auth: answers 200 with a challenge.
+  // Route it again only after a real ARS or PEN withdrawal has been seen to arrive: delete
+  // watchOnly and the retired* fields, and restore corridors: ['ars-ars', 'pen-pen'].
+  // See docs/anchors/delisted.md.
   {
     id: 'anclap',
     name: 'Anclap',
-    homeDomain: 'anclap.com',
+    homeDomain: 'api.anclap.com',
     corridors: [],
+    watchOnly: true,
     retiredCorridors: ['ars-ars', 'pen-pen'],
     retiredNotice:
-      "Stellar Intel no longer quotes or routes ARS or PEN withdrawals through Anclap. anclap.com's security certificate expired on 23 November 2026, so its site can no longer be verified, and it has failed our nightly checks since. Until Anclap renews it we cannot confirm that a withdrawal would reach you.",
+      "Stellar Intel checks Anclap's health but does not quote or route ARS or PEN withdrawals through it. We switched them off when anclap.com's security certificate expired on 23 November 2026. Anclap's service at api.anclap.com answers our checks and lists both withdrawals as available, but we have not yet confirmed that one reaches a bank account.",
     retiredSourceUrl:
-      'https://github.com/Ezedike-Evan/stellar-intel/blob/main/docs/anchors/delisted.md#anclap-anclap-anclapcom-corridors-ars-ars-and-pen-pen',
+      'https://github.com/Ezedike-Evan/stellar-intel/blob/main/docs/anchors/delisted.md#anclap-anclap-apianclapcom-corridors-ars-ars-and-pen-pen',
     retiredSourceLabel: 'Read what we checked',
-    healthChecksOff: true,
     assetCode: 'ARS',
     assetIssuer: 'GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS',
-    seps: ['sep6', 'sep24'],
+    seps: ['sep6', 'sep10', 'sep24'],
   },
   // ngnc.online: NGN fiat corridor — SEP-24 deposit/withdraw enabled for NGNC token.
   // Verified 2026-09-23. TOML: TRANSFER_SERVER_SEP0024 present.

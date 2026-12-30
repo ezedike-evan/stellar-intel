@@ -441,7 +441,7 @@ describe('MCP tool contracts, offline (#1052)', () => {
     it('carries the degraded flag and last error through unchanged', async () => {
       const result = await client.callTool({
         name: 'intel.anchor.health',
-        arguments: { domain: 'anclap.com' },
+        arguments: { domain: 'api.anclap.com' },
       });
 
       const health = result.structuredContent as typeof DEGRADED_ANCHOR;

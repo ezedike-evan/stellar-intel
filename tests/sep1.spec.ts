@@ -65,14 +65,14 @@ describe('SEP-1 seps capability flags', () => {
 
   it('sep31=true when DIRECT_PAYMENT_SERVER is present', async () => {
     vi.spyOn(StellarToml.Resolver, 'resolve').mockResolvedValue({
-      TRANSFER_SERVER_SEP0024: 'https://anclap.com/sep24',
-      DIRECT_PAYMENT_SERVER: 'https://anclap.com/sep31',
-      WEB_AUTH_ENDPOINT: 'https://anclap.com/auth',
+      TRANSFER_SERVER_SEP0024: 'https://api.anclap.com/sep24',
+      DIRECT_PAYMENT_SERVER: 'https://api.anclap.com/sep31',
+      WEB_AUTH_ENDPOINT: 'https://api.anclap.com/auth',
       SIGNING_KEY: 'GANCLAP',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
 
-    const result = await resolveToml('anclap.com');
+    const result = await resolveToml('api.anclap.com');
 
     expect(result.ok).toBe(true);
     if (result.ok) {

@@ -225,7 +225,7 @@ curl -s https://mint.zeam.money/.well-known/stellar.toml | grep -E 'TRANSFER_SER
 #### A2. Anclap is listed with SEP-31 and no TOML link
 
 The directory lists `supported_standards` as **SEP-6, SEP-24, SEP-31** with
-`toml_file: null`. The live file at `anclap.com` advertises `TRANSFER_SERVER`
+`toml_file: null`. The live file at `api.anclap.com` advertises `TRANSFER_SERVER`
 (SEP-6) and `TRANSFER_SERVER_SEP0024` (SEP-24), and has **no
 `DIRECT_PAYMENT_SERVER`** — SEP-31 is listed but not advertised.
 
@@ -233,7 +233,7 @@ Because `toml_file` is null, the listing carries nothing to check itself
 against. The discrepancy is only visible if you already know where to look.
 
 ```bash
-curl -s https://anclap.com/.well-known/stellar.toml | grep -E 'TRANSFER_SERVER|DIRECT_PAYMENT_SERVER'
+curl -s https://api.anclap.com/.well-known/stellar.toml | grep -E 'TRANSFER_SERVER|DIRECT_PAYMENT_SERVER'
 ```
 
 #### A3. The control case — MoneyGram is correct

@@ -45,7 +45,8 @@ import { RetiredWithdrawalNotice } from '@/components/anchors/RetiredWithdrawalN
 // 2026-12-01: Anclap and PeraHub are switched off rather than left red.
 //
 // anclap.com's TLS certificate expired on 2026-11-23 and its host did not answer the nightly
-// check. PeraHub answers HTTP 403 to every check we make, has been degraded for 27+ nights,
+// check. Since 2026-12-30 Anclap is watched again at api.anclap.com, the home domain its issuer
+// accounts name: probed and shown, with its lanes still off. PeraHub answers HTTP 403 to every check we make, has been degraded for 27+ nights,
 // and only offers SEP-31, which is never routed. Nothing may quote, route or start a transfer
 // through either, every page and API must say so, and the records already made still read.
 
@@ -67,10 +68,11 @@ afterEach(() => {
 });
 
 describe('registry: both anchors stay registered, serving nothing', () => {
-  it('anclap: ARS and PEN are retired, health checks are off', () => {
+  it('anclap: ARS and PEN are retired, watch-only, health checks are on', () => {
     expect(ANCLAP.corridors).toEqual([]);
     expect(ANCLAP.retiredCorridors).toEqual(['ars-ars', 'pen-pen']);
-    expect(ANCLAP.healthChecksOff).toBe(true);
+    expect(ANCLAP.watchOnly).toBe(true);
+    expect(ANCLAP.healthChecksOff).toBeUndefined();
     expect(isWithdrawalRetired(ANCLAP)).toBe(true);
     expect(recordedCorridorIds(ANCLAP)).toEqual(['ars-ars', 'pen-pen']);
     expect(ANCLAP.retiredNotice).toMatch(/certificate expired/);
@@ -94,15 +96,14 @@ describe('registry: both anchors stay registered, serving nothing', () => {
     }
   });
 
-  it('only the switched-off anchors stop their health checks, and no other lane is retired', () => {
+  it('only the unreachable anchors stop their health checks, and no other lane is retired', () => {
     // MoneyGram was switched off with its health checks on 2026-12-25 (see
     // tests/moneygram-switched-off.spec.tsx).
     expect(ANCHORS.filter((a) => a.healthChecksOff).map((a) => a.id)).toEqual([
       'moneygram',
-      'anclap',
       'perahub',
     ]);
-    // nTokens is switched off too, but its endpoints still answer, so it keeps being probed.
+    // nTokens and Anclap are off too, but their endpoints answer, so they keep being probed.
     const ntokens = ANCHORS.find((a) => a.id === 'ntokens')!;
     expect(ntokens.healthChecksOff).toBeUndefined();
     expect(
@@ -190,8 +191,8 @@ describe('no quote, and the empty answer says why', () => {
 describe('no help to start a transfer', () => {
   it('does not proxy a SEP-6 withdraw or KYC lookup to either, by any of their hosts', async () => {
     for (const transferServer of [
-      'https://anclap.com/sep6',
-      'https://API.ANCLAP.COM/sep6',
+      'https://api.anclap.com/transfer6',
+      'https://API.ANCLAP.COM/transfer6',
       'https://stellar.perahub.com.ph/sep6',
     ]) {
       const post = await sep6POST(
@@ -223,7 +224,7 @@ describe('no help to start a transfer', () => {
   it('does not co-sign a login challenge for either', async () => {
     vi.stubEnv('CLIENT_DOMAIN', 'stellarintel.test');
     vi.stubEnv('CLIENT_DOMAIN_SIGNING_SECRET', Keypair.random().secret());
-    for (const homeDomain of ['anclap.com', 'stellar.perahub.com.ph']) {
+    for (const homeDomain of ['api.anclap.com', 'stellar.perahub.com.ph']) {
       const res = await clientDomainPOST(
         new NextRequest('http://localhost/api/sep10/client-domain', {
           method: 'POST',
@@ -234,6 +235,23 @@ describe('no help to start a transfer', () => {
       expect(res.status).toBe(410);
       expect((await res.json()).code).toBe('WITHDRAWAL_SWITCHED_OFF');
     }
+    expect(resolveToml).not.toHaveBeenCalled();
+  });
+});
+
+describe('anclap.com, the old domain with the expired certificate', () => {
+  it('is no longer an accepted host for a transfer or a login', async () => {
+    expect(parseAllowedTransferServer('https://anclap.com/sep24')).toBeNull();
+    vi.stubEnv('CLIENT_DOMAIN', 'stellarintel.test');
+    vi.stubEnv('CLIENT_DOMAIN_SIGNING_SECRET', Keypair.random().secret());
+    const res = await clientDomainPOST(
+      new NextRequest('http://localhost/api/sep10/client-domain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transaction: 'AAAA', homeDomain: 'anclap.com' }),
+      })
+    );
+    expect(res.status).toBe(400);
     expect(resolveToml).not.toHaveBeenCalled();
   });
 });
@@ -281,43 +299,51 @@ describe('records already made still read', () => {
   });
 
   it('still lets a past transaction be polled', () => {
-    expect(parseAllowedTransferServer('https://anclap.com/sep24')).not.toBeNull();
+    expect(parseAllowedTransferServer('https://api.anclap.com/transfer24')).not.toBeNull();
     expect(parseAllowedTransferServer('https://stellar.perahub.com.ph/sep31')).not.toBeNull();
   });
 });
 
-describe('the health ledger keeps both entries and says they are not being probed', () => {
-  it('keeps the last real observation and marks the entry switched off', () => {
-    for (const anchor of SWITCHED_OFF) {
-      const health = getAnchorHealth(anchor.id);
-      expect(health?.switchedOff).toBe(true);
-      expect(health?.consecutiveFailures).toBeGreaterThan(0);
-      expect(health?.lastError).toBeTruthy();
-      expect(health?.lastCheckedAt).toBeTruthy();
-    }
-    expect(getDegradedAnchorIds()).toEqual(expect.arrayContaining(['anclap', 'perahub']));
+describe('the health ledger says which of the two is being probed', () => {
+  it('perahub keeps the last real observation and is marked switched off', () => {
+    const health = getAnchorHealth('perahub');
+    expect(health?.switchedOff).toBe(true);
+    expect(health?.consecutiveFailures).toBeGreaterThan(0);
+    expect(health?.lastError).toBeTruthy();
+    expect(health?.lastCheckedAt).toBeTruthy();
+    expect(getDegradedAnchorIds()).toContain('perahub');
+  });
+
+  // No verdict is asserted: the nightly job rewrites it.
+  it('anclap is probed again, so its entry is not marked switched off', () => {
+    const health = getAnchorHealth('anclap');
+    expect(health?.lastCheckedAt).toBeTruthy();
+    expect(health?.switchedOff).toBeUndefined();
   });
 
   it('marks no other anchor switched off', () => {
     for (const anchor of ANCHORS) {
-      if (SWITCHED_OFF.includes(anchor) || anchor.id === 'moneygram') continue;
+      if (anchor.healthChecksOff) continue;
       expect(getAnchorHealth(anchor.id)?.switchedOff).toBeUndefined();
     }
   });
 
   it('GET /api/v1/anchors/:id/health says the anchor is switched off, and keeps its status values', async () => {
-    for (const id of ['anclap', 'perahub']) {
+    const read = async (id: string) => {
       const res = await healthGET(new NextRequest(`http://localhost/api/v1/anchors/${id}/health`), {
         params: Promise.resolve({ id }),
       });
       expect(res.status).toBe(200);
-      const body = await res.json();
-      expect(body).toMatchObject({ anchorId: id, switchedOff: true });
-      // Its last real check is old by design; the existing status values are unchanged, so
-      // no client that reads `status` breaks.
-      expect(['ok', 'fail', 'unknown', 'stale']).toContain(body.status);
-      expect(body.lastError).toBeTruthy();
-    }
+      return res.json();
+    };
+    const body = await read('perahub');
+    expect(body).toMatchObject({ anchorId: 'perahub', switchedOff: true });
+    // Its last real check is old by design; the existing status values are unchanged, so
+    // no client that reads `status` breaks.
+    expect(['ok', 'fail', 'unknown', 'stale']).toContain(body.status);
+    expect(body.lastError).toBeTruthy();
+
+    expect(await read('anclap')).toMatchObject({ anchorId: 'anclap', switchedOff: false });
   });
 
   it('the status feed says switched off instead of reporting a fresh outage', () => {

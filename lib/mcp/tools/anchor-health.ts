@@ -5,7 +5,7 @@ import { ANCHORS } from '@/constants/anchors';
 export const ANCHOR_HEALTH_TOOL_NAME = 'intel.anchor.health';
 
 const inputShape = {
-  domain: z.string().min(1).describe('Anchor domain (e.g. anclap.com)'),
+  domain: z.string().min(1).describe('Anchor domain (e.g. api.anclap.com)'),
   asset: z.string().optional().describe('Optional asset code to check status for (e.g. USDC, NGN)'),
 };
 

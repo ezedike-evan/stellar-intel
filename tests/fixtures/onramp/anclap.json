@@ -2,7 +2,7 @@
   "_comment": "Live SEP-24 GET /info deposit capture (#1095, #1273), captured against https://api.anclap.com/transfer24 showing enabled ARS deposit matching the registered asset.",
   "capturedAt": "2026-09-23T00:45:00.000Z",
   "anchorId": "anclap",
-  "homeDomain": "anclap.com",
+  "homeDomain": "api.anclap.com",
   "registeredAssetCode": "ARS",
   "transferServerSep0024": "https://api.anclap.com/transfer24",
   "reachable": true,

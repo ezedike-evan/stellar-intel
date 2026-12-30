@@ -51,7 +51,7 @@
         "top-assets:volume7d",
         "top-assets:trustlines"
       ],
-      "registeredAnchorId": null,
+      "registeredAnchorId": "anclap",
       "listedAnchorId": null,
       "listedKind": null,
       "checkedAt": "2026-12-23T15:41:13.997Z"
