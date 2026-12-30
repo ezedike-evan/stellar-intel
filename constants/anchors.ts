@@ -406,6 +406,23 @@ export const ANCHORS: Anchor[] = [
     assetIssuer: 'GDGTVWSM4MGS4T7Z6W4RPWOCHE2I6RDFCIFZGS3DOA63LWQTRNZNTTFF',
     seps: ['sep6', 'sep10', 'sep24'],
   },
+  // lumenshub.com: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Verified 2026-12-30:
+  // stellar.toml answers 200 (text/plain), ORG_NAME "LumensHub".
+  // TRANSFER_SERVER https://lumenshub.com/. No SEP-10, SEP-24, SEP-31 or SEP-38 keys.
+  // 3 currencies, all crypto and live: POL, XRP, SOL.
+  // GET https://lumenshub.com/info: 200. Deposit and withdraw on for all three; withdraw is
+  // crypto only, fee 0.1%; XRP min 10.
+  {
+    id: 'lumenshub',
+    name: 'LumensHub',
+    homeDomain: 'lumenshub.com',
+    corridors: [],
+    watchOnly: true,
+    assetCode: 'XRP',
+    assetIssuer: 'GCVRNJ2WVIU5IZ7IDTN5WUQVAGVDPETTU6QPU7IYUSAL5OFXJ5YEY7X7',
+    seps: ['sep6'],
+  },
 ];
 
 export const KNOWN_ANCHORS = ANCHORS;
