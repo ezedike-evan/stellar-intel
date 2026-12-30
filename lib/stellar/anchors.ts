@@ -15,7 +15,7 @@ import type { Anchor, Corridor, ResolvedAnchor, Sep1TomlData } from '@/types';
 /**
  * Per-anchor health record maintained by the nightly validator
  * (scripts/validate-anchors.mjs). An anchor that fails TOML resolution for
- * `thresholdNights` consecutive nights is flagged `degraded` so the UI can hide it
+ * `thresholdNights` consecutive nights is flagged `degraded` so nothing quotes it
  * — the anchor stays in the registry so the flag can clear once it recovers.
  */
 export interface AnchorHealth {
@@ -73,8 +73,8 @@ export function getAnchorHealth(id: string): AnchorHealth | undefined {
 
 /**
  * True when an anchor has been auto-flagged `degraded` by the nightly validator
- * after repeated TOML failures. Degraded anchors are hidden from the corridor
- * selectors below but remain in the registry.
+ * after repeated TOML failures. Degraded anchors are never quoted or
+ * routed; `getFailingAnchorsByCorridorId` lists them so pages can say why.
  */
 export function isAnchorDegraded(id: string): boolean {
   return ANCHOR_HEALTH.anchors[id]?.degraded === true;
@@ -246,8 +246,8 @@ export function getTrackedAnchors(): Anchor[] {
 
 /**
  * Returns all anchors that serve the given corridor.
- * Anchors auto-flagged `degraded` by the nightly validator are excluded so they
- * stay hidden from selectors (rate solicitation, off-ramp options).
+ * Anchors auto-flagged `degraded` by the nightly validator are excluded, so they
+ * are never asked for a rate or offered for a cash-out.
  * Excludes issuer-only anchors that lack transfer SEPs.
  * Returns an empty array if no anchors support the corridor.
  */
@@ -257,21 +257,38 @@ export function getAnchorsByCorridorId(corridorId: string): Anchor[] {
   ).filter(transferCapable);
 }
 
+/**
+ * Anchors that serve the corridor but are left out of `getAnchorsByCorridorId` because
+ * they keep failing the nightly check. Never quote or route these: they are listed so a
+ * page can say who is failing instead of leaving them out.
+ */
+export function getFailingAnchorsByCorridorId(corridorId: string): Anchor[] {
+  return APP_ANCHORS.filter(
+    (a) => a.corridors.includes(corridorId) && !isWatchOnly(a) && isAnchorDegraded(a.id)
+  ).filter(transferCapable);
+}
+
 /** True for an anchor we watch but never quote or route. */
 export function isWatchOnly(anchor: Anchor): boolean {
   return anchor.watchOnly === true;
 }
 
 /**
- * Visible corridors that at least one working anchor serves today, in registry
- * order. A corridor whose every anchor the nightly ledger flagged `degraded`
- * drops out until one recovers, so a selector never defaults to a corridor
- * that can only show an empty table. Falls back to every visible corridor if
- * none has a working anchor.
+ * Every corridor this build offers that a registered anchor serves, in registry order.
+ * A corridor stays listed when all its anchors are failing: the page then names them.
  */
-export function getLiveCorridors(): Corridor[] {
-  const live = APP_CORRIDORS.filter((c) => getAnchorsByCorridorId(c.id).length > 0);
-  return live.length > 0 ? live : APP_CORRIDORS;
+export function getOfferedCorridors(): Corridor[] {
+  return APP_CORRIDORS.filter(
+    (c) => getAnchorsByCorridorId(c.id).length > 0 || getFailingAnchorsByCorridorId(c.id).length > 0
+  );
+}
+
+/** True when every anchor serving the corridor is failing the nightly check. */
+export function isCorridorFailing(corridorId: string): boolean {
+  return (
+    getAnchorsByCorridorId(corridorId).length === 0 &&
+    getFailingAnchorsByCorridorId(corridorId).length > 0
+  );
 }
 
 /**

@@ -1,6 +1,12 @@
 import '@/tests/fixtures/moneygram-served';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+// A real anchor failing tonight must not change what these fixtures return.
+vi.mock('@/constants/anchor-health.json', async (importOriginal) => ({
+  default: (await import('@/tests/fixtures/healthy-anchor-ledger')).healthyLedger(
+    ((await importOriginal()) as { default: unknown }).default
+  ),
+}));
 vi.mock('@/lib/stellar/anchors', async () => {
   const actual =
     await vi.importActual<typeof import('@/lib/stellar/anchors')>('@/lib/stellar/anchors');

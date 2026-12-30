@@ -317,6 +317,7 @@ describe('RateTable', () => {
       />
     );
     expect(screen.getByText('Bitso')).toBeInTheDocument();
+    expect(screen.getByText('The server does not answer in time.')).toBeInTheDocument();
     const unavailableBtn = screen.getByRole('button', { name: /unavailable/i });
     expect(unavailableBtn).toBeDisabled();
   });

@@ -1,7 +1,9 @@
 import type { Anchor, AnchorRate, Corridor, RateComparison, Sep1TomlData } from '@/types';
 import { anchorsRetiredOn, isAnchorAssetEnabled } from '@/constants/anchors';
 import {
+  getAnchorHealth,
   getAnchorsByCorridorId,
+  getFailingAnchorsByCorridorId,
   getCorridorAsset,
   getCorridorById,
   sep38AssetId,
@@ -246,7 +248,7 @@ async function indicativeRate(
 ): Promise<AnchorRate> {
   const transferServer = toml.TRANSFER_SERVER_SEP0024;
   if (!transferServer) {
-    throw new Error('anchor advertises no SEP-24 withdraw server');
+    throw new Error(missingSep24Reason(toml));
   }
 
   const [info, ref] = await Promise.all([
@@ -380,6 +382,35 @@ export function switchedOffErrors(corridorId: string): AnchorRateError[] {
 }
 
 /**
+ * One error per anchor that serves `corridorId` but keeps failing the nightly check. It is
+ * not asked for a price, and leaving it out would hide the failure.
+ */
+export function failingAnchorErrors(corridorId: string): AnchorRateError[] {
+  return getFailingAnchorsByCorridorId(corridorId).map((anchor) => {
+    const health = getAnchorHealth(anchor.id);
+    const nights = health?.consecutiveFailures ?? 0;
+    return {
+      anchorId: anchor.id,
+      anchorName: anchor.name,
+      reason:
+        `Failing: ${nights} nightly checks in a row` +
+        `${health?.lastCheckedAt ? `, last on ${health.lastCheckedAt.slice(0, 10)}` : ''}` +
+        `: ${health?.lastError ?? 'no reason recorded'}`,
+    };
+  });
+}
+
+/** Why a toml gives us no SEP-24 server: left out by the anchor, or refused by us. */
+export function missingSep24Reason(
+  toml: Pick<Sep1TomlData, 'rejectedServers'>,
+  use: 'withdraw' | 'transfer' = 'withdraw'
+): string {
+  return toml.rejectedServers?.includes('TRANSFER_SERVER_SEP0024')
+    ? 'TRANSFER_SERVER_SEP0024 not accepted: the address is not on a registered domain'
+    : `anchor advertises no SEP-24 ${use} server`;
+}
+
+/**
  * Fetches live SEP-38 indicative prices for every anchor on a corridor.
  *
  * Runs server-side (Node) so the browser's same-origin/CORS policy never applies
@@ -415,7 +446,7 @@ export async function fetchCorridorRates(
   };
 
   // A switched-off lane is never quoted, but an empty corridor must say why.
-  errors.push(...switchedOffErrors(corridorId));
+  errors.push(...switchedOffErrors(corridorId), ...failingAnchorErrors(corridorId));
 
   await Promise.all(
     anchors.map(async (anchor) => {

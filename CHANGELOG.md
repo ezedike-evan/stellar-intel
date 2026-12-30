@@ -11,6 +11,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Anchors and corridors that are failing are shown instead of hidden. An anchor that keeps failing the nightly check is still never quoted or routed, but `GET /api/rates/{corridor}` and the deposit comparison now name it in `errors` with the reason ("Failing: 16 nightly checks in a row..."); the answer used to be empty. Its corridor stays in the menus, marked "down". The landing page, the cash-out and deposit tables and the corridor leaderboard say who has no price and why, in plain words, with a link to the evidence.
+- An anchor whose server address we refuse is no longer reported as listing none. Latamex lists its server on `transfer-server.zetl.network`, which is not a registered domain, so the reason now says the limit is ours.
 - **Anclap** is checked again, at `api.anclap.com`, as a watch-only anchor. It was registered as `anclap.com`, whose certificate expired on 2026-11-23, but both of its issuer accounts name `api.anclap.com`, which answers. `ars-ars` and `pen-pen` stay switched off until a real withdrawal has been seen to arrive. See `docs/anchors/delisted.md`.
 - The publisher tick answers 502, with the reason, when it had health records to write and none landed. It used to answer 200, so a wrong `PUBLISHER_SECRET` looked like a healthy run.
 - `intel.record.contract` returns the contract the site reads its health record from. On the mainnet site it looked for a mainnet contract and said none was recorded.

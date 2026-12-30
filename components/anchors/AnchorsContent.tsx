@@ -14,28 +14,28 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback } from 'react';
 import Link from 'next/link';
 import { ANCHORS, CORRIDORS, roleCounts } from '@/constants';
-import { getLiveCorridors } from '@/lib/stellar/anchors';
+import { getOfferedCorridors } from '@/lib/stellar/anchors';
 import { AnchorCard } from '@/components/anchors/AnchorCard';
 import { Leaderboard } from '@/components/offramp/Leaderboard';
 
 // Only corridors a working anchor serves today, so the default view is never
 // an empty table. The health ledger is bundled at build time, so this is fixed
 // per deploy. A shared link to any other corridor still opens it.
-const LIVE_CORRIDORS = getLiveCorridors();
+const OFFERED_CORRIDORS = getOfferedCorridors();
 
 function AnchorsContentInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const liveCorridors = LIVE_CORRIDORS;
+  const offeredCorridors = OFFERED_CORRIDORS;
   const corridorParam = searchParams.get('corridor');
   const activeCorridor =
     CORRIDORS.find((c) => c.id === corridorParam) ??
-    liveCorridors.find((c) => c.id === 'usdc-brl') ??
-    liveCorridors[0];
-  const filterCorridors = liveCorridors.some((c) => c.id === activeCorridor?.id)
-    ? liveCorridors
-    : [...(activeCorridor ? [activeCorridor] : []), ...liveCorridors];
+    offeredCorridors.find((c) => c.id === 'usdc-brl') ??
+    offeredCorridors[0];
+  const filterCorridors = offeredCorridors.some((c) => c.id === activeCorridor?.id)
+    ? offeredCorridors
+    : [...(activeCorridor ? [activeCorridor] : []), ...offeredCorridors];
 
   const selectCorridor = useCallback(
     (id: string) => {
@@ -46,7 +46,7 @@ function AnchorsContentInner() {
     [router, searchParams]
   );
 
-  // getLiveCorridors() is never empty, so this never triggers — it narrows
+  // getOfferedCorridors() is never empty, so this never triggers — it narrows
   // `activeCorridor` from `Corridor | undefined` to `Corridor` for the type checker.
   if (!activeCorridor) return null;
 
@@ -102,8 +102,8 @@ function AnchorsContentInner() {
         </h2>
         <p className="text-secondary-text measure mt-4 text-base">
           Ranked on a $100 USDC reference amount, refreshed every 30 seconds. Only anchors that
-          answer with a quote are ranked; one that does not answer is left out of the table, and
-          corridors with no working anchor are not listed.
+          answer with a quote are ranked. The ones that do not are listed below the table with the
+          reason.
         </p>
 
         {/* Corridor filter. Square controls, not pills — and the selected one is

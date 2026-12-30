@@ -153,14 +153,33 @@ describe('DepositRateTable (#1476)', () => {
     render(
       <DepositRateTable
         {...BASE}
-        anchorErrors={[{ anchorId: 'anchor-b', anchorName: 'Anchor B', reason: 'no SEP-24' }]}
+        anchorErrors={[
+          {
+            anchorId: 'anchor-b',
+            anchorName: 'Anchor B',
+            reason: 'anchor advertises no SEP-24 transfer server',
+          },
+        ]}
       />
     );
 
     const details = screen.getByText('Unavailable anchors (1)').closest('details')!;
     expect(details.open).toBe(false);
     expect(within(details).getByText('Anchor B')).toBeTruthy();
-    expect(within(details).getByText('no SEP-24')).toBeTruthy();
+    expect(within(details).getByText('It does not list a server for this.')).toBeTruthy();
+  });
+
+  it('opens that section when no anchor gives a price', () => {
+    render(
+      <DepositRateTable
+        {...BASE}
+        rates={comparison([])}
+        anchorErrors={[{ anchorId: 'anchor-b', anchorName: 'Anchor B', reason: 'HTTP 403' }]}
+      />
+    );
+    const details = screen.getByText('Unavailable anchors (1)').closest('details')!;
+    expect(details.open).toBe(true);
+    expect(within(details).getByText('The server refuses our requests.')).toBeTruthy();
   });
 
   it('does not render the unavailable section without errors', () => {
