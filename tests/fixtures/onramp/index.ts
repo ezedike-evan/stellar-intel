@@ -25,6 +25,7 @@ import perahub from './perahub.json';
 import clpx from './clpx.json';
 import sofizpay from './sofizpay.json';
 import mykobo from './mykobo.json';
+import fchain from './fchain.json';
 
 export interface OnrampDepositCapture {
   _comment: string;
@@ -63,6 +64,7 @@ export const ONRAMP_DEPOSIT_CAPTURES: Record<string, OnrampDepositCapture> = {
   clpx,
   sofizpay,
   mykobo,
+  fchain,
 };
 
 /** Anchors whose registered asset can actually be deposited today, per the capture above. */
