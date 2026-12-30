@@ -269,7 +269,7 @@ describe('resolveAllAnchors', () => {
 
   it('returns partial results when one anchor fails', async () => {
     vi.spyOn(StellarToml.Resolver, 'resolve').mockImplementation((domain) => {
-      if (domain === 'anclap.com') return Promise.reject(new Error('timeout'));
+      if (domain === 'api.anclap.com') return Promise.reject(new Error('timeout'));
       return Promise.resolve(VALID_TOML as never);
     });
 

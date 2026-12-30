@@ -111,7 +111,7 @@ describe('getAnchorsByCorridorId', () => {
     }
   );
 
-  it('returns no anchor for ars-ars or pen-pen: Anclap is switched off (2026-12-01)', () => {
+  it('returns no anchor for ars-ars or pen-pen: Anclap is watch-only, lanes off since 2026-12-01', () => {
     expect(getAnchorsByCorridorId('ars-ars')).toEqual([]);
     expect(getAnchorsByCorridorId('pen-pen')).toEqual([]);
   });

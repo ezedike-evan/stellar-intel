@@ -11,6 +11,7 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- **Anclap** is checked again, at `api.anclap.com`, as a watch-only anchor. It was registered as `anclap.com`, whose certificate expired on 2026-11-23, but both of its issuer accounts name `api.anclap.com`, which answers. `ars-ars` and `pen-pen` stay switched off until a real withdrawal has been seen to arrive. See `docs/anchors/delisted.md`.
 - The publisher tick answers 502, with the reason, when it had health records to write and none landed. It used to answer 200, so a wrong `PUBLISHER_SECRET` looked like a healthy run.
 - `intel.record.contract` returns the contract the site reads its health record from. On the mainnet site it looked for a mainnet contract and said none was recorded.
 - Cash-outs and deposits now work with anchors that follow SEP-24. The anchor's page opens in a small window, because anchors refuse to be embedded, and the app reads the transaction status to know when the user has finished. It used to show a blank frame and wait for a message SEP-24 does not define.

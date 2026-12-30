@@ -361,8 +361,8 @@ npx tsx scripts/mcp/server.ts`}
               <CodeBlock
                 language="json"
                 code={`{
-  "domain": "anclap.com",
-  "asset": "USDC"
+  "domain": "api.anclap.com",
+  "asset": "ARS"
 }`}
               />
             </div>

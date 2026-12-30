@@ -57,8 +57,6 @@ export const ALLOWLIST = {
     'First Algerian corridor (DZT): live SEP-24 runs at sofizpay.com, which the tag-based survey snapshot does not classify as transfer-capable; re-survey to confirm and remove this entry once the snapshot covers it.',
   cowrie:
     'Service domain api.cowrie.exchange is not in the 2026-10-01 survey snapshot at all (the survey probes the home domain only); SEP-24 runs at the service domain. Re-survey to confirm and remove this entry once the snapshot covers it.',
-  anclap:
-    'Snapshot (2026-10-01) tiers anclap.com health-only: the toml advertises SEP-6/SEP-24 but no live withdraw asset was confirmed by the probe. Re-survey and remove this entry once it is routable.',
   ngnc: 'Snapshot (2026-10-01) tiers ngnc.online health-only: the toml advertises SEP-24 but no live withdraw asset was confirmed by the probe. Re-survey and remove this entry once it is routable.',
   ntokens:
     'Service domain ntokens-box.bpventures.us is absent from the 2026-10-01 survey snapshot; only the ntokens.com home domain is surveyed. Re-survey to confirm and remove this entry once the snapshot covers it.',

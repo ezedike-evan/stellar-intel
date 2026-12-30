@@ -1,6 +1,6 @@
 # Delisted anchors
 
-**Last reviewed:** 2026-12-25
+**Last reviewed:** 2026-12-30
 
 Anchors removed from [`constants/anchors.ts`](../../constants/anchors.ts) because
 they stopped serving the rails they were registered for. Each entry records why,
@@ -97,28 +97,34 @@ The registry check refuses `healthChecksOff` on an anchor that has no
 `retiredCorridors`, so a skipped check always sits next to the reason shown to
 users.
 
-### Anclap (`anclap`, `anclap.com`), corridors `ars-ars` and `pen-pen`
+### Anclap (`anclap`, `api.anclap.com`), corridors `ars-ars` and `pen-pen`
 
-- **Switched off:** 2026-12-01
-- **Why:** the TLS certificate of `anclap.com` expired on 2026-11-23 (`notAfter`
-  23 Nov 2026 23:59:59 GMT, still expired on 2026-12-01), so no client can verify
-  the host, and the nightly probe of 2026-11-29 could not reach it (HTTP `000`).
-  The ledger records 4 failed nights, `TypeError:CERT_HAS_EXPIRED`. Until it is
-  renewed we cannot confirm a withdrawal would reach anyone.
+- **Switched off:** 2026-12-01, when it was registered as `anclap.com`.
+- **Watched again:** 2026-12-30, as a watch-only anchor at `api.anclap.com`. Its
+  health is checked and shown. Withdrawals stay off.
+- **Why it was switched off:** the TLS certificate of `anclap.com` expired on
+  2026-11-23 (`notAfter` 23 Nov 2026 23:59:59 GMT, still expired on 2026-12-30),
+  so no client can verify that host. The ledger recorded 25 failed nights,
+  `TypeError:CERT_HAS_EXPIRED`.
+- **Why the domain changed:** on Horizon, the ARS and PEN issuer accounts both
+  have `home_domain` `api.anclap.com`. That host serves its own `stellar.toml`
+  on a certificate valid to 2027-06-12, lists the same two issuers, and signs
+  SEP-10 challenges for `api.anclap.com`. On 2026-12-30 its SEP-24 `/info` listed
+  deposit and withdraw enabled for ARS and PEN.
 - **What is refused:** quotes and routes on `ars-ars` and `pen-pen` (UI, REST,
-  GraphQL, MCP), the SEP-6 withdraw and KYC proxy for `anclap.com` hosts, SEP-10
-  `client_domain` co-signing for `anclap.com`, and new or due standing orders.
+  GraphQL, MCP), the SEP-6 withdraw and KYC proxy for `api.anclap.com`, SEP-10
+  `client_domain` co-signing for `api.anclap.com`, and new or due standing orders.
   `GET /api/rates/ars-ars` answers with no rate and an `errors` entry that names
-  Anclap as switched off. Argentina is still served by Latamex.
-- **Health checks:** off (`healthChecksOff`). Alert issues #2346 and #2352 were
-  open for it.
+  Anclap as switched off. `anclap.com` is no longer a registered host, so requests
+  naming it are rejected as unknown. Argentina is still served by Latamex.
+- **Health checks:** on since 2026-12-30.
 - **Was:** corridors `ars-ars` and `pen-pen`, `seps` `sep6` and `sep24`, ARS
   issuer `GCYE7C77EB5AWAA25R5XMWNI2EDOKTTFTTPZKM2SR5DI4B4WFD52DARS` (PEN issuer
   `GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN`).
-- **Turn back on when:** `https://anclap.com/.well-known/stellar.toml` verifies
-  from a normal network and its `/info` lists ARS and PEN withdraw enabled. Then
-  delete `retiredCorridors`, `retiredNotice`, `retiredSourceUrl`,
-  `retiredSourceLabel` and `healthChecksOff` from the entry, restore
+- **Turn withdrawals back on when:** a real ARS or PEN withdrawal has been seen to
+  arrive. An `/info` that says enabled is not enough. Then delete `watchOnly`,
+  `retiredCorridors`, `retiredNotice`, `retiredSourceUrl` and
+  `retiredSourceLabel` from the entry, restore
   `corridors: ['ars-ars', 'pen-pen']`, remove `ars-ars` and `pen-pen` from
   `V11_CORRIDOR_IDS`, and run `npm run emit-llms-full`.
 

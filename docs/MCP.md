@@ -406,13 +406,13 @@ Returns the current health of an anchor, fetched from the Stellar Intel API
 domain; passing an `asset` the anchor does not support is an error.
 
 - **Input:** `{ domain: string, asset?: string }` — anchor domain (e.g.
-  `anclap.com`) and an optional asset code to check (e.g. `USDC`, `NGN`)
+  `api.anclap.com`) and an optional asset code to check (e.g. `USDC`, `NGN`)
 - **Output:**
   `{ anchorId, status, consecutiveFailures, degraded, lastCheckedAt, lastError, stale }`
 
 ```jsonc
 // input
-{ "domain": "anclap.com", "asset": "USDC" }
+{ "domain": "api.anclap.com", "asset": "ARS" }
 // output
 {
   "anchorId": "anclap",

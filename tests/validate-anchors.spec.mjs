@@ -539,7 +539,7 @@ describe('anchors selector: degraded anchors are hidden', () => {
   });
 });
 
-// ─── Anchors switched off (anclap, perahub — 2026-12-01) ─────────────────────
+// ─── Anchors switched off (perahub 2026-12-01, moneygram 2026-12-25) ─────────────────────
 //
 // An anchor switched off in constants/anchors.ts (`healthChecksOff: true`) is not probed:
 // the probe cannot succeed and a red nightly nobody can act on trains people to ignore it.
@@ -560,7 +560,7 @@ describe('validate-anchors: anchors switched off', () => {
     const off = parseAnchors(REGISTRY)
       .filter((a) => a.healthChecksOff)
       .map((a) => a.id);
-    expect(off).toEqual(['moneygram', 'anclap', 'perahub']);
+    expect(off).toEqual(['moneygram', 'perahub']);
   });
 
   it('keeps the last real observation and adds the marker', () => {
@@ -649,11 +649,11 @@ describe('nightly anchor-domains probe: anchors switched off', () => {
 
   it('lists every registered domain, marking the switched-off ones instead of dropping them', () => {
     const off = entries.filter((e) => e.state === 'off').map((e) => e.domain);
-    expect(off).toEqual(['stellar.moneygram.com', 'anclap.com', 'stellar.perahub.com.ph']);
+    expect(off).toEqual(['stellar.moneygram.com', 'stellar.perahub.com.ph']);
     expect(entries.map((e) => e.domain)).toEqual(
       expect.arrayContaining([
         'stellar.moneygram.com',
-        'anclap.com',
+        'api.anclap.com',
         'stellar.perahub.com.ph',
         'pubnet-sep.latamex.com',
       ])
@@ -664,6 +664,7 @@ describe('nightly anchor-domains probe: anchors switched off', () => {
     const state = Object.fromEntries(entries.map((e) => [e.domain, e.state]));
     expect(state['pubnet-sep.latamex.com']).toBe('sep24');
     expect(state['zeam.money']).toBe('sep24');
+    expect(state['api.anclap.com']).toBe('sep24');
     expect(state['cowrie.exchange']).toBe('nosep24');
   });
 
