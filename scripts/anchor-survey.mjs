@@ -3,9 +3,9 @@
 //
 // Builds a candidate domain set from EVERY source (the registry in
 // constants/anchors.ts, the full stellar.expert directory, top stellar.expert
-// asset home domains and the SDF Anchor Directory), fetches each domain's
-// `stellar.toml`, and classifies it by the same keys the runtime uses in
-// lib/stellar/server-rates.ts:
+// asset home domains, the SDF Anchor Directory and the home domain of every asset
+// on Horizon with enough holders), fetches each domain's `stellar.toml`, and
+// classifies it by the same keys the runtime uses in lib/stellar/server-rates.ts:
 //
 //   TRANSFER_SERVER          -> SEP-6  (programmatic deposit/withdraw)
 //   TRANSFER_SERVER_SEP0024  -> SEP-24 (interactive hosted deposit/withdraw)
@@ -47,6 +47,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fetchDirectoryAll } from './lib/directory.mjs';
 import { fetchTopAssetDomains } from './lib/asset-seeds.mjs';
 import { fetchSdfAnchorDirectoryDomains } from './lib/sdf-directory.mjs';
+import { fetchHorizonAssetDomains } from './lib/discover-horizon.mjs';
 import {
   HOSTNAME_RE,
   parseAnchors,
@@ -462,6 +463,7 @@ export const SURVEY_SOURCES = [
   'stellar.expert-directory',
   'stellar.expert-assets',
   'sdf-anchor-directory',
+  'horizon-assets',
 ];
 
 // Sources that hit the network. When every selected remote source fails the
@@ -470,6 +472,7 @@ const REMOTE_SOURCES = new Set([
   'stellar.expert-directory',
   'stellar.expert-assets',
   'sdf-anchor-directory',
+  'horizon-assets',
 ]);
 
 /**
@@ -501,6 +504,7 @@ const SOURCE_FETCHERS = {
     })),
   'stellar.expert-assets': () => fetchTopAssetDomains(),
   'sdf-anchor-directory': () => fetchSdfAnchorDirectoryDomains(),
+  'horizon-assets': () => fetchHorizonAssetDomains(),
 };
 
 /**
@@ -951,6 +955,21 @@ export async function classify(domain) {
   return { domain, reachable: false, reason: last };
 }
 
+/**
+ * Drop the domains that only Horizon knows and that offer no transfer service.
+ * Horizon lists every asset issuer, nearly all of them plain tokens; keeping them
+ * would bury the anchors in the snapshot and the committed roster.
+ *
+ * @template {{ sources?: string[] }} T
+ * @param {T[]} results
+ * @returns {T[]}
+ */
+export function dropHorizonOnlyIssuers(results) {
+  return results.filter(
+    (r) => tierOf(r) !== 'listed' || (r.sources ?? []).some((source) => source !== 'horizon-assets')
+  );
+}
+
 /** Map over items with a fixed concurrency limit. */
 export async function mapLimit(items, limit, fn) {
   const out = new Array(items.length);
@@ -980,9 +999,10 @@ async function main() {
   for (const domain of censusDomains) {
     if (!sourcesByDomain.has(domain)) sourcesByDomain.set(domain, ['census']);
   }
-  const domains = [...sourcesByDomain.keys()].sort();
-  const results = await mapLimit(domains, concurrency, classify);
-  for (const result of results) result.sources = sourcesByDomain.get(result.domain) ?? [];
+  const surveyed = await mapLimit([...sourcesByDomain.keys()].sort(), concurrency, classify);
+  for (const result of surveyed) result.sources = sourcesByDomain.get(result.domain) ?? [];
+  const results = dropHorizonOnlyIssuers(surveyed);
+  const domains = results.map((result) => result.domain);
 
   // Persist the surveyed roster back to the census so it accumulates over time.
   if (censusPath) await writeCensus(censusPath, domains);

@@ -19,6 +19,7 @@ import {
   checkSep10Liveness,
   classify,
   collectCandidates,
+  dropHorizonOnlyIssuers,
   failureKindOf,
   parseTomlEndpoints,
   fiatClassOf,
@@ -610,6 +611,9 @@ function stubSources(overrides = {}) {
     if (url.startsWith(SDF_URL)) {
       return respond('sdf', htmlResponse('<html></html>'));
     }
+    if (url.startsWith('https://horizon.stellar.org/assets')) {
+      return respond('horizon', jsonResponse({ _embedded: { records: [] } }));
+    }
     throw new Error(`unexpected fetch: ${url}`);
   });
 }
@@ -664,6 +668,32 @@ describe('collectCandidates', () => {
     );
   });
 
+  it('merges a Horizon asset into a domain another source already found', async () => {
+    vi.stubGlobal(
+      'fetch',
+      stubSources({
+        directory: jsonResponse({ _embedded: { records: DIRECTORY_RECORDS } }),
+        horizon: jsonResponse({
+          _embedded: {
+            records: [
+              {
+                asset_code: '0',
+                accounts: { authorized: 500 },
+                _links: { toml: { href: 'https://shared.example/.well-known/stellar.toml' } },
+              },
+            ],
+          },
+        }),
+      })
+    );
+
+    const { candidates } = await collectCandidates();
+
+    expect(candidates.find((c) => c.domain === 'shared.example').sources).toEqual(
+      expect.arrayContaining(['stellar.expert-directory', 'horizon-assets'])
+    );
+  });
+
   it('always includes the registry home and service domains', async () => {
     vi.stubGlobal('fetch', stubSources());
 
@@ -713,6 +743,7 @@ describe('collectCandidates', () => {
       'listed',
       'stellar.expert-directory',
       'stellar.expert-assets',
+      'horizon-assets',
     ]);
     expect(candidates.map((c) => c.domain)).toEqual(
       expect.arrayContaining(['onlydirectory.example', 'onlyassets.example', 'cowrie.exchange'])
@@ -1057,5 +1088,30 @@ describe('anchor-survey: look-alike exclusion', () => {
     for (const domain of listedDomains) {
       expect(lookalikeOf(domain), domain).toBeNull();
     }
+  });
+});
+
+describe('dropHorizonOnlyIssuers', () => {
+  const issuer = { reachable: true, rails: {} };
+  const anchor = { reachable: true, sep24: true, rails: {} };
+
+  it('drops a plain issuer or dead site that only Horizon knows', () => {
+    const rows = [
+      { ...issuer, domain: 'token.example', sources: ['horizon-assets'] },
+      { domain: 'dead.example', reachable: false, sources: ['horizon-assets'] },
+    ];
+
+    expect(dropHorizonOnlyIssuers(rows)).toEqual([]);
+  });
+
+  it('keeps an anchor, a look-alike, and any domain another source knows', () => {
+    const rows = [
+      { ...anchor, domain: 'anchor.example', sources: ['horizon-assets'] },
+      { domain: 'fake.example', excluded: 'lookalike', sources: ['horizon-assets'] },
+      { ...issuer, domain: 'both.example', sources: ['registry', 'horizon-assets'] },
+      { ...issuer, domain: 'roster.example', sources: ['census'] },
+    ];
+
+    expect(dropHorizonOnlyIssuers(rows)).toEqual(rows);
   });
 });
