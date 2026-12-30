@@ -1,0 +1,11 @@
+{
+  "_comment": "Hand-captured 2026-12-30 against Stellarport's own advertised endpoints for the watch-only entry (FO018). Nothing could be captured: the transfer host does not resolve.",
+  "capturedAt": "2026-12-30T12:35:27.000Z",
+  "anchorId": "stellarport",
+  "homeDomain": "stellarport.io",
+  "registeredAssetCode": "BTC",
+  "transferServer": "https://a3s.api.stellarport.io/v3/GBVOL67TMUQBGL4TZYNMY3ZQ5WGQYFPFD5VJRWXR72VA33VFNL225PL5",
+  "reachable": false,
+  "supportsDeposit": null,
+  "reason": "a3s.api.stellarport.io does not resolve (checked 2026-12-30), so deposit support could not be determined."
+}
