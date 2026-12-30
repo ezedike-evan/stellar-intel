@@ -1,0 +1,82 @@
+FEDERATION_SERVER="https://api.stellarport.io/Federation"
+TRANSFER_SERVER="https://a3s.api.stellarport.io/v3/GBVOL67TMUQBGL4TZYNMY3ZQ5WGQYFPFD5VJRWXR72VA33VFNL225PL5"
+WEB_AUTH_ENDPOINT="https://api.stellarport.io/Authentication"
+SIGNING_KEY="GABWHTAVRYF2MCNDR5YC5SC3JTZQBGDZ3HKI4QAREV5533VU43W4HJUX"
+
+ACCOUNTS=[
+"GBVOL67TMUQBGL4TZYNMY3ZQ5WGQYFPFD5VJRWXR72VA33VFNL225PL5",
+"GC3M7GD3HNLCXSWDSJO2YTJ4LMNGNUOFWX5SVRHY7PCYGV5GLLYQMALT",
+"GC45JH537XZD4DY4WTV5PCUJL4KPOIE4WMGX5OP5KSPS2OLGRUOVVIGD",
+"GDD7ABRF7BCK76W33RXDQG5Q3WXVSQYVLGEMXSOWRGZ6Z3G3M2EM2TCP"]
+
+VERSION="2.0.0"
+
+ORG_NAME="Stellarport"
+ORG_URL="https://stellarport.io"
+ORG_LOGO="https://stellarport.io/assets/stellarport_logo_300x300.png"
+
+[[VALIDATORS]]
+ALIAS="sp_ohio_1"
+DISPLAY_NAME="Stellarport Ohio 1"
+PUBLIC_KEY="GBB32UXWEXGZUE7H7LUVNNZRT3ZMZ3YH7SP3V5EFBILUVL3NCTSSK3IZ"
+HOST="ohio-1.stellar.stellarport.io"
+HISTORY="ohio-1-history.stellar.stellarport.io"
+
+[[VALIDATORS]]
+ALIAS="sp_ohio_2"
+DISPLAY_NAME="Stellarport Ohio 2"
+PUBLIC_KEY="GC5A5WKAPZU5ASNMLNCAMLW7CVHMLJJAKHSZZHE2KWGAJHZ4EW6TQ7PB"
+HOST="ohio-2.stellar.stellarport.io"
+HISTORY="ohio-2-history.stellar.stellarport.io"
+
+[[CURRENCIES]]
+code="BTC"
+issuer="GBVOL67TMUQBGL4TZYNMY3ZQ5WGQYFPFD5VJRWXR72VA33VFNL225PL5"
+display_decimals=7
+name="Bitcoin"
+desc="Stellarport promises to purchase each BTC token from any holder for the value of 1 Bitcoin"
+conditions="Withdrawal fees apply"
+image="https://stellarport.io/assets/issues/btc.png"
+is_asset_anchored=true
+anchor_asset_type="crypto"
+anchor_asset="BTC"
+is_unlimited=true
+
+[[CURRENCIES]]
+code="ETH"
+issuer="GBVOL67TMUQBGL4TZYNMY3ZQ5WGQYFPFD5VJRWXR72VA33VFNL225PL5"
+display_decimals=7
+name="Ethereum"
+desc="Stellarport promises to purchase each ETH token from any holder for the value of 1 Ether"
+conditions="Deposit and withdrawal fees apply"
+image="https://stellarport.io/assets/issues/eth.png"
+is_asset_anchored=true
+anchor_asset_type="crypto"
+anchor_asset="ETH"
+is_unlimited=true
+
+[[CURRENCIES]]
+code="XRP"
+issuer="GBVOL67TMUQBGL4TZYNMY3ZQ5WGQYFPFD5VJRWXR72VA33VFNL225PL5"
+display_decimals=7
+name="Ripple"
+desc="Stellarport promises to purchase each XRP token from any holder for the value of 1 Ripple"
+conditions="Withdrawal fees apply"
+image="https://stellarport.io/assets/issues/xrp.png"
+is_asset_anchored=true
+anchor_asset_type="crypto"
+anchor_asset="XRP"
+is_unlimited=true
+
+[[CURRENCIES]]
+code="LTC"
+issuer="GBVOL67TMUQBGL4TZYNMY3ZQ5WGQYFPFD5VJRWXR72VA33VFNL225PL5"
+display_decimals=7
+name="Litecoin"
+desc="Stellarport promises to purchase each LTC token from any holder for the value of 1 Litecoin"
+conditions="Withdrawal fees apply"
+image="https://stellarport.io/assets/issues/ltc.png"
+is_asset_anchored=true
+anchor_asset_type="crypto"
+anchor_asset="LTC"
+is_unlimited=true

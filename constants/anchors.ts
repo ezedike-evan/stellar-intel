@@ -373,6 +373,24 @@ export const ANCHORS: Anchor[] = [
     assetIssuer: 'GATEMHCCKCY67ZUCKTROYN24ZYT5GK4EQZ65JJLDHKHRUZI3EUEKMTCH',
     seps: ['sep6'],
   },
+  // stellarport.io: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Verified 2026-12-30:
+  // stellar.toml answers 200 (text/plain), ORG_NAME "Stellarport".
+  // TRANSFER_SERVER is on a3s.api.stellarport.io, WEB_AUTH_ENDPOINT is
+  // https://api.stellarport.io/Authentication. No SEP-24, SEP-31 or SEP-38 keys.
+  // 4 currencies, one issuer, all crypto: BTC, ETH, XRP, LTC.
+  // SEP-6 /info: a3s.api.stellarport.io does not resolve, so it cannot be reached.
+  // SEP-10: answers 200.
+  {
+    id: 'stellarport',
+    name: 'Stellarport',
+    homeDomain: 'stellarport.io',
+    corridors: [],
+    watchOnly: true,
+    assetCode: 'BTC',
+    assetIssuer: 'GBVOL67TMUQBGL4TZYNMY3ZQ5WGQYFPFD5VJRWXR72VA33VFNL225PL5',
+    seps: ['sep6', 'sep10'],
+  },
 ];
 
 export const KNOWN_ANCHORS = ANCHORS;

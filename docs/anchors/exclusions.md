@@ -72,7 +72,7 @@ Domains excluded for reasons other than missing transfer rails.
 ### Stellarport
 
 - **Domain:** stellarport.io
-- **Status:** Excluded
+- **Status:** Watch-only in constants/anchors.ts (FO018): probed and shown, never routed.
 - **Reason:** Stellarport is primarily a Decentralized Exchange (DEX) and gateway for crypto assets (BTC, ETH, XRP, LTC). Verification of their `stellar.toml` reveals that all issued assets are crypto-anchored (`anchor_asset_type="crypto"`). Furthermore, their transfer server endpoint (`a3s.api.stellarport.io`) is unresponsive/non-existent. There is no evidence of fiat settlement or fiat off-ramp services. Thus, it is not suitable for fiat off-ramp integration.
 
 ### naobtc.com

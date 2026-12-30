@@ -27,6 +27,7 @@ import sofizpay from './sofizpay.json';
 import mykobo from './mykobo.json';
 import fchain from './fchain.json';
 import naobtc from './naobtc.json';
+import stellarport from './stellarport.json';
 
 export interface OnrampDepositCapture {
   _comment: string;
@@ -67,6 +68,7 @@ export const ONRAMP_DEPOSIT_CAPTURES: Record<string, OnrampDepositCapture> = {
   mykobo,
   fchain,
   naobtc,
+  stellarport,
 };
 
 /** Anchors whose registered asset can actually be deposited today, per the capture above. */
