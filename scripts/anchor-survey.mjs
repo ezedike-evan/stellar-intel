@@ -955,18 +955,29 @@ export async function classify(domain) {
   return { domain, reachable: false, reason: last };
 }
 
+// Sources that list asset issuers in bulk. Nearly all of what they return is plain
+// tokens and dead sites, so being named here says nothing about being an anchor.
+const BULK_SOURCE_RE =
+  /^(?:horizon-assets|stellar\.expert-directory|stellar\.expert-assets|top-assets:.+)$/;
+
 /**
- * Drop the domains that only Horizon knows and that offer no transfer service.
- * Horizon lists every asset issuer, nearly all of them plain tokens; keeping them
- * would bury the anchors in the snapshot and the committed roster.
+ * Drop the domains that only bulk sources know and that offer no transfer service.
+ * They number in the thousands; keeping them would bury the anchors in the snapshot
+ * and the committed roster. A domain already on the roster is kept, so the fleet
+ * still remembers an anchor that has gone quiet.
  *
- * @template {{ sources?: string[] }} T
+ * @template {{ domain: string, sources?: string[] }} T
  * @param {T[]} results
+ * @param {Iterable<string>} [roster] domains already in the committed census
  * @returns {T[]}
  */
-export function dropHorizonOnlyIssuers(results) {
+export function dropPlainIssuers(results, roster = []) {
+  const known = new Set(roster);
   return results.filter(
-    (r) => tierOf(r) !== 'listed' || (r.sources ?? []).some((source) => source !== 'horizon-assets')
+    (r) =>
+      tierOf(r) !== 'listed' ||
+      known.has(r.domain) ||
+      (r.sources ?? []).some((source) => !BULK_SOURCE_RE.test(source))
   );
 }
 
@@ -1001,7 +1012,7 @@ async function main() {
   }
   const surveyed = await mapLimit([...sourcesByDomain.keys()].sort(), concurrency, classify);
   for (const result of surveyed) result.sources = sourcesByDomain.get(result.domain) ?? [];
-  const results = dropHorizonOnlyIssuers(surveyed);
+  const results = dropPlainIssuers(surveyed, censusDomains);
   const domains = results.map((result) => result.domain);
 
   // Persist the surveyed roster back to the census so it accumulates over time.

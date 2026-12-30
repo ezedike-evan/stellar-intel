@@ -120,3 +120,30 @@ describe('anchor-diff: survey tiers (#1320)', () => {
     expect(rendered).not.toContain('Health-only');
   });
 });
+
+describe('anchor-diff: report size', () => {
+  const domains = (n) => Array.from({ length: n }, (_, i) => `${'x'.repeat(60)}${i}.example`);
+
+  it('fits in a GitHub issue however many domains change', () => {
+    const lists = (d) => ({
+      tiers: { routable: d, healthOnly: d, listed: d },
+      transferCapableDomains: d,
+      issuerOnlyDomains: d,
+      unreachableDomains: d,
+    });
+    const gone = domains(4000).map((d) => `old-${d}`);
+    const rendered = formatDiff(diffSnapshots(lists(gone), lists(domains(4000))));
+
+    expect(rendered.length).toBeLessThan(60_000);
+    expect(rendered).toContain('- and 3950 more (see the full survey output)');
+  });
+
+  it('lists every domain when there are few enough', () => {
+    const rendered = formatDiff(
+      diffSnapshots({ unreachableDomains: [] }, { unreachableDomains: domains(50) })
+    );
+
+    expect(rendered.match(/^- `/gm)).toHaveLength(50);
+    expect(rendered).not.toContain('more (see');
+  });
+});
