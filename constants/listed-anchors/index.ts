@@ -31,7 +31,6 @@ import mirrasets from './mirrasets.json';
 import mobius from './mobius.json';
 import moneygramMgusd from './moneygram-mgusd.json';
 import nafuloo from './nafuloo.json';
-import naobtc from './naobtc.json';
 import nugpay from './nugpay.json';
 import phoenix from './phoenix.json';
 import rawJuiceGuru from './raw-juice-guru.json';
@@ -69,7 +68,6 @@ const RAW: unknown[] = [
   mobius,
   moneygramMgusd,
   nafuloo,
-  naobtc,
   nugpay,
   phoenix,
   rawJuiceGuru,

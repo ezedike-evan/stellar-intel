@@ -356,6 +356,23 @@ export const ANCHORS: Anchor[] = [
     assetIssuer: 'GBXRPL45NPHCVMFFAYZVUVFFVKSIZ362ZXFP7I2ETNQ3QKZMFLPRDTD5',
     seps: ['sep6'],
   },
+  // naobtc.com: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Verified 2026-12-30:
+  // stellar.toml answers 200 (application/toml). It has no ORG_NAME.
+  // TRANSFER_SERVER https://www.naobtc.com/api. No SEP-10, SEP-24, SEP-31 or SEP-38 keys.
+  // Two currencies: BTC (crypto, live) and XEL (dead).
+  // GET https://www.naobtc.com/api/info: 200. Deposit and withdraw on for BTC and XEL;
+  // BTC withdraw is crypto only, fee 0.0001 + 0.1%, min 0.013.
+  {
+    id: 'naobtc',
+    name: 'NaoBTC',
+    homeDomain: 'naobtc.com',
+    corridors: [],
+    watchOnly: true,
+    assetCode: 'BTC',
+    assetIssuer: 'GATEMHCCKCY67ZUCKTROYN24ZYT5GK4EQZ65JJLDHKHRUZI3EUEKMTCH',
+    seps: ['sep6'],
+  },
 ];
 
 export const KNOWN_ANCHORS = ANCHORS;
