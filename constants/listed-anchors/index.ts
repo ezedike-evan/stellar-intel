@@ -19,7 +19,6 @@ import brale from './brale.json';
 import circleUsdc from './circle-usdc.json';
 import cru from './cru.json';
 import etherfuse from './etherfuse.json';
-import fchain from './fchain.json';
 import fxdao from './fxdao.json';
 import gloDollar from './glo-dollar.json';
 import gmoTrust from './gmo-trust.json';
@@ -58,7 +57,6 @@ const RAW: unknown[] = [
   circleUsdc,
   cru,
   etherfuse,
-  fchain,
   fxdao,
   gloDollar,
   gmoTrust,

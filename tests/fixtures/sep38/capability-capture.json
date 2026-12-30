@@ -65,6 +65,7 @@
       "tomlHttp": 200,
       "anchorQuoteServer": null
     },
-    "mykobo": { "homeDomain": "mykobo.co", "tomlHttp": 200, "anchorQuoteServer": null }
+    "mykobo": { "homeDomain": "mykobo.co", "tomlHttp": 200, "anchorQuoteServer": null },
+    "fchain": { "homeDomain": "fchain.io", "tomlHttp": 200, "anchorQuoteServer": null }
   }
 }

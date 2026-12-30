@@ -26,9 +26,6 @@ export function isAnchorAssetEnabled(assetCode: string): boolean {
 
 // ─── Anchors ──────────────────────────────────────────────────────────────────
 
-// Bucketed Anchors (not integrated):
-// - fchain.io: SEP-6 /info only lists crypto assets (BCH, ETH, USDT, WICC, XRP, STM). No fiat settlement available. (Verified 2026-06-28)
-
 export const ANCHORS: Anchor[] = [
   // stellar.moneygram.com: SWITCHED OFF 2026-12-25, every lane. Since 2026-12-02 its
   // /.well-known/stellar.toml answers an HTML page instead of a TOML ("Your wallet app is
@@ -341,6 +338,23 @@ export const ANCHORS: Anchor[] = [
     assetCode: 'EURC',
     assetIssuer: 'GAQRF3UGHBT6JYQZ7YSUYCIYWAF4T2SAA5237Q5LIQYJOHHFAWDXZ7NM',
     seps: ['sep6', 'sep10', 'sep24', 'sep31'],
+  },
+  // fchain.io: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Verified 2026-12-30:
+  // stellar.toml answers 200 (application/toml), ORG_NAME "Muyu Network".
+  // TRANSFER_SERVER https://api.fchain.io. No SEP-10, SEP-24, SEP-31 or SEP-38 keys.
+  // 9 currencies, no fiat. XRP is crypto (anchor_asset XRP).
+  // GET https://api.fchain.io/info: 200. Deposit on for BCH, USDT, WICC, XRP, STM (ETH off);
+  // withdraw on for BCH, ETH, USDT, WICC, XRP, STM.
+  {
+    id: 'fchain',
+    name: 'fchain (Muyu Network)',
+    homeDomain: 'fchain.io',
+    corridors: [],
+    watchOnly: true,
+    assetCode: 'XRP',
+    assetIssuer: 'GBXRPL45NPHCVMFFAYZVUVFFVKSIZ362ZXFP7I2ETNQ3QKZMFLPRDTD5',
+    seps: ['sep6'],
   },
 ];
 

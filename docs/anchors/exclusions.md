@@ -86,6 +86,7 @@ Domains excluded for reasons other than missing transfer rails.
 
 ### fchain.io
 
+- **Status:** Watch-only in constants/anchors.ts (FO016): probed and shown, never routed.
 - **Domain:** fchain.io
 - **Issue:** #897 (monthly re-crawl, 2026-08-01)
 - **Triaged:** 2026-08-04

@@ -1,0 +1,19 @@
+{
+  "_comment": "Hand-captured 2026-12-30 against fchain (Muyu Network)'s own advertised endpoints for the watch-only entry (FO016). The XRP deposit block from SEP-6 /info, copied as served.",
+  "capturedAt": "2026-12-30T12:35:25.000Z",
+  "anchorId": "fchain",
+  "homeDomain": "fchain.io",
+  "registeredAssetCode": "XRP",
+  "transferServer": "https://api.fchain.io",
+  "reachable": true,
+  "supportsDeposit": true,
+  "info": {
+    "deposit": {
+      "XRP": {
+        "enabled": true,
+        "fee_fixed": "0",
+        "fee_percent": "0"
+      }
+    }
+  }
+}

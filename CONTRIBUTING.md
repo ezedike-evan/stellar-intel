@@ -198,7 +198,7 @@ containing an object literal is skipped without an error. Arrays are fine.
 - For an `ANCHORS` entry: `tests/anchors.<id>.spec.ts`, such as
   [`tests/anchors.latamex.spec.ts`](tests/anchors.latamex.spec.ts).
 - For a listed operator: `tests/listed.<id>.spec.ts`, such as
-  [`tests/listed.fchain.spec.ts`](tests/listed.fchain.spec.ts), with a copy of its
+  [`tests/listed.etherfuse.spec.ts`](tests/listed.etherfuse.spec.ts), with a copy of its
   TOML in `tests/fixtures/listed/<id>.toml`.
 
 ### Before you open the PR
