@@ -77,6 +77,7 @@ Domains excluded for reasons other than missing transfer rails.
 
 ### naobtc.com
 
+- **Status:** Watch-only in constants/anchors.ts (FO017): probed and shown, never routed.
 - **Domain:** naobtc.com
 - **Issue:** #467 (B034)
 - **Triaged:** 2026-06-28

@@ -286,9 +286,9 @@
       "depositAssets": [],
       "receiveAssets": [],
       "sources": ["listed", "listed:naobtc", "stellar.expert-directory"],
-      "registeredAnchorId": null,
-      "listedAnchorId": "naobtc",
-      "listedKind": "crypto-rails",
+      "registeredAnchorId": "naobtc",
+      "listedAnchorId": null,
+      "listedKind": null,
       "checkedAt": "2026-12-23T15:41:13.997Z"
     },
     {
