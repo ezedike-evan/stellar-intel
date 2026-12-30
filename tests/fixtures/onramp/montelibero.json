@@ -1,0 +1,22 @@
+{
+  "_comment": "Hand-captured 2026-12-30 against Montelibero's own advertised endpoints for the watch-only entry (FO021). The USDM deposit block from SEP-24 /info, without its types text.",
+  "capturedAt": "2026-12-30T12:35:29.000Z",
+  "anchorId": "montelibero",
+  "homeDomain": "mtlf.me",
+  "registeredAssetCode": "USDM",
+  "transferServerSep0024": "https://anchor.mtlf.me/sep24",
+  "reachable": true,
+  "supportsDeposit": true,
+  "info": {
+    "deposit": {
+      "USDM": {
+        "enabled": true,
+        "min_amount": "1.3000000",
+        "max_amount": "300.0000000",
+        "fee_fixed": 0.0,
+        "fee_percent": 0.5,
+        "fee_minimum": 0.3
+      }
+    }
+  }
+}

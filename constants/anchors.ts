@@ -423,6 +423,26 @@ export const ANCHORS: Anchor[] = [
     assetIssuer: 'GCVRNJ2WVIU5IZ7IDTN5WUQVAGVDPETTU6QPU7IYUSAL5OFXJ5YEY7X7',
     seps: ['sep6'],
   },
+  // mtlf.me: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Verified 2026-12-30:
+  // stellar.toml answers 200 (text/plain), ORG_NAME "Montelibero".
+  // TRANSFER_SERVER_SEP0024 https://anchor.mtlf.me/sep24, WEB_AUTH_ENDPOINT .../auth.
+  // No SEP-6, SEP-31 or SEP-38 keys.
+  // 16 currencies. USDM (crypto, anchor_asset USD, live) is the one with a rail; EURMTL is
+  // listed as fiat but no rail serves it.
+  // SEP-24 /info: 200. Deposit and withdraw on for USDM only, min 1.3, max 300, fee 0.5%
+  // with a 0.3 minimum. Both sides settle in USDT (TON or BEP-20), so it is crypto only.
+  // SEP-10 /auth: answers 200.
+  {
+    id: 'montelibero',
+    name: 'Montelibero',
+    homeDomain: 'mtlf.me',
+    corridors: [],
+    watchOnly: true,
+    assetCode: 'USDM',
+    assetIssuer: 'GDHDC4GBNPMENZAOBB4NCQ25TGZPDRK6ZGWUGSI22TVFATOLRPSUUSDM',
+    seps: ['sep10', 'sep24'],
+  },
 ];
 
 export const KNOWN_ANCHORS = ANCHORS;
