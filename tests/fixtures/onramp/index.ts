@@ -29,6 +29,7 @@ import fchain from './fchain.json';
 import naobtc from './naobtc.json';
 import stellarport from './stellarport.json';
 import ultracapital from './ultracapital.json';
+import lumenshub from './lumenshub.json';
 
 export interface OnrampDepositCapture {
   _comment: string;
@@ -71,6 +72,7 @@ export const ONRAMP_DEPOSIT_CAPTURES: Record<string, OnrampDepositCapture> = {
   naobtc,
   stellarport,
   ultracapital,
+  lumenshub,
 };
 
 /** Anchors whose registered asset can actually be deposited today, per the capture above. */

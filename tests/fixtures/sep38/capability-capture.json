@@ -69,6 +69,11 @@
     "fchain": { "homeDomain": "fchain.io", "tomlHttp": 200, "anchorQuoteServer": null },
     "naobtc": { "homeDomain": "naobtc.com", "tomlHttp": 200, "anchorQuoteServer": null },
     "stellarport": { "homeDomain": "stellarport.io", "tomlHttp": 200, "anchorQuoteServer": null },
-    "ultracapital": { "homeDomain": "ultracapital.xyz", "tomlHttp": 200, "anchorQuoteServer": null }
+    "ultracapital": {
+      "homeDomain": "ultracapital.xyz",
+      "tomlHttp": 200,
+      "anchorQuoteServer": null
+    },
+    "lumenshub": { "homeDomain": "lumenshub.com", "tomlHttp": 200, "anchorQuoteServer": null }
   }
 }

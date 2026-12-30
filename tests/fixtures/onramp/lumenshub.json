@@ -1,0 +1,21 @@
+{
+  "_comment": "Hand-captured 2026-12-30 against LumensHub's own advertised endpoints for the watch-only entry (FO020). The XRP deposit block from SEP-6 /info, copied as served.",
+  "capturedAt": "2026-12-30T12:35:26.000Z",
+  "anchorId": "lumenshub",
+  "homeDomain": "lumenshub.com",
+  "registeredAssetCode": "XRP",
+  "transferServer": "https://lumenshub.com/",
+  "reachable": true,
+  "supportsDeposit": true,
+  "info": {
+    "deposit": {
+      "XRP": {
+        "enabled": true,
+        "fee_fixed": 0,
+        "fee_percent": 0,
+        "min_amount": 10,
+        "fields": {}
+      }
+    }
+  }
+}

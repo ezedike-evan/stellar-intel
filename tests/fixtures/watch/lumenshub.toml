@@ -1,0 +1,59 @@
+# LumensHub Stellar TOML
+# https://stellar.org/protocol/sep-1
+
+ACCOUNTS = [
+  "GBQYJRXIWTVKJDRHLKLEITGS4HBW3ZTKILWMFM6LDRAJ22VOPPMG2KUO",
+  "GCIMCNKUWAXM4LI7WP4PKCY62SZZI3E32GYJUBCU2DJUZT5XLSUURR56",
+  "GBXKXT6B6U4BDT6744AW7DADP7QELENT26BSYWMLKQFRDXD5YOOD56SW",
+  "GCVRNJ2WVIU5IZ7IDTN5WUQVAGVDPETTU6QPU7IYUSAL5OFXJ5YEY7X7",
+  "GBCQQ54SKIXQ7HOS7AVCPF3S35TLIBJY2LDX75TVJXGRLED2S6QWQHNR",
+  "GCUXZALIDVA3573GI5P3AW4RVTV2IYWTS3A5YCWWHD2WG5MADOWZKFSV",
+  "GCNEA2MW4WKFISSRPF66XSI5GM3AQE5UYFML7M645GIKDJGAMSWY22ZV",
+  "GAPZFOOMR2E57YZYSS3JT45QMIL4VUVS44KT2MKLZZXIL2P4YSA4GQ7E",
+  "GAX2KABMNZN6YNBBYVHXHUSSMYO4T3T6PZVE2DMD4JZPAKOXX5OTRIDE"
+]
+
+TRANSFER_SERVER = "https://lumenshub.com/"
+VERSION = "2.0.0"
+
+[DOCUMENTATION]
+ORG_NAME = "LumensHub"
+ORG_URL = "https://lumenshub.com"
+ORG_DESCRIPTION = "Bridge tokens from other blockchains to the Stellar network"
+ORG_LOGO = "https://lumenshub.com/assets/pol.png"
+
+[[CURRENCIES]]
+code = "POL"
+issuer = "GBQYJRXIWTVKJDRHLKLEITGS4HBW3ZTKILWMFM6LDRAJ22VOPPMG2KUO"
+display_decimals = 7
+name = "Polygon (POL)"
+desc = "Bridged POL token on Stellar"
+image = "https://lumenshub.com/assets/pol.png"
+is_asset_anchored = true
+anchor_asset_type = "crypto"
+anchor_asset = "POL"
+status = "live"
+
+[[CURRENCIES]]
+code = "XRP"
+issuer = "GCVRNJ2WVIU5IZ7IDTN5WUQVAGVDPETTU6QPU7IYUSAL5OFXJ5YEY7X7"
+display_decimals = 7
+name = "XRP (Ripple)"
+desc = "Bridged XRP token on Stellar"
+image = "https://lumenshub.com/assets/xrp.png"
+is_asset_anchored = true
+anchor_asset_type = "crypto"
+anchor_asset = "XRP"
+status = "live"
+
+[[CURRENCIES]]
+code = "SOL"
+issuer = "GCNEA2MW4WKFISSRPF66XSI5GM3AQE5UYFML7M645GIKDJGAMSWY22ZV"
+display_decimals = 7
+name = "SOL (Solana)"
+desc = "Bridged SOL token on Stellar"
+image = "https://lumenshub.com/assets/sol.png"
+is_asset_anchored = true
+anchor_asset_type = "crypto"
+anchor_asset = "SOL"
+status = "live"

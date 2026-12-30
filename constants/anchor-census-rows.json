@@ -191,7 +191,7 @@
       "depositAssets": [],
       "receiveAssets": [],
       "sources": ["stellar.expert-assets", "top-assets:rating", "top-assets:volume7d"],
-      "registeredAnchorId": null,
+      "registeredAnchorId": "lumenshub",
       "listedAnchorId": null,
       "listedKind": null,
       "checkedAt": "2026-12-23T15:41:13.997Z"
