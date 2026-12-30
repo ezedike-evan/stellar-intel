@@ -137,11 +137,6 @@ export const ANCHORS: Anchor[] = [
     assetIssuer: 'GASBV6W7GGED66MXEVC7YZHTWWYMSVYEY35USF2HJZBLABLYIFQGXZY6',
     seps: ['sep10', 'sep24'],
   },
-  // ultracapital.xyz: NOT integrated — crypto yield-token platform, no fiat off-ramp.
-  // Verified 2026-06-29. TOML present (SEP-6 + SEP-24). SEP-24 /info withdraw assets: ETH,
-  // yUSDC, BTC, yBTC, yXLM, yETH. anchor_asset_type = "crypto" throughout — no fiat corridor.
-  // Decision (B031): bucket as crypto-only; revisit if a fiat asset is added.
-
   // ntokens.com: issuer of a BRL token. The brl-brl lane was SWITCHED OFF 2026-11-30.
   // https://ntokens.com/ says "Critical Information: BRL Discontinued": withdrawal for
   // fiat reais is not ensured after 1 January 2026, and balances are subject to costs,
@@ -390,6 +385,26 @@ export const ANCHORS: Anchor[] = [
     assetCode: 'BTC',
     assetIssuer: 'GBVOL67TMUQBGL4TZYNMY3ZQ5WGQYFPFD5VJRWXR72VA33VFNL225PL5',
     seps: ['sep6', 'sep10'],
+  },
+  // ultracapital.xyz: WATCH-ONLY (health-only tier). Probed and shown, never quoted or routed.
+  // Verified 2026-12-30:
+  // stellar.toml answers 200 (text/plain), ORG_NAME "Ultra Capital LLC".
+  // TRANSFER_SERVER https://ultracapital.xyz/sep6, TRANSFER_SERVER_SEP0024 .../sep24,
+  // WEB_AUTH_ENDPOINT .../auth. No SEP-31 or SEP-38 keys.
+  // 6 currencies, all crypto and live: yUSDC, yXLM, yETH, yBTC, ETH, BTC.
+  // SEP-6 /info: 200. Deposit BTC on, ETH off; withdraw ETH on, BTC off.
+  // SEP-24 /info: 200. Deposit on for yBTC, BTC, yXLM, yETH, yUSDC (ETH off); withdraw on
+  // for ETH, yETH, yUSDC (yBTC, BTC, yXLM off).
+  // SEP-10 /auth: answers 200.
+  {
+    id: 'ultracapital',
+    name: 'Ultra Capital',
+    homeDomain: 'ultracapital.xyz',
+    corridors: [],
+    watchOnly: true,
+    assetCode: 'yUSDC',
+    assetIssuer: 'GDGTVWSM4MGS4T7Z6W4RPWOCHE2I6RDFCIFZGS3DOA63LWQTRNZNTTFF',
+    seps: ['sep6', 'sep10', 'sep24'],
   },
 ];
 

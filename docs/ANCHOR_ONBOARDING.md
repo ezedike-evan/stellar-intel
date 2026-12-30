@@ -241,8 +241,8 @@ when:
 ```
 
 Surveyed-and-rejected domains get the same treatment as a comment in place of an
-entry (see `ultracapital.xyz`, `fchain.io`), so a settled decision is not
-re-litigated later.
+entry (see the finclusive.com comment in `constants/anchors.ts`), so a settled
+decision is not re-litigated later.
 
 ### Before you open the pull request
 

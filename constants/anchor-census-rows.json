@@ -596,9 +596,9 @@
         "top-assets:volume7d",
         "top-assets:trustlines"
       ],
-      "registeredAnchorId": null,
-      "listedAnchorId": "ultra-capital",
-      "listedKind": "crypto-rails",
+      "registeredAnchorId": "ultracapital",
+      "listedAnchorId": null,
+      "listedKind": null,
       "checkedAt": "2026-12-23T15:41:13.997Z"
     },
     {
@@ -627,8 +627,8 @@
       "receiveAssets": [],
       "sources": ["listed", "listed:ultra-capital"],
       "registeredAnchorId": null,
-      "listedAnchorId": "ultra-capital",
-      "listedKind": "crypto-rails",
+      "listedAnchorId": null,
+      "listedKind": null,
       "checkedAt": "2026-12-23T15:41:13.997Z"
     },
     {

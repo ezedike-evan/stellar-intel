@@ -39,7 +39,6 @@ import ripplefox from './ripplefox.json';
 import sl8 from './sl8.json';
 import stronghold from './stronghold.json';
 import transparentNetwork from './transparent-network.json';
-import ultraCapital from './ultra-capital.json';
 import valtorum from './valtorum.json';
 import vnx from './vnx.json';
 import wisdomtree from './wisdomtree.json';
@@ -76,7 +75,6 @@ const RAW: unknown[] = [
   sl8,
   stronghold,
   transparentNetwork,
-  ultraCapital,
   valtorum,
   vnx,
   wisdomtree,
