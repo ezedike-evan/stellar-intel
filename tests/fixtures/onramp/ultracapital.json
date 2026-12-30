@@ -1,0 +1,19 @@
+{
+  "_comment": "Hand-captured 2026-12-30 against Ultra Capital's own advertised endpoints for the watch-only entry (FO019). The yUSDC deposit block from SEP-24 /info, copied as served.",
+  "capturedAt": "2026-12-30T12:35:27.000Z",
+  "anchorId": "ultracapital",
+  "homeDomain": "ultracapital.xyz",
+  "registeredAssetCode": "yUSDC",
+  "transferServerSep0024": "https://ultracapital.xyz/sep24",
+  "reachable": true,
+  "supportsDeposit": true,
+  "info": {
+    "deposit": {
+      "yUSDC": {
+        "enabled": true,
+        "min_amount": 10.0,
+        "max_amount": 100000.0
+      }
+    }
+  }
+}
