@@ -1,11 +1,7 @@
 {
-  "generatedAt": "2026-12-23T15:41:13.997Z",
+  "generatedAt": "2027-01-01T14:52:54.626Z",
   "sources": [
-    "listed",
-    "listed:fchain",
-    "listed:naobtc",
-    "listed:sl8",
-    "listed:ultra-capital",
+    "horizon-assets",
     "registry",
     "sdf-anchor-directory",
     "stellar.expert-assets",
@@ -15,10 +11,10 @@
     "top-assets:volume7d"
   ],
   "counts": {
-    "routable": 19,
-    "healthOnly": 9,
+    "routable": 16,
+    "healthOnly": 16,
     "listed": 0,
-    "excluded": 49
+    "excluded": 60
   },
   "rows": [
     {
@@ -46,15 +42,17 @@
       "depositAssets": [],
       "receiveAssets": [],
       "sources": [
+        "registry",
         "stellar.expert-assets",
         "top-assets:rating",
         "top-assets:volume7d",
-        "top-assets:trustlines"
+        "top-assets:trustlines",
+        "horizon-assets"
       ],
       "registeredAnchorId": "anclap",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "clpx.finance",
@@ -85,12 +83,13 @@
         "top-assets:rating",
         "top-assets:volume7d",
         "top-assets:trustlines",
-        "sdf-anchor-directory"
+        "sdf-anchor-directory",
+        "horizon-assets"
       ],
       "registeredAnchorId": null,
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "fchain.io",
@@ -117,18 +116,18 @@
       "depositAssets": [],
       "receiveAssets": [],
       "sources": [
-        "listed",
-        "listed:fchain",
+        "registry",
         "stellar.expert-directory",
         "stellar.expert-assets",
         "top-assets:rating",
         "top-assets:volume7d",
-        "top-assets:trustlines"
+        "top-assets:trustlines",
+        "horizon-assets"
       ],
       "registeredAnchorId": "fchain",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "kbtrading.org",
@@ -159,12 +158,13 @@
         "stellar.expert-assets",
         "top-assets:rating",
         "top-assets:volume7d",
-        "top-assets:trustlines"
+        "top-assets:trustlines",
+        "horizon-assets"
       ],
       "registeredAnchorId": "clpx",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "lumenshub.com",
@@ -190,11 +190,11 @@
       "withdrawAssets": [],
       "depositAssets": [],
       "receiveAssets": [],
-      "sources": ["stellar.expert-assets", "top-assets:rating", "top-assets:volume7d"],
+      "sources": ["registry", "stellar.expert-assets", "top-assets:rating", "top-assets:volume7d"],
       "registeredAnchorId": "lumenshub",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "mint.zeam.money",
@@ -216,7 +216,7 @@
         "sep45": false
       },
       "fiat": "fiat",
-      "fiatAssets": ["EUR", "GBP", "MWK", "ZAR"],
+      "fiatAssets": ["EUR", "GBP", "MWK", "USD", "ZAR"],
       "withdrawAssets": [],
       "depositAssets": [],
       "receiveAssets": [],
@@ -224,7 +224,7 @@
       "registeredAnchorId": null,
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "mtlf.me",
@@ -251,15 +251,17 @@
       "depositAssets": [],
       "receiveAssets": [],
       "sources": [
+        "registry",
         "stellar.expert-assets",
         "top-assets:rating",
         "top-assets:volume7d",
-        "top-assets:trustlines"
+        "top-assets:trustlines",
+        "horizon-assets"
       ],
       "registeredAnchorId": "montelibero",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "naobtc.com",
@@ -285,48 +287,11 @@
       "withdrawAssets": [],
       "depositAssets": [],
       "receiveAssets": [],
-      "sources": ["listed", "listed:naobtc", "stellar.expert-directory"],
+      "sources": ["registry", "stellar.expert-directory", "horizon-assets"],
       "registeredAnchorId": "naobtc",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
-    },
-    {
-      "domain": "ngnc.online",
-      "tier": "routable",
-      "seps": {
-        "sep6": false,
-        "sep24": true,
-        "sep31": false,
-        "sep38": false,
-        "sep10": true
-      },
-      "capabilities": {
-        "sep6": false,
-        "sep10": true,
-        "sep12": false,
-        "sep24": true,
-        "sep31": false,
-        "sep38": false,
-        "sep45": false
-      },
-      "fiat": "fiat",
-      "fiatAssets": ["NGN"],
-      "withdrawAssets": [],
-      "depositAssets": [],
-      "receiveAssets": [],
-      "sources": [
-        "registry",
-        "stellar.expert-directory",
-        "stellar.expert-assets",
-        "top-assets:rating",
-        "top-assets:volume7d",
-        "top-assets:trustlines"
-      ],
-      "registeredAnchorId": "ngnc",
-      "listedAnchorId": null,
-      "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "ntokens-box.bpventures.us",
@@ -356,7 +321,7 @@
       "registeredAnchorId": "ntokens",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "ntokens.com",
@@ -382,11 +347,11 @@
       "withdrawAssets": [],
       "depositAssets": [],
       "receiveAssets": [],
-      "sources": ["registry"],
+      "sources": ["registry", "horizon-assets"],
       "registeredAnchorId": "ntokens",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "sl8.online",
@@ -413,17 +378,17 @@
       "depositAssets": [],
       "receiveAssets": [],
       "sources": [
-        "listed",
-        "listed:sl8",
+        "registry",
         "stellar.expert-directory",
         "stellar.expert-assets",
         "top-assets:rating",
-        "top-assets:volume7d"
+        "top-assets:volume7d",
+        "horizon-assets"
       ],
       "registeredAnchorId": "sl8",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "slx.sl8.online",
@@ -449,46 +414,11 @@
       "withdrawAssets": [],
       "depositAssets": [],
       "receiveAssets": [],
-      "sources": ["listed", "listed:sl8", "stellar.expert-assets", "top-assets:rating"],
+      "sources": ["stellar.expert-assets", "top-assets:rating", "horizon-assets"],
       "registeredAnchorId": null,
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
-    },
-    {
-      "domain": "sofizpay.com",
-      "tier": "routable",
-      "seps": {
-        "sep6": true,
-        "sep24": true,
-        "sep31": false,
-        "sep38": false,
-        "sep10": true
-      },
-      "capabilities": {
-        "sep6": true,
-        "sep10": true,
-        "sep12": true,
-        "sep24": true,
-        "sep31": false,
-        "sep38": false,
-        "sep45": false
-      },
-      "fiat": "unknown",
-      "fiatAssets": [],
-      "withdrawAssets": [],
-      "depositAssets": [],
-      "receiveAssets": [],
-      "sources": [
-        "registry",
-        "stellar.expert-assets",
-        "top-assets:rating",
-        "top-assets:trustlines"
-      ],
-      "registeredAnchorId": "sofizpay",
-      "listedAnchorId": null,
-      "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "sslx.sl8.online",
@@ -515,17 +445,16 @@
       "depositAssets": [],
       "receiveAssets": [],
       "sources": [
-        "listed",
-        "listed:sl8",
         "stellar.expert-assets",
         "top-assets:rating",
         "top-assets:volume7d",
-        "top-assets:trustlines"
+        "top-assets:trustlines",
+        "horizon-assets"
       ],
       "registeredAnchorId": null,
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "uaf.sl8.online",
@@ -552,16 +481,15 @@
       "depositAssets": [],
       "receiveAssets": [],
       "sources": [
-        "listed",
-        "listed:sl8",
         "stellar.expert-assets",
         "top-assets:rating",
-        "top-assets:volume7d"
+        "top-assets:volume7d",
+        "horizon-assets"
       ],
       "registeredAnchorId": null,
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "ultracapital.xyz",
@@ -588,48 +516,18 @@
       "depositAssets": [],
       "receiveAssets": [],
       "sources": [
-        "listed",
-        "listed:ultra-capital",
+        "registry",
         "stellar.expert-directory",
         "stellar.expert-assets",
         "top-assets:rating",
         "top-assets:volume7d",
-        "top-assets:trustlines"
+        "top-assets:trustlines",
+        "horizon-assets"
       ],
       "registeredAnchorId": "ultracapital",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
-    },
-    {
-      "domain": "ultrastellar.com",
-      "tier": "routable",
-      "seps": {
-        "sep6": true,
-        "sep24": true,
-        "sep31": false,
-        "sep38": false,
-        "sep10": true
-      },
-      "capabilities": {
-        "sep6": true,
-        "sep10": true,
-        "sep12": false,
-        "sep24": true,
-        "sep31": false,
-        "sep38": false,
-        "sep45": false
-      },
-      "fiat": "unknown",
-      "fiatAssets": [],
-      "withdrawAssets": [],
-      "depositAssets": [],
-      "receiveAssets": [],
-      "sources": ["listed", "listed:ultra-capital"],
-      "registeredAnchorId": null,
-      "listedAnchorId": null,
-      "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "zeam.money",
@@ -651,7 +549,7 @@
         "sep45": false
       },
       "fiat": "fiat",
-      "fiatAssets": ["EUR", "GBP", "MWK", "ZAR"],
+      "fiatAssets": ["EUR", "GBP", "MWK", "USD", "ZAR"],
       "withdrawAssets": [],
       "depositAssets": [],
       "receiveAssets": [],
@@ -662,12 +560,13 @@
         "top-assets:rating",
         "top-assets:volume7d",
         "top-assets:trustlines",
-        "sdf-anchor-directory"
+        "sdf-anchor-directory",
+        "horizon-assets"
       ],
       "registeredAnchorId": "zeam",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "clic.world",
@@ -697,12 +596,43 @@
         "stellar.expert-assets",
         "top-assets:rating",
         "top-assets:volume7d",
-        "top-assets:trustlines"
+        "top-assets:trustlines",
+        "horizon-assets"
       ],
       "registeredAnchorId": null,
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
+    },
+    {
+      "domain": "commodity.etfs.broker",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "unknown",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["stellar.expert-assets", "top-assets:rating"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "dead.apay.io",
@@ -728,11 +658,11 @@
       "withdrawAssets": [],
       "depositAssets": [],
       "receiveAssets": [],
-      "sources": ["stellar.expert-directory"],
+      "sources": ["stellar.expert-directory", "horizon-assets"],
       "registeredAnchorId": null,
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "finclusive.com",
@@ -762,7 +692,7 @@
       "registeredAnchorId": null,
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "luxbank.co",
@@ -788,11 +718,11 @@
       "withdrawAssets": [],
       "depositAssets": [],
       "receiveAssets": [],
-      "sources": ["stellar.expert-directory"],
+      "sources": ["stellar.expert-directory", "horizon-assets"],
       "registeredAnchorId": null,
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "mykobo.co",
@@ -818,11 +748,49 @@
       "withdrawAssets": [],
       "depositAssets": [],
       "receiveAssets": [],
-      "sources": ["registry", "stellar.expert-directory", "sdf-anchor-directory"],
+      "sources": ["registry", "stellar.expert-directory", "sdf-anchor-directory", "horizon-assets"],
       "registeredAnchorId": "mykobo",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
+    },
+    {
+      "domain": "ngnc.online",
+      "tier": "health-only",
+      "seps": {
+        "sep6": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": false,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["NGN"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": [
+        "registry",
+        "stellar.expert-directory",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:volume7d",
+        "top-assets:trustlines",
+        "horizon-assets"
+      ],
+      "registeredAnchorId": "ngnc",
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "pubnet-sep.latamex.com",
@@ -853,42 +821,49 @@
         "stellar.expert-assets",
         "top-assets:rating",
         "top-assets:volume7d",
-        "top-assets:trustlines"
+        "top-assets:trustlines",
+        "horizon-assets"
       ],
       "registeredAnchorId": "latamex",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
-      "domain": "ramp.aps.money",
+      "domain": "sofizpay.com",
       "tier": "health-only",
       "seps": {
-        "sep6": false,
+        "sep6": true,
         "sep24": true,
         "sep31": false,
         "sep38": false,
         "sep10": true
       },
       "capabilities": {
-        "sep6": false,
+        "sep6": true,
         "sep10": true,
-        "sep12": false,
+        "sep12": true,
         "sep24": true,
         "sep31": false,
         "sep38": false,
         "sep45": false
       },
-      "fiat": "fiat",
-      "fiatAssets": ["USD"],
+      "fiat": "unknown",
+      "fiatAssets": [],
       "withdrawAssets": [],
       "depositAssets": [],
       "receiveAssets": [],
-      "sources": ["registry"],
-      "registeredAnchorId": "aps",
+      "sources": [
+        "registry",
+        "stellar.expert-assets",
+        "top-assets:rating",
+        "top-assets:trustlines",
+        "horizon-assets"
+      ],
+      "registeredAnchorId": "sofizpay",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "stablecoin.anchorusd.com",
@@ -917,13 +892,103 @@
       "sources": [
         "stellar.expert-assets",
         "top-assets:rating",
-        "top-assets:volume7d",
-        "top-assets:trustlines"
+        "top-assets:trustlines",
+        "horizon-assets"
       ],
       "registeredAnchorId": null,
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
+    },
+    {
+      "domain": "stellarbonds.exchange",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "unknown",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["horizon-assets"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2027-01-01T14:52:54.626Z"
+    },
+    {
+      "domain": "stellarfunds.org",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "fiat",
+      "fiatAssets": ["Currency Fund"],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["horizon-assets"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2027-01-01T14:52:54.626Z"
+    },
+    {
+      "domain": "stellarhedgefunds.com",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "unknown",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["horizon-assets"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     },
     {
       "domain": "stellarport.io",
@@ -950,16 +1015,78 @@
       "depositAssets": [],
       "receiveAssets": [],
       "sources": [
+        "registry",
         "stellar.expert-directory",
         "stellar.expert-assets",
         "top-assets:rating",
         "top-assets:volume7d",
-        "top-assets:trustlines"
+        "top-assets:trustlines",
+        "horizon-assets"
       ],
       "registeredAnchorId": "stellarport",
       "listedAnchorId": null,
       "listedKind": null,
-      "checkedAt": "2026-12-23T15:41:13.997Z"
+      "checkedAt": "2027-01-01T14:52:54.626Z"
+    },
+    {
+      "domain": "stellarrealestate.org",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep10": false
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": false,
+        "sep12": false,
+        "sep24": false,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "unknown",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["horizon-assets"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2027-01-01T14:52:54.626Z"
+    },
+    {
+      "domain": "xlminr.com",
+      "tier": "health-only",
+      "seps": {
+        "sep6": true,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep10": true
+      },
+      "capabilities": {
+        "sep6": true,
+        "sep10": true,
+        "sep12": false,
+        "sep24": true,
+        "sep31": false,
+        "sep38": false,
+        "sep45": false
+      },
+      "fiat": "unknown",
+      "fiatAssets": [],
+      "withdrawAssets": [],
+      "depositAssets": [],
+      "receiveAssets": [],
+      "sources": ["horizon-assets"],
+      "registeredAnchorId": null,
+      "listedAnchorId": null,
+      "listedKind": null,
+      "checkedAt": "2027-01-01T14:52:54.626Z"
     }
   ]
 }
