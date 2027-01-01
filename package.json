@@ -85,7 +85,7 @@
     "eslint-config-next": "16.4.3",
     "eslint-config-prettier": "^10.1.8",
     "fast-check": "^4.7.0",
-    "happy-dom": "^20.9.0",
+    "happy-dom": "^21.0.4",
     "jsdom": "^31.0.1",
     "lint-staged": "^17.0.7",
     "msw": "^2.13.2",
